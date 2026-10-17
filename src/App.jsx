@@ -607,17 +607,15 @@ export default function App() {
       />
 
       {/* Top Navbar */}
-      <header className="relative z-10 border-b border-slate-900/80 bg-[#070914]/80 backdrop-blur-md px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+      <header className="relative z-30 border-b border-slate-900/80 bg-[#070914] px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
         <div className="flex items-center space-x-3">
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-cyan-400 flex items-center justify-center font-black text-xl shadow-lg shadow-indigo-500/25 text-white">
-            ⚡
-          </div>
+          <img src="/logo-mark.svg" alt="ASEFLIP logo" className="h-10 w-10" />
           <div>
-            <h1 className="font-black tracking-wider text-lg bg-gradient-to-r from-white via-indigo-200 to-cyan-300 bg-clip-text text-transparent leading-none">
-              AseFlip
+            <h1 className="font-black tracking-[0.18em] text-lg text-white leading-none">
+              ASEFLIP
             </h1>
             <p className="text-[10px] text-indigo-400 font-semibold tracking-widest uppercase mt-1">
-              Asentum Multiplier Arena
+              Flip Your Assets
             </p>
           </div>
         </div>
@@ -846,4 +844,3 @@ export default function App() {
     </div>
   );
 }
-

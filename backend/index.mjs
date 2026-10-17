@@ -30,9 +30,12 @@ if (!CONTRACT_ADDRESS) {
 await mkdir(DATA_DIR, { recursive: true });
 let keystore;
 try {
-  keystore = JSON.parse(await readFile(KEYSTORE_PATH, 'utf8'));
+  // Hosted deployments can supply the keystore as a secret env var instead of a file.
+  keystore = process.env.RESOLVER_KEYSTORE_JSON
+    ? JSON.parse(process.env.RESOLVER_KEYSTORE_JSON)
+    : JSON.parse(await readFile(KEYSTORE_PATH, 'utf8'));
 } catch {
-  console.error('Missing or unreadable backend/data/resolver-keystore.json. Run npm run create:resolver first.');
+  console.error('Missing or unreadable resolver keystore. Set RESOLVER_KEYSTORE_JSON, or run npm run create:resolver for backend/data/resolver-keystore.json.');
   process.exit(1);
 }
 
@@ -471,6 +474,8 @@ async function resumePendingSettlements() {
 
 const app = express();
 app.disable('x-powered-by');
+// Behind a hosting proxy (Render, etc.) set TRUST_PROXY=1 so rate limits use the real client IP.
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
 app.use(cors({
   origin(origin, callback) {
     if (!origin || ALLOWED_ORIGINS.has(origin)) return callback(null, true);
@@ -484,7 +489,7 @@ const requestCounts = new Map();
 function makeRateLimiter(scope, maximumPerMinute) {
   return (req, res, next) => {
     const now = Date.now();
-    const ip = String(req.socket.remoteAddress || 'unknown');
+    const ip = String(req.ip || req.socket.remoteAddress || 'unknown');
     const key = `${scope}:${ip}`;
     const current = requestCounts.get(key);
     if (!current || now - current.start > 60_000) {
