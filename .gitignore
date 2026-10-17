@@ -1,0 +1,61 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Local configuration / secrets
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/data/resolver-keystore.json
+backend/data/resolver-ledger.json
+backend/data/*.tmp
+
+# Dependencies and build files
+node_modules/
+dist/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Private resolver data
+backend/data/
+*.pem
+*.key
+
+# Cloudflare local files
+.dev.vars
+.wrangler/
+
+# Logs and operating system files
+*.log
+.DS_Store
+Thumbs.db
