@@ -182,10 +182,14 @@
     border-right-color: var(--border);
   }
 }
-/* Keep Asentum Connect Modals vertically visible */
-div[class*="asentum-connect"], 
-div[class*="wallet-modal"] {
-  max-height: 90vh !important;
+/* Force Asentum Connect Modal to center inside the screen */
+div[class*="asentum-connect"],
+div[class*="wallet-modal"],
+div[role="dialog"] {
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  max-height: 85vh !important;
   overflow-y: auto !important;
-  top: 70px !important;
+  z-index: 9999 !important;
 }

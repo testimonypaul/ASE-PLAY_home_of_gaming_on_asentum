@@ -609,7 +609,7 @@ export default function App() {
       {/* Top Navbar */}
 <header className="sticky top-0 z-30 border-b border-slate-900/80 bg-[#070914]/80 backdrop-blur-md px-4 sm:px-6 py-4 flex items-center justify-between gap-3">        <div className="flex items-center space-x-3">
           <img 
-            src="/logo.png" 
+            src="/logo.svg" 
             alt="AseFlip Logo" 
             className="h-10 w-auto object-contain" 
           />
