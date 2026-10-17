@@ -182,3 +182,10 @@
     border-right-color: var(--border);
   }
 }
+/* Keep Asentum Connect Modals vertically visible */
+div[class*="asentum-connect"], 
+div[class*="wallet-modal"] {
+  max-height: 90vh !important;
+  overflow-y: auto !important;
+  top: 70px !important;
+}
