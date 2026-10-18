@@ -59,6 +59,22 @@ function savePendingPlay(play) {
   }
 }
 
+// Checked BEFORE a stake is sent, so a bet never lands on-chain while the server is down.
+async function resolverIsOnline() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(`${RESOLVER_API_BASE}/health`, { cache: 'no-store', signal: controller.signal });
+    if (!response.ok) return false;
+    const payload = await response.json().catch(() => ({}));
+    return payload.ok === true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function logTiming(event, details = {}) {
   console.info('[ASEFLIP timing]', {
     event,
@@ -506,6 +522,15 @@ export default function App() {
 
     setIsRolling(true);
     setLastResult(null);
+    setPhase('idle');
+    setStatusText('CHECKING GAME SERVER...');
+    setStatusColor('text-slate-400 font-bold');
+    if (!(await resolverIsOnline())) {
+      setIsRolling(false);
+      setStatusText('GAME SERVER OFFLINE — YOUR STAKE WAS NOT SENT. TRY AGAIN SOON.');
+      setStatusColor('text-rose-400 font-bold');
+      return;
+    }
     setPhase('approve');
     startVisualSpin(targetMultiplier);
     setStatusText('APPROVE THE STAKE IN YOUR WALLET...');
