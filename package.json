@@ -7,8 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview",
-    "address:hex": "node scripts/ase1-to-hex.mjs"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@asentum/connect": "^0.1.9",
