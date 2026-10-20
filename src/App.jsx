@@ -6,6 +6,9 @@ const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || 
 const EXPLORER_BASE = 'https://explorer.asentum.com';
 const WEI_PER_ASE = 10n ** 18n;
 const PENDING_STORAGE_KEY = 'aseflip:v3:pending-round';
+const STATS_STORAGE_KEY = 'aseflip:v3:local-stats';
+const THEME_STORAGE_KEY = 'aseflip:v3:theme';
+const SOUND_STORAGE_KEY = 'aseflip:v3:sound';
 const ASSUMED_BLOCK_SECONDS = 2; // only used if the contract's getBlock() view is unavailable
 const STAKE_CHIPS = ['2.5', '5', '10', '25', '50', '100', '200'];
 const MULTIPLIER_CHIPS = [1.5, 2, 2.5, 3, 4, 5, 10, 25];
@@ -61,6 +64,35 @@ function shownHundredths(roll, chanceBps, multH) {
   return Math.floor((Number(chanceBps) * Number(multH)) / (Number(roll) + 1));
 }
 const formatX = (hundredths) => (hundredths >= 100000 ? '1000x+' : `${(hundredths / 100).toFixed(2)}x`);
+
+const EMPTY_STATS = { plays: 0, wins: 0, losses: 0, currentWinStreak: 0, bestWinStreak: 0, badges: [] };
+
+function loadLocalValue(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function loadStats() {
+  const saved = loadLocalValue(STATS_STORAGE_KEY, EMPTY_STATS);
+  return {
+    ...EMPTY_STATS,
+    ...(saved && typeof saved === 'object' ? saved : {}),
+    badges: Array.isArray(saved?.badges) ? saved.badges : [],
+  };
+}
+
+function getEarnedBadges(stats) {
+  const badges = [];
+  if (stats.plays >= 1) badges.push({ id: 'first-flip', title: 'First Flip', note: 'Completed your first play', icon: '🪙' });
+  if (stats.currentWinStreak >= 5 || stats.bestWinStreak >= 5) badges.push({ id: 'hot-streak', title: 'Hot Streak', note: 'Won 5 plays in a row', icon: '🔥' });
+  if (stats.bestMultiplier >= 10) badges.push({ id: 'big-hit', title: 'Big Hit', note: 'Reached 10x or more', icon: '⚡' });
+  if (stats.wins >= 10) badges.push({ id: 'ten-wins', title: 'Double Digits', note: 'Won 10 plays', icon: '🏆' });
+  return badges;
+}
 
 const ROUND_STEPS = ['Stake', 'Wait', 'Reveal', 'Result'];
 const PHASE_PROGRESS = { idle: -1, approve: 0, wait: 1, reveal: 2, done: 4 };
@@ -172,11 +204,35 @@ export default function App() {
   const [pendingPlay, setPendingPlay] = useState(null);
   const [currentBlock, setCurrentBlock] = useState(null);
   const [showInfo, setShowInfo] = useState(false);
+  const [localStats, setLocalStats] = useState(loadStats);
+  const [theme, setTheme] = useState(() => loadLocalValue(THEME_STORAGE_KEY, 'dark') === 'neon' ? 'neon' : 'dark');
+  const [soundEnabled, setSoundEnabled] = useState(() => loadLocalValue(SOUND_STORAGE_KEY, true) !== false);
+  const [showConfetti, setShowConfetti] = useState(false);
+  const [shareMessage, setShareMessage] = useState('');
+  const earnedBadges = getEarnedBadges(localStats);
 
   const containerRef = useRef(null);
   const [mousePos, setMousePos] = useState({ x: -1000, y: -1000 });
   const [isHovered, setIsHovered] = useState(false);
   const spinTimerRef = useRef(null);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(localStats)); } catch { /* local stats are optional */ }
+  }, [localStats]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(theme)); } catch { /* theme preference is optional */ }
+  }, [theme]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(SOUND_STORAGE_KEY, JSON.stringify(soundEnabled)); } catch { /* sound preference is optional */ }
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    if (!showConfetti) return undefined;
+    const timer = window.setTimeout(() => setShowConfetti(false), 2400);
+    return () => window.clearTimeout(timer);
+  }, [showConfetti]);
 
   const formattedWalletBalance = balance === null ? '—' : formatWei(balance, 2);
   const presetFlips = flips.filter((f) => f.active && !f.custom);
@@ -387,6 +443,87 @@ export default function App() {
     }
   }
 
+  function playWinSound() {
+    if (!soundEnabled) return;
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      const audio = new AudioContextClass();
+      const now = audio.currentTime;
+      [659.25, 880, 1174.66].forEach((frequency, index) => {
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, now + index * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.12, now + index * 0.09 + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.09 + 0.19);
+        oscillator.connect(gain);
+        gain.connect(audio.destination);
+        oscillator.start(now + index * 0.09);
+        oscillator.stop(now + index * 0.09 + 0.2);
+      });
+      window.setTimeout(() => audio.close().catch(() => {}), 700);
+    } catch {
+      // Audio is an enhancement only; wallet and game flow must never depend on it.
+    }
+  }
+
+  async function shareWin() {
+    if (!lastResult?.won) return;
+    setShareMessage('');
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200;
+      canvas.height = 630;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Could not create the share image.');
+      const gradient = ctx.createLinearGradient(0, 0, 1200, 630);
+      gradient.addColorStop(0, '#080b1d');
+      gradient.addColorStop(0.55, '#191044');
+      gradient.addColorStop(1, '#052a35');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 1200, 630);
+      ctx.strokeStyle = 'rgba(103,232,249,0.35)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(28, 28, 1144, 574);
+      ctx.fillStyle = '#a5f3fc';
+      ctx.font = '800 32px Arial, sans-serif';
+      ctx.fillText('ASEFLIP', 76, 100);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 84px Arial, sans-serif';
+      ctx.fillText('I JUST WON', 76, 230);
+      ctx.fillStyle = '#6ee7b7';
+      ctx.font = '900 112px Arial, sans-serif';
+      ctx.fillText(formatWei(lastResult.payoutWei, 2) + ' ASE', 72, 365);
+      ctx.fillStyle = '#c4b5fd';
+      ctx.font = '700 42px Arial, sans-serif';
+      ctx.fillText(formatX(lastResult.shown) + ' HIT', 78, 445);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '28px Arial, sans-serif';
+      ctx.fillText('Playing on Asentum Testnet · Testnet tokens have no real value', 78, 535);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('Could not create the share image.');
+      const file = new File([blob], 'aseflip-win.png', { type: 'image/png' });
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ title: 'My AseFlip win', text: `I hit ${formatX(lastResult.shown)} on AseFlip! Testnet only.`, files: [file] });
+        setShareMessage('Share sheet opened.');
+      } else {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'aseflip-win.png';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setShareMessage('Win image downloaded. Share it on X or Telegram.');
+      }
+    } catch (error) {
+      if (error?.name !== 'AbortError') setShareMessage('Could not share the image on this browser. Try again or take a screenshot.');
+    }
+  }
+
   function finishRound(round, play) {
     stopSpin();
     const roll = Number(play.roll);
@@ -396,6 +533,23 @@ export default function App() {
     setBigText(formatX(shown));
     setCaptionText(`Needed ${(multH / 100).toFixed(2)}x or more · Fee ${formatWei(play.feeWei, 3)} ASE`);
     setLastResult({ won, shown, target: multH, payoutWei: play.payoutWei, feeWei: play.feeWei });
+    setLocalStats((previous) => {
+      const next = {
+        ...previous,
+        plays: previous.plays + 1,
+        wins: previous.wins + (won ? 1 : 0),
+        losses: previous.losses + (won ? 0 : 1),
+        currentWinStreak: won ? previous.currentWinStreak + 1 : 0,
+        bestWinStreak: Math.max(previous.bestWinStreak, won ? previous.currentWinStreak + 1 : 0),
+        bestMultiplier: Math.max(Number(previous.bestMultiplier || 0), shown / 100),
+      };
+      next.badges = getEarnedBadges(next).map((badge) => badge.id);
+      return next;
+    });
+    if (won) {
+      setShowConfetti(true);
+      playWinSound();
+    }
     setPhase('done');
     if (won) {
       setStatusText(`🎉 YOU WON • PAID ${formatWei(play.payoutWei, 3)} ASE`);
@@ -670,12 +824,18 @@ export default function App() {
       onMouseMove={handleMouseMove}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="relative bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col justify-between overflow-hidden selection:bg-indigo-500 selection:text-white"
+      className={`aseflip-app relative bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col justify-between overflow-hidden selection:bg-indigo-500 selection:text-white ${theme === 'neon' ? 'aseflip-neon' : ''}`} data-theme={theme}
     >
       <div
         className="pointer-events-none absolute -inset-px transition-opacity duration-300 rounded-3xl"
         style={{ opacity: isHovered ? 1 : 0, background: `radial-gradient(600px circle at ${mousePos.x}px ${mousePos.y}px, rgba(99, 102, 241, 0.08), transparent 80%)` }}
       />
+
+      {showConfetti && (
+        <div className="aseflip-confetti pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden="true">
+          {Array.from({ length: 28 }, (_, index) => <span key={index} style={{ left: `${(index * 37) % 100}%`, animationDelay: `${(index % 8) * 0.08}s`, animationDuration: `${1.3 + (index % 5) * 0.18}s` }}>{['✦', '●', '◆', '✧'][index % 4]}</span>)}
+        </div>
+      )}
 
       <header className="relative z-30 border-b border-slate-900/80 bg-[#070914] px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
         <div className="flex items-center space-x-3">
@@ -686,6 +846,8 @@ export default function App() {
           </div>
         </div>
         <div className="flex items-center space-x-2 sm:space-x-3">
+          <button type="button" onClick={() => setSoundEnabled((value) => !value)} className="rounded-lg border border-slate-800 bg-[#0e1024] px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400/60" aria-label={soundEnabled ? 'Mute win sounds' : 'Enable win sounds'} title={soundEnabled ? 'Mute win sounds' : 'Enable win sounds'}>{soundEnabled ? '🔊' : '🔇'} <span className="hidden sm:inline">{soundEnabled ? 'Sound' : 'Muted'}</span></button>
+          <button type="button" onClick={() => setTheme((value) => value === 'dark' ? 'neon' : 'dark')} className="rounded-lg border border-slate-800 bg-[#0e1024] px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-fuchsia-400/60" title="Switch visual theme">{theme === 'dark' ? '⚡' : '🌑'} <span className="hidden sm:inline">{theme === 'dark' ? 'Neon' : 'Dark'}</span></button>
           <div className="bg-[#0e1024] border border-slate-800/80 px-3 sm:px-4 py-2 rounded-xl flex items-center space-x-2 text-xs shadow-inner">
             <span className="text-slate-400 hidden sm:inline">Balance:</span>
             <span className="font-extrabold text-cyan-300 font-mono">{formattedWalletBalance} ASE</span>
@@ -871,12 +1033,35 @@ export default function App() {
             <div className="flex-1 flex flex-col items-center justify-center space-y-4">
               <div className="relative">
                 <div className={`absolute -inset-1 rounded-full bg-gradient-to-r ${glowColor} opacity-20 blur-xl animate-pulse transition-all duration-500`}></div>
-                <div className={`relative text-6xl md:text-8xl font-black font-mono tracking-tighter drop-shadow-2xl transition-colors duration-300 ${numberColor}`}>{showRound ? bigText : idleBig}</div>
+                <div className={`relative text-6xl md:text-8xl font-black font-mono tracking-tighter drop-shadow-2xl transition-colors duration-300 ${numberColor} ${showConfetti && lastResult?.won && lastResult.shown >= 1000 ? 'aseflip-shake' : ''}`}>{showRound ? bigText : idleBig}</div>
               </div>
               {(showRound ? captionText : idleCaption) && <div className="text-[11px] font-mono text-slate-400">{showRound ? captionText : idleCaption}</div>}
               {statusText && <div aria-live="polite" className={`text-[11px] font-extrabold tracking-widest uppercase text-center ${statusColor}`}>{statusText}</div>}
               <RoundSteps phase={phase} />
             </div>
+
+            <div className="grid grid-cols-3 gap-2 mb-4">
+              <div className="rounded-xl border border-slate-800 bg-[#090c19] px-3 py-2"><div className="text-[9px] uppercase tracking-widest text-slate-500">Plays</div><div className="text-lg font-black text-white">{localStats.plays}</div></div>
+              <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2"><div className="text-[9px] uppercase tracking-widest text-emerald-300/70">Wins</div><div className="text-lg font-black text-emerald-300">{localStats.wins}</div></div>
+              <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/5 px-3 py-2"><div className="text-[9px] uppercase tracking-widest text-cyan-300/70">Best streak</div><div className="text-lg font-black text-cyan-200">{localStats.bestWinStreak}</div></div>
+            </div>
+
+            <div className="mb-4 rounded-xl border border-slate-800/80 bg-[#090c19] p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-300">Your badges</span>
+                <span className="text-[9px] text-slate-600">Saved in this browser</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {earnedBadges.length ? earnedBadges.map((badge) => <span key={badge.id} title={badge.note} className="inline-flex items-center gap-1 rounded-lg border border-amber-400/25 bg-amber-400/5 px-2 py-1 text-[10px] font-bold text-amber-200">{badge.icon} {badge.title}</span>) : <span className="text-[10px] text-slate-600">Complete a play to earn your first badge.</span>}
+              </div>
+            </div>
+
+            {lastResult?.won && phase === 'done' && (
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                <button type="button" onClick={shareWin} className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-emerald-200 hover:bg-emerald-500/20">Share win card</button>
+                {shareMessage && <span role="status" className="text-[10px] text-slate-400">{shareMessage}</span>}
+              </div>
+            )}
 
             <div className="border-t border-slate-800/60 pt-4 flex items-center justify-between text-xs text-slate-500 gap-2">
               <span className="font-semibold">Recent Flips:</span>
