@@ -893,7 +893,7 @@ export default function App() {
 
       <footer className="relative z-10 text-center px-4 py-4 text-[11px] text-slate-500 border-t border-slate-900/80 bg-[#070914]/80 backdrop-blur-md space-y-1">
         <div>
-          Powered by Asentum Chain · Native ASE stakes · No game server
+          Powered by AseFlip on Asentum Testnet Chain · Native ASE stakes · No game server
           {CONTRACT_ADDRESS && (
             <>
               {' · '}
