@@ -40,9 +40,7 @@
   .aseflip-neon button { transition: none !important; }
 }
 
-.aseflip-shake {
-  animation: aseflip-shake 420ms ease-in-out 2;
-}
+.aseflip-shake { animation: aseflip-shake 420ms ease-in-out 2; }
 @keyframes aseflip-shake {
   0%, 100% { transform: translateX(0) scale(1); }
   20% { transform: translateX(-4px) scale(1.025); }
@@ -50,6 +48,11 @@
   60% { transform: translateX(-3px) scale(1.015); }
   80% { transform: translateX(3px) scale(1.015); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .aseflip-shake { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .aseflip-shake { animation: none !important; } }
+
+.aseflip-tools { max-width: 100%; }
+.aseflip-tools button, .aseflip-tools label { white-space: nowrap; }
+@media (max-width: 640px) {
+  .aseflip-tools { justify-content: flex-start; }
+  header { flex-wrap: wrap; }
 }

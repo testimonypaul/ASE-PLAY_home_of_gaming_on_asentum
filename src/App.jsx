@@ -6,9 +6,7 @@ const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || 
 const EXPLORER_BASE = 'https://explorer.asentum.com';
 const WEI_PER_ASE = 10n ** 18n;
 const PENDING_STORAGE_KEY = 'aseflip:v3:pending-round';
-const STATS_STORAGE_KEY = 'aseflip:v3:local-stats';
-const THEME_STORAGE_KEY = 'aseflip:v3:theme';
-const SOUND_STORAGE_KEY = 'aseflip:v3:sound';
+const STATS_STORAGE_KEY = 'aseflip:v3:player-stats';
 const ASSUMED_BLOCK_SECONDS = 2; // only used if the contract's getBlock() view is unavailable
 const STAKE_CHIPS = ['2.5', '5', '10', '25', '50', '100', '200'];
 const MULTIPLIER_CHIPS = [1.5, 2, 2.5, 3, 4, 5, 10, 25];
@@ -64,35 +62,6 @@ function shownHundredths(roll, chanceBps, multH) {
   return Math.floor((Number(chanceBps) * Number(multH)) / (Number(roll) + 1));
 }
 const formatX = (hundredths) => (hundredths >= 100000 ? '1000x+' : `${(hundredths / 100).toFixed(2)}x`);
-
-const EMPTY_STATS = { plays: 0, wins: 0, losses: 0, currentWinStreak: 0, bestWinStreak: 0, badges: [] };
-
-function loadLocalValue(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function loadStats() {
-  const saved = loadLocalValue(STATS_STORAGE_KEY, EMPTY_STATS);
-  return {
-    ...EMPTY_STATS,
-    ...(saved && typeof saved === 'object' ? saved : {}),
-    badges: Array.isArray(saved?.badges) ? saved.badges : [],
-  };
-}
-
-function getEarnedBadges(stats) {
-  const badges = [];
-  if (stats.plays >= 1) badges.push({ id: 'first-flip', title: 'First Flip', note: 'Completed your first play', icon: '🪙' });
-  if (stats.currentWinStreak >= 5 || stats.bestWinStreak >= 5) badges.push({ id: 'hot-streak', title: 'Hot Streak', note: 'Won 5 plays in a row', icon: '🔥' });
-  if (stats.bestMultiplier >= 10) badges.push({ id: 'big-hit', title: 'Big Hit', note: 'Reached 10x or more', icon: '⚡' });
-  if (stats.wins >= 10) badges.push({ id: 'ten-wins', title: 'Double Digits', note: 'Won 10 plays', icon: '🏆' });
-  return badges;
-}
 
 const ROUND_STEPS = ['Stake', 'Wait', 'Reveal', 'Result'];
 const PHASE_PROGRESS = { idle: -1, approve: 0, wait: 1, reveal: 2, done: 4 };
@@ -204,35 +173,28 @@ export default function App() {
   const [pendingPlay, setPendingPlay] = useState(null);
   const [currentBlock, setCurrentBlock] = useState(null);
   const [showInfo, setShowInfo] = useState(false);
-  const [localStats, setLocalStats] = useState(loadStats);
-  const [theme, setTheme] = useState(() => loadLocalValue(THEME_STORAGE_KEY, 'dark') === 'neon' ? 'neon' : 'dark');
-  const [soundEnabled, setSoundEnabled] = useState(() => loadLocalValue(SOUND_STORAGE_KEY, true) !== false);
+  const [activeGame, setActiveGame] = useState('flip');
+  const [neonTheme, setNeonTheme] = useState(() => window.localStorage.getItem('aseflip:neon') === 'true');
+  const [muted, setMuted] = useState(() => window.localStorage.getItem('aseflip:muted') === 'true');
+  const [playerStats, setPlayerStats] = useState(() => {
+    try { return JSON.parse(window.localStorage.getItem(STATS_STORAGE_KEY)) || { wins: 0, losses: 0, streak: 0, bestStreak: 0 }; }
+    catch { return { wins: 0, losses: 0, streak: 0, bestStreak: 0 }; }
+  });
+  const [musicUrl, setMusicUrl] = useState('');
+  const [musicName, setMusicName] = useState('');
+  const [musicPlaying, setMusicPlaying] = useState(false);
+  const [musicVolume, setMusicVolume] = useState(0.35);
   const [showConfetti, setShowConfetti] = useState(false);
-  const [shareMessage, setShareMessage] = useState('');
-  const earnedBadges = getEarnedBadges(localStats);
+  const [shakeResult, setShakeResult] = useState(false);
+  const musicRef = useRef(null);
+  const musicObjectUrlRef = useRef(null);
+
+  useEffect(() => () => { if (musicObjectUrlRef.current) URL.revokeObjectURL(musicObjectUrlRef.current); }, []);
 
   const containerRef = useRef(null);
   const [mousePos, setMousePos] = useState({ x: -1000, y: -1000 });
   const [isHovered, setIsHovered] = useState(false);
   const spinTimerRef = useRef(null);
-
-  useEffect(() => {
-    try { window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(localStats)); } catch { /* local stats are optional */ }
-  }, [localStats]);
-
-  useEffect(() => {
-    try { window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(theme)); } catch { /* theme preference is optional */ }
-  }, [theme]);
-
-  useEffect(() => {
-    try { window.localStorage.setItem(SOUND_STORAGE_KEY, JSON.stringify(soundEnabled)); } catch { /* sound preference is optional */ }
-  }, [soundEnabled]);
-
-  useEffect(() => {
-    if (!showConfetti) return undefined;
-    const timer = window.setTimeout(() => setShowConfetti(false), 2400);
-    return () => window.clearTimeout(timer);
-  }, [showConfetti]);
 
   const formattedWalletBalance = balance === null ? '—' : formatWei(balance, 2);
   const presetFlips = flips.filter((f) => f.active && !f.custom);
@@ -443,85 +405,24 @@ export default function App() {
     }
   }
 
-  function playWinSound() {
-    if (!soundEnabled) return;
+  function playOutcomeSound(won) {
+    if (muted) return;
     try {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) return;
-      const audio = new AudioContextClass();
-      const now = audio.currentTime;
-      [659.25, 880, 1174.66].forEach((frequency, index) => {
-        const oscillator = audio.createOscillator();
-        const gain = audio.createGain();
-        oscillator.type = 'sine';
-        oscillator.frequency.value = frequency;
-        gain.gain.setValueAtTime(0.0001, now + index * 0.09);
-        gain.gain.exponentialRampToValueAtTime(0.12, now + index * 0.09 + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.09 + 0.19);
-        oscillator.connect(gain);
-        gain.connect(audio.destination);
-        oscillator.start(now + index * 0.09);
-        oscillator.stop(now + index * 0.09 + 0.2);
-      });
-      window.setTimeout(() => audio.close().catch(() => {}), 700);
-    } catch {
-      // Audio is an enhancement only; wallet and game flow must never depend on it.
-    }
-  }
-
-  async function shareWin() {
-    if (!lastResult?.won) return;
-    setShareMessage('');
-    try {
-      const canvas = document.createElement('canvas');
-      canvas.width = 1200;
-      canvas.height = 630;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Could not create the share image.');
-      const gradient = ctx.createLinearGradient(0, 0, 1200, 630);
-      gradient.addColorStop(0, '#080b1d');
-      gradient.addColorStop(0.55, '#191044');
-      gradient.addColorStop(1, '#052a35');
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, 1200, 630);
-      ctx.strokeStyle = 'rgba(103,232,249,0.35)';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(28, 28, 1144, 574);
-      ctx.fillStyle = '#a5f3fc';
-      ctx.font = '800 32px Arial, sans-serif';
-      ctx.fillText('ASEFLIP', 76, 100);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 84px Arial, sans-serif';
-      ctx.fillText('I JUST WON', 76, 230);
-      ctx.fillStyle = '#6ee7b7';
-      ctx.font = '900 112px Arial, sans-serif';
-      ctx.fillText(formatWei(lastResult.payoutWei, 2) + ' ASE', 72, 365);
-      ctx.fillStyle = '#c4b5fd';
-      ctx.font = '700 42px Arial, sans-serif';
-      ctx.fillText(formatX(lastResult.shown) + ' HIT', 78, 445);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = '28px Arial, sans-serif';
-      ctx.fillText('Playing on Asentum Testnet · Testnet tokens have no real value', 78, 535);
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-      if (!blob) throw new Error('Could not create the share image.');
-      const file = new File([blob], 'aseflip-win.png', { type: 'image/png' });
-      if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ title: 'My AseFlip win', text: `I hit ${formatX(lastResult.shown)} on AseFlip! Testnet only.`, files: [file] });
-        setShareMessage('Share sheet opened.');
-      } else {
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'aseflip-win.png';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-        setShareMessage('Win image downloaded. Share it on X or Telegram.');
-      }
-    } catch (error) {
-      if (error?.name !== 'AbortError') setShareMessage('Could not share the image on this browser. Try again or take a screenshot.');
-    }
+      const ctx = new AudioContextClass();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(won ? 660 : 220, ctx.currentTime);
+      if (won) osc.frequency.exponentialRampToValueAtTime(990, ctx.currentTime + 0.18);
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.28);
+      osc.start(); osc.stop(ctx.currentTime + 0.3);
+      osc.onended = () => ctx.close();
+    } catch (error) { console.debug('Outcome sound unavailable:', error); }
   }
 
   function finishRound(round, play) {
@@ -532,23 +433,21 @@ export default function App() {
     const shown = shownHundredths(roll, play.winChanceBps, multH);
     setBigText(formatX(shown));
     setCaptionText(`Needed ${(multH / 100).toFixed(2)}x or more · Fee ${formatWei(play.feeWei, 3)} ASE`);
-    setLastResult({ won, shown, target: multH, payoutWei: play.payoutWei, feeWei: play.feeWei });
-    setLocalStats((previous) => {
-      const next = {
-        ...previous,
-        plays: previous.plays + 1,
-        wins: previous.wins + (won ? 1 : 0),
-        losses: previous.losses + (won ? 0 : 1),
-        currentWinStreak: won ? previous.currentWinStreak + 1 : 0,
-        bestWinStreak: Math.max(previous.bestWinStreak, won ? previous.currentWinStreak + 1 : 0),
-        bestMultiplier: Math.max(Number(previous.bestMultiplier || 0), shown / 100),
-      };
-      next.badges = getEarnedBadges(next).map((badge) => badge.id);
+    setLastResult({ won, shown, target: multH, payoutWei: play.payoutWei, feeWei: play.feeWei, stakeWei: play.stakeWei });
+    setPlayerStats((previous) => {
+      const nextStreak = won ? Math.max(0, previous.streak) + 1 : 0;
+      const next = { wins: previous.wins + (won ? 1 : 0), losses: previous.losses + (won ? 0 : 1), streak: nextStreak, bestStreak: Math.max(previous.bestStreak, nextStreak) };
+      try { window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(next)); } catch {}
       return next;
     });
+    playOutcomeSound(won);
     if (won) {
       setShowConfetti(true);
-      playWinSound();
+      setTimeout(() => setShowConfetti(false), 2600);
+      if (shown >= 1000) {
+        setShakeResult(true);
+        setTimeout(() => setShakeResult(false), 900);
+      }
     }
     setPhase('done');
     if (won) {
@@ -809,6 +708,25 @@ export default function App() {
   );
 
   const outcome = lastResult ? (lastResult.won ? 'win' : 'loss') : null;
+  const shareLastWin = async () => {
+    if (!lastResult?.won) return;
+    const shareText = `I just hit ${formatX(lastResult.shown)} on AseFlip! 🎉
+Stake: ${formatWei(lastResult.stakeWei ?? 0, 2)} ASE
+Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
+    const shareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
+    try {
+      if (navigator.share) await navigator.share({ title: 'AseFlip win', text: shareText, url: 'https://aseflipgame.pages.dev/' });
+      else window.open(shareUrl, '_blank', 'noopener,noreferrer');
+    } catch (error) { if (error?.name !== 'AbortError') window.open(shareUrl, '_blank', 'noopener,noreferrer'); }
+  };
+  const onMusicFile = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (musicObjectUrlRef.current) URL.revokeObjectURL(musicObjectUrlRef.current);
+    const url = URL.createObjectURL(file);
+    musicObjectUrlRef.current = url;
+    setMusicUrl(url); setMusicName(file.name); setMusicPlaying(false);
+  };
   const numberColor = outcome === 'win' ? 'text-emerald-300' : outcome === 'loss' ? 'text-rose-300' : 'text-white';
   const glowColor = outcome === 'win' ? 'from-emerald-400 to-cyan-400' : outcome === 'loss' ? 'from-rose-500 to-orange-400' : 'from-indigo-500 to-cyan-500';
   const showRound = busy || lastResult;
@@ -824,18 +742,14 @@ export default function App() {
       onMouseMove={handleMouseMove}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`aseflip-app relative bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col justify-between overflow-hidden selection:bg-indigo-500 selection:text-white ${theme === 'neon' ? 'aseflip-neon' : ''}`} data-theme={theme}
+      className={`aseflip-app relative ${neonTheme ? 'aseflip-neon' : ''} ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col justify-between overflow-hidden selection:bg-indigo-500 selection:text-white`}
     >
+      {showConfetti && <div className="aseflip-confetti pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden="true">{Array.from({ length: 42 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 9) * 0.08}s`, animationDuration: `${1.6 + (i % 8) * 0.14}s` }}>✦</span>)}</div>}
+      <audio ref={musicRef} src={musicUrl || undefined} loop onPlay={() => setMusicPlaying(true)} onPause={() => setMusicPlaying(false)} />
       <div
         className="pointer-events-none absolute -inset-px transition-opacity duration-300 rounded-3xl"
         style={{ opacity: isHovered ? 1 : 0, background: `radial-gradient(600px circle at ${mousePos.x}px ${mousePos.y}px, rgba(99, 102, 241, 0.08), transparent 80%)` }}
       />
-
-      {showConfetti && (
-        <div className="aseflip-confetti pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden="true">
-          {Array.from({ length: 28 }, (_, index) => <span key={index} style={{ left: `${(index * 37) % 100}%`, animationDelay: `${(index % 8) * 0.08}s`, animationDuration: `${1.3 + (index % 5) * 0.18}s` }}>{['✦', '●', '◆', '✧'][index % 4]}</span>)}
-        </div>
-      )}
 
       <header className="relative z-30 border-b border-slate-900/80 bg-[#070914] px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
         <div className="flex items-center space-x-3">
@@ -846,8 +760,6 @@ export default function App() {
           </div>
         </div>
         <div className="flex items-center space-x-2 sm:space-x-3">
-          <button type="button" onClick={() => setSoundEnabled((value) => !value)} className="rounded-lg border border-slate-800 bg-[#0e1024] px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400/60" aria-label={soundEnabled ? 'Mute win sounds' : 'Enable win sounds'} title={soundEnabled ? 'Mute win sounds' : 'Enable win sounds'}>{soundEnabled ? '🔊' : '🔇'} <span className="hidden sm:inline">{soundEnabled ? 'Sound' : 'Muted'}</span></button>
-          <button type="button" onClick={() => setTheme((value) => value === 'dark' ? 'neon' : 'dark')} className="rounded-lg border border-slate-800 bg-[#0e1024] px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-fuchsia-400/60" title="Switch visual theme">{theme === 'dark' ? '⚡' : '🌑'} <span className="hidden sm:inline">{theme === 'dark' ? 'Neon' : 'Dark'}</span></button>
           <div className="bg-[#0e1024] border border-slate-800/80 px-3 sm:px-4 py-2 rounded-xl flex items-center space-x-2 text-xs shadow-inner">
             <span className="text-slate-400 hidden sm:inline">Balance:</span>
             <span className="font-extrabold text-cyan-300 font-mono">{formattedWalletBalance} ASE</span>
@@ -860,7 +772,93 @@ export default function App() {
             text="Connect Wallet"
           />
         </div>
+        <div className="aseflip-tools flex flex-wrap items-center justify-end gap-2 mt-2 sm:mt-0">
+          <button type="button" onClick={() => setNeonTheme((value) => { const next = !value; window.localStorage.setItem('aseflip:neon', String(next)); return next; })} className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400" title="Switch theme">{neonTheme ? '🌙 Dark' : '✨ Neon'}</button>
+          <button type="button" onClick={() => setMuted((value) => { const next = !value; window.localStorage.setItem('aseflip:muted', String(next)); return next; })} className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400" title="Toggle result sounds">{muted ? '🔇 Muted' : '🔊 Sound'}</button>
+          <label className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400 cursor-pointer">♫ Add music<input type="file" accept="audio/*" className="hidden" onChange={onMusicFile} /></label>
+          {musicUrl && <button type="button" onClick={() => { const audio = musicRef.current; if (!audio) return; if (audio.paused) { audio.volume = musicVolume; audio.play().catch(() => {}); } else audio.pause(); }} className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-cyan-200">{musicPlaying ? 'Pause music' : 'Play music'}</button>}
+        </div>
       </header>
+
+      <nav className="relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
+        <div role="tablist" aria-label="AseFlip games" className="inline-flex max-w-full flex-wrap gap-2 rounded-2xl border border-slate-800 bg-[#090b18] p-1.5 shadow-lg">
+          <button
+            id="aseflip-tab-flip"
+            type="button"
+            role="tab"
+            aria-selected={activeGame === 'flip'}
+            onClick={() => setActiveGame('flip')}
+            className={`rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition ${activeGame === 'flip' ? 'border border-indigo-400/40 bg-gradient-to-r from-indigo-600/30 to-cyan-500/20 text-cyan-100 shadow-md' : 'border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}`}
+          >
+            🪙 ASE Flip
+          </button>
+          <button
+            id="aseflip-tab-wormhole"
+            type="button"
+            role="tab"
+            aria-selected={activeGame === 'wormhole'}
+            onClick={() => setActiveGame('wormhole')}
+            className={`rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition ${activeGame === 'wormhole' ? 'border border-cyan-400/40 bg-gradient-to-r from-cyan-500/20 to-violet-500/20 text-cyan-100 shadow-md' : 'border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}`}
+          >
+            🕳️ Wormhole City <span className="ml-1 rounded-md border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[9px] text-amber-200">BETA SOON</span>
+          </button>
+        </div>
+      </nav>
+
+      {activeGame === 'wormhole' ? (
+        <main role="tabpanel" aria-labelledby="aseflip-tab-wormhole" className="relative z-10 mx-auto flex w-[calc(100%-2rem)] max-w-6xl flex-1 items-center justify-center py-8">
+          <section className="relative w-full overflow-hidden rounded-3xl border border-cyan-400/20 bg-[#090d1c] p-5 shadow-2xl shadow-cyan-950/20 sm:p-9">
+            <div className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-cyan-500/10 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-28 -left-16 h-80 w-80 rounded-full bg-violet-500/10 blur-3xl" />
+            <div className="relative grid gap-8 md:grid-cols-[1.1fr_0.9fr] md:items-center">
+              <div>
+                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-400/5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200">
+                  <span className="h-2 w-2 rounded-full bg-cyan-300" /> New game mode in development
+                </div>
+                <h2 className="max-w-xl text-4xl font-black tracking-tight text-white sm:text-5xl">Wormhole <span className="bg-gradient-to-r from-cyan-300 via-sky-300 to-violet-300 bg-clip-text text-transparent">City</span></h2>
+                <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">Start as a tiny wormhole, swallow streetlights, cars and buildings to grow, then hunt smaller rival wormholes. The bigger you become, the more of the city you can consume.</p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">🏙️ Swallow the city</span>
+                  <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">📈 Grow as you play</span>
+                  <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">⚔️ Beat rival holes</span>
+                </div>
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <button type="button" onClick={() => setActiveGame('flip')} className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-indigo-900/30 transition hover:brightness-110">Back to ASE Flip</button>
+                  <span className="text-[11px] text-slate-500">Playable mode is not connected yet.</span>
+                </div>
+                {pending && <div className="mt-5 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200">You have an unfinished ASE Flip round. Return to ASE Flip to continue or refund it when eligible. <button type="button" onClick={() => setActiveGame('flip')} className="ml-1 font-extrabold underline">Return to Flip</button></div>}
+              </div>
+              <div className="relative mx-auto w-full max-w-md">
+                <div className="relative aspect-square overflow-hidden rounded-3xl border border-cyan-300/20 bg-[radial-gradient(ellipse_at_50%_45%,rgba(8,145,178,0.18),transparent_55%),linear-gradient(145deg,#111a33,#070914_72%)]">
+                  <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'linear-gradient(rgba(103,232,249,.18) 1px, transparent 1px), linear-gradient(90deg, rgba(103,232,249,.18) 1px, transparent 1px)', backgroundSize: '28px 28px', transform: 'perspective(350px) rotateX(18deg) scale(1.2)' }} />
+                  <div className="absolute left-[12%] bottom-[18%] h-20 w-14 rounded-t-md border border-slate-500/50 bg-gradient-to-b from-slate-500/40 to-slate-800/60" />
+                  <div className="absolute left-[29%] bottom-[18%] h-32 w-16 rounded-t-md border border-cyan-300/20 bg-gradient-to-b from-cyan-300/20 to-slate-900/90" />
+                  <div className="absolute right-[13%] bottom-[18%] h-24 w-20 rounded-t-md border border-violet-300/20 bg-gradient-to-b from-violet-300/20 to-slate-900/90" />
+                  <div className="absolute right-[34%] bottom-[18%] h-14 w-9 rounded-t-sm border border-slate-400/30 bg-slate-700/60" />
+                  <div className="absolute left-[52%] top-[19%] h-3 w-3 rounded-full bg-cyan-100 shadow-[0_0_20px_7px_rgba(34,211,238,0.35)]" />
+                  <div className="absolute left-[25%] top-[28%] h-2 w-2 rounded-full bg-violet-200 shadow-[0_0_14px_5px_rgba(167,139,250,0.35)]" />
+                  <div className="absolute left-[42%] top-[36%] flex h-24 w-24 items-center justify-center rounded-full border border-cyan-200/60 bg-cyan-400/10 shadow-[0_0_50px_10px_rgba(6,182,212,0.18)]">
+                    <div className="h-16 w-16 rounded-full border-[8px] border-cyan-300/80 bg-[#02040b] shadow-[inset_0_0_18px_rgba(34,211,238,0.35),0_0_24px_rgba(34,211,238,0.4)]" />
+                  </div>
+                  <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between rounded-xl border border-white/10 bg-[#050711]/80 px-3 py-2 backdrop-blur">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">City Arena</span>
+                    <span className="text-[10px] font-bold text-cyan-200">PREVIEW</span>
+                  </div>
+                </div>
+                <p className="mt-3 text-center text-[10px] text-slate-500">Concept preview only — not live gameplay.</p>
+              </div>
+            </div>
+          </section>
+        </main>
+      ) : (
+        <>
+      <section className="relative z-10 max-w-6xl w-[calc(100%-2rem)] mx-auto mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Your local play stats">
+        <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Your wins</p><p className="text-lg font-black text-emerald-300">{playerStats.wins}</p></div>
+        <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Your losses</p><p className="text-lg font-black text-rose-300">{playerStats.losses}</p></div>
+        <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Win streak</p><p className="text-lg font-black text-cyan-300">{playerStats.streak} 🔥</p></div>
+        <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Best streak</p><p className="text-lg font-black text-amber-300">{playerStats.bestStreak} 🏆</p></div>
+      </section>
+      {musicUrl && <div className="relative z-10 max-w-6xl w-[calc(100%-2rem)] mx-auto mt-2 flex flex-wrap items-center gap-3 text-[10px] text-slate-400"><span className="max-w-[220px] truncate">♫ {musicName}</span><label className="flex items-center gap-2">Volume <input type="range" min="0" max="1" step="0.05" value={musicVolume} onChange={(e) => { const value = Number(e.target.value); setMusicVolume(value); if (musicRef.current) musicRef.current.volume = value; }} /></label></div>}
 
       {!CONTRACT_ADDRESS && (
         <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
@@ -1033,36 +1031,14 @@ export default function App() {
             <div className="flex-1 flex flex-col items-center justify-center space-y-4">
               <div className="relative">
                 <div className={`absolute -inset-1 rounded-full bg-gradient-to-r ${glowColor} opacity-20 blur-xl animate-pulse transition-all duration-500`}></div>
-                <div className={`relative text-6xl md:text-8xl font-black font-mono tracking-tighter drop-shadow-2xl transition-colors duration-300 ${numberColor} ${showConfetti && lastResult?.won && lastResult.shown >= 1000 ? 'aseflip-shake' : ''}`}>{showRound ? bigText : idleBig}</div>
+                <div className={`relative text-6xl md:text-8xl font-black font-mono tracking-tighter drop-shadow-2xl transition-colors duration-300 ${numberColor}`}>{showRound ? bigText : idleBig}</div>
               </div>
               {(showRound ? captionText : idleCaption) && <div className="text-[11px] font-mono text-slate-400">{showRound ? captionText : idleCaption}</div>}
               {statusText && <div aria-live="polite" className={`text-[11px] font-extrabold tracking-widest uppercase text-center ${statusColor}`}>{statusText}</div>}
               <RoundSteps phase={phase} />
             </div>
 
-            <div className="grid grid-cols-3 gap-2 mb-4">
-              <div className="rounded-xl border border-slate-800 bg-[#090c19] px-3 py-2"><div className="text-[9px] uppercase tracking-widest text-slate-500">Plays</div><div className="text-lg font-black text-white">{localStats.plays}</div></div>
-              <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2"><div className="text-[9px] uppercase tracking-widest text-emerald-300/70">Wins</div><div className="text-lg font-black text-emerald-300">{localStats.wins}</div></div>
-              <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/5 px-3 py-2"><div className="text-[9px] uppercase tracking-widest text-cyan-300/70">Best streak</div><div className="text-lg font-black text-cyan-200">{localStats.bestWinStreak}</div></div>
-            </div>
-
-            <div className="mb-4 rounded-xl border border-slate-800/80 bg-[#090c19] p-3">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-300">Your badges</span>
-                <span className="text-[9px] text-slate-600">Saved in this browser</span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {earnedBadges.length ? earnedBadges.map((badge) => <span key={badge.id} title={badge.note} className="inline-flex items-center gap-1 rounded-lg border border-amber-400/25 bg-amber-400/5 px-2 py-1 text-[10px] font-bold text-amber-200">{badge.icon} {badge.title}</span>) : <span className="text-[10px] text-slate-600">Complete a play to earn your first badge.</span>}
-              </div>
-            </div>
-
-            {lastResult?.won && phase === 'done' && (
-              <div className="mb-4 flex flex-wrap items-center gap-2">
-                <button type="button" onClick={shareWin} className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-emerald-200 hover:bg-emerald-500/20">Share win card</button>
-                {shareMessage && <span role="status" className="text-[10px] text-slate-400">{shareMessage}</span>}
-              </div>
-            )}
-
+            {lastResult?.won && <button type="button" onClick={shareLastWin} className="mt-4 self-center rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-emerald-200 hover:bg-emerald-500/20">Share your win ↗</button>}
             <div className="border-t border-slate-800/60 pt-4 flex items-center justify-between text-xs text-slate-500 gap-2">
               <span className="font-semibold">Recent Flips:</span>
               <div className="flex flex-wrap justify-end gap-2 font-mono">
@@ -1094,6 +1070,9 @@ export default function App() {
       </footer>
 
       {showInfo && <InfoModal onClose={() => setShowInfo(false)} />}
+      <span className="sr-only" aria-live="polite">{musicPlaying ? `Music playing: ${musicName}` : 'Music paused'}</span>
+        </>
+      )}
     </div>
   );
 }
