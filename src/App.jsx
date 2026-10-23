@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ConnectButton, useAsentum, useBalance, useContract, useWallet } from '@asentum/connect';
+import { AsentumProvider, ConnectButton, useAsentum, useBalance, useContract, useWallet } from '@asentum/connect';
+
+// Wormhole City is shown as a concept preview until gameplay is ready for release.
 
 // Set VITE_ASEBET_CONTRACT_ADDRESS to the contract you deployed from contracts/ase-flip.js.
 const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || '').trim();
@@ -144,7 +146,221 @@ function InfoModal({ onClose }) {
   );
 }
 
-export default function App() {
+
+function pageFromPath(pathname) {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  if (path === '/casino') return 'casino';
+  if (path === '/casino/group/aseflip') return 'aseflip';
+  if (path === '/casino/game/wormhole-city') return 'wormhole';
+  return 'lobby';
+}
+
+const PAGE_PATHS = {
+  lobby: '/',
+  casino: '/casino',
+  aseflip: '/casino/group/aseflip',
+  wormhole: '/casino/game/wormhole-city',
+};
+
+function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
+  const [search, setSearch] = useState('');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('asecasino:sidebar-collapsed') === 'true'; } catch { return false; } });
+  const [utilityPanel, setUtilityPanel] = useState('');
+  useEffect(() => { try { window.localStorage.setItem('asecasino:sidebar-collapsed', String(sidebarCollapsed)); } catch { /* local preference only */ } }, [sidebarCollapsed]);
+  const searchRef = useRef(null);
+  useEffect(() => {
+    const handleSlashShortcut = (event) => {
+      const target = event.target;
+      const editing = target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+      if (event.key === '/' && !editing && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleSlashShortcut);
+    return () => window.removeEventListener('keydown', handleSlashShortcut);
+  }, []);
+  const games = [
+    {
+      id: 'aseflip',
+      title: 'ASE Flip',
+      status: 'AVAILABLE',
+      type: 'ASENTUM ORIGINAL',
+      description: 'A quick native-ASE flip game. Choose your stake and target multiplier, then follow the on-chain round flow.',
+      action: 'Play now',
+      tags: ['Native ASE', 'Testnet'],
+    },
+    {
+      id: 'wormhole',
+      title: 'Wormhole City',
+      status: 'IN DEVELOPMENT',
+      type: 'UPCOMING ORIGINAL',
+      description: 'A city-swallowing adventure with growing wormholes, rival holes, and a colourful 3D city. Gameplay is still in development; this is a concept preview only.',
+      action: 'View preview',
+      tags: ['Concept preview', 'Coming soon'],
+    },
+  ];
+  const query = search.trim().toLowerCase();
+  const filteredGames = games.filter((game) => `${game.title} ${game.type} ${game.description} ${game.tags.join(' ')}`.toLowerCase().includes(query));
+
+  return (
+    <div className={`asecasino-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      <aside className={`asecasino-sidebar ${sidebarCollapsed ? 'is-collapsed' : ''}`} aria-label="AseCasino navigation">
+        <div className="asecasino-sidebar-top">
+          <div className="asecasino-sidebar-caption">PLATFORM</div>
+          <button type="button" className="asecasino-sidebar-toggle" onClick={() => setSidebarCollapsed((value) => !value)} aria-label={sidebarCollapsed ? 'Expand platform sidebar' : 'Collapse platform sidebar'} title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{sidebarCollapsed ? '»' : '«'}</button>
+        </div>
+        <div className="asecasino-nav-group">
+          <button type="button" title="Lobby" className={`asecasino-nav-item ${page === 'lobby' ? 'is-active' : ''}`} onClick={() => onNavigate('lobby')}>
+            <span aria-hidden="true">⌂</span><span>Lobby</span>
+          </button>
+          <button type="button" title="All games" className={`asecasino-nav-item ${page === 'casino' ? 'is-active' : ''}`} onClick={() => onNavigate('casino')}>
+            <span aria-hidden="true">▦</span><span>All games</span>
+          </button>
+        </div>
+        <div className="asecasino-sidebar-caption">ASECASINO ORIGINALS</div>
+        <div className="asecasino-nav-group">
+          <button type="button" title="ASE Flip" className="asecasino-nav-item" onClick={() => onNavigate('aseflip')}>
+            <span className="asecasino-nav-emoji" aria-hidden="true">🪙</span><span>ASE Flip</span><span className="asecasino-nav-dot" />
+          </button>
+          <button type="button" title="Wormhole City preview" className="asecasino-nav-item" onClick={() => onNavigate('wormhole')}>
+            <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="asecasino-nav-soon">PREVIEW</span>
+          </button>
+        </div>
+        <div className="asecasino-sidebar-caption asecasino-support-caption">DISCOVER & SUPPORT</div>
+        <div className="asecasino-nav-group asecasino-support-nav">
+          <button type="button" title="Sponsorships" className="asecasino-nav-item" onClick={() => setUtilityPanel('sponsorships')}><span aria-hidden="true">✦</span><span>Sponsorships</span></button>
+          <button type="button" title="Responsible Gambling" className="asecasino-nav-item" onClick={() => setUtilityPanel('responsible')}><span aria-hidden="true">🛡</span><span>Responsible Gambling</span></button>
+          <button type="button" title="Live Support" className="asecasino-nav-item" onClick={() => setUtilityPanel('support')}><span aria-hidden="true">◉</span><span>Live Support</span><span className="asecasino-nav-soon">SOON</span></button>
+        </div>
+        <div className="asecasino-language-item" title="Current language: English"><span aria-hidden="true">文</span><span>Language: English</span></div>
+        <div className="asecasino-sidebar-foot">
+          <span className="asecasino-network-dot" />
+          <div><strong>Asentum Testnet</strong><small>Development environment</small></div>
+        </div>
+      </aside>
+
+      <main className="asecasino-content">
+        <div className="asecasino-page-heading">
+          <div>
+            <div className="asecasino-eyebrow">THE FIRST CASINO PLATFORM ON ASENTUM CHAIN</div>
+            <h2>{page === 'casino' ? 'Explore the casino' : 'Welcome to AseCasino'}</h2>
+            <p>{page === 'casino' ? 'Browse games available now and discover what is coming next.' : 'A casino-style home for original games built around the Asentum ecosystem.'}</p>
+          </div>
+          <label className="asecasino-search">
+            <span aria-hidden="true">⌕</span>
+            <input ref={searchRef} value={search} onChange={(event) => setSearch(event.target.value)} type="search" placeholder="Search games" aria-label="Search games" />
+            <kbd>/</kbd>
+          </label>
+        </div>
+
+        {pending && (
+          <div className="asecasino-pending-banner">
+            <span aria-hidden="true">⚠</span>
+            <div><strong>You have an unfinished ASE Flip round.</strong><p>Return to the game to continue the round or claim a refund if it is eligible.</p></div>
+            <button type="button" onClick={() => onNavigate('aseflip')}>Continue round <span aria-hidden="true">↗</span></button>
+          </div>
+        )}
+
+        {page === 'lobby' && (
+          <>
+          <section className="asecasino-hero" aria-label="Featured game">
+            <div className="asecasino-hero-glow" aria-hidden="true" />
+            <div className="asecasino-hero-copy">
+              <div className="asecasino-hero-label"><span /> ASECASINO ORIGINALS <span className="asecasino-testnet-pill">TESTNET</span></div>
+              <h3>Your next game<br /><em>starts here.</em></h3>
+              <p>AseCasino is building the first casino platform on Asentum Chain, starting with our native ASE Flip game and a growing partner catalogue.</p>
+              <div className="asecasino-hero-actions">
+                <button type="button" className="asecasino-primary-button" onClick={() => onNavigate('aseflip')}>Play ASE Flip <span aria-hidden="true">→</span></button>
+                <button type="button" className="asecasino-secondary-button" onClick={() => onNavigate('casino')}>Explore games</button>
+              </div>
+            </div>
+            <div className="asecasino-hero-art" aria-hidden="true">
+              <div className="asecasino-art-orbit asecasino-art-orbit-one" />
+              <div className="asecasino-art-orbit asecasino-art-orbit-two" />
+              <div className="asecasino-art-coin"><span>A</span><small>ASE</small></div>
+              <div className="asecasino-art-spark spark-one">✦</div><div className="asecasino-art-spark spark-two">✧</div><div className="asecasino-art-spark spark-three">✦</div>
+              <div className="asecasino-art-label">NATIVE ASE <span>×</span> ASENTUM</div>
+            </div>
+          </section>
+
+          <section className="asecasino-overview" aria-label="Platform overview">
+            <div className="asecasino-overview-item"><span className="asecasino-overview-icon">▦</span><div><small>AVAILABLE NOW</small><strong>01 <span>game</span></strong></div></div>
+            <div className="asecasino-overview-item"><span className="asecasino-overview-icon violet">✧</span><div><small>IN DEVELOPMENT</small><strong>01 <span>game</span></strong></div></div>
+            <div className="asecasino-overview-item"><span className="asecasino-overview-icon green">⌁</span><div><small>NETWORK</small><strong>Asentum <span>Testnet</span></strong></div></div>
+          </section>
+          </>
+        )}
+
+        <section className="asecasino-games-section" aria-labelledby="asecasino-games-title">
+          <div className="asecasino-section-heading"><div><div className="asecasino-eyebrow">{page === 'casino' ? 'GAME CATALOGUE' : 'PICK YOUR GAME'}</div><h3 id="asecasino-games-title">{page === 'casino' ? 'All Games' : 'AseCasino Originals'}</h3></div><span>{filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}</span></div>
+          <div className="asecasino-game-grid">
+            {filteredGames.map((game) => (
+              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : 'flip-card'}`} onClick={() => onNavigate(game.id === 'aseflip' ? 'aseflip' : 'wormhole')}>
+                <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : 'flip-art'}`} aria-hidden="true">
+                  {game.id === 'aseflip' ? (
+                    <><div className="asecasino-card-coin"><span>A</span></div><div className="asecasino-card-orbit" /><div className="asecasino-card-spark">✦</div><div className="asecasino-card-spark second">✧</div></>
+                  ) : (
+                    <><div className="asecasino-city-grid" /><div className="asecasino-city-block block-a" /><div className="asecasino-city-block block-b" /><div className="asecasino-city-block block-c" /><div className="asecasino-mini-wormhole"><span /></div></>
+                  )}
+                  <span className={`asecasino-status-badge ${game.id === 'aseflip' ? 'badge-live' : 'badge-soon'}`}>{game.status}</span>
+                </div>
+                <div className="asecasino-game-info">
+                  <div className="asecasino-game-title-row"><div><small>{game.type}</small><h4>{game.title}</h4></div><span className="asecasino-card-arrow">↗</span></div>
+                  <p>{game.description}</p>
+                  <div className="asecasino-game-footer"><div className="asecasino-tags">{game.tags.map((tag) => <span key={tag}>{tag}</span>)}</div><strong>{game.action} <span aria-hidden="true">→</span></strong></div>
+                </div>
+              </button>
+            ))}
+          </div>
+          {filteredGames.length === 0 && <div className="asecasino-empty-search">No games match “{search}”. Try another search.</div>}
+        </section>
+
+        {page === 'lobby' && (
+          <>
+          <section className="asecasino-player-strip" aria-label="Your local ASE Flip stats">
+            <div><div className="asecasino-eyebrow">YOUR PLAYER SNAPSHOT</div><h3>Your journey so far</h3><p>ASE Flip stats saved in this browser — not a live platform-wide leaderboard.</p></div>
+            <div className="asecasino-player-stat"><small>WINS</small><strong>{playerStats.wins}</strong></div>
+            <div className="asecasino-player-stat"><small>LOSSES</small><strong>{playerStats.losses}</strong></div>
+            <div className="asecasino-player-stat"><small>BEST STREAK</small><strong>{playerStats.bestStreak} <span>🔥</span></strong></div>
+          </section>
+
+          <div className="asecasino-lobby-note"><span aria-hidden="true">ⓘ</span> AseCasino is currently on Asentum testnet. ASE Flip is available; Wormhole City is a concept preview and remains in development.</div> 
+          </>
+        )}
+      </main>
+      {utilityPanel && (
+        <div className="asecasino-utility-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setUtilityPanel(''); }}>
+          <section className="asecasino-utility-dialog" role="dialog" aria-modal="true" aria-labelledby="asecasino-utility-title">
+            <button type="button" className="asecasino-utility-close" onClick={() => setUtilityPanel('')} aria-label="Close panel">×</button>
+            {utilityPanel === 'sponsorships' ? <>
+              <div className="asecasino-eyebrow">PARTNER WITH ASECASINO</div>
+              <h3 id="asecasino-utility-title">Sponsorships & game partners</h3>
+              <p>We welcome conversations with game studios, ecosystem projects, brands and creators who want to reach the Asentum community.</p>
+              <div className="asecasino-utility-callout"><strong>Partner options</strong><span>Featured placement · Sponsored campaigns · Game listings · Referral or revenue-share deals</span></div>
+              <p className="asecasino-utility-small">Before a third-party game goes live, we will confirm the provider's permission, integration method, payout responsibilities, analytics, local availability and commercial terms.</p>
+            </> : utilityPanel === 'responsible' ? <>
+              <div className="asecasino-eyebrow">PLAY WITH CARE</div>
+              <h3 id="asecasino-utility-title">Responsible gambling</h3>
+              <p>Games should be entertainment, not a way to make money or recover losses.</p>
+              <ul><li>Only play where it is legal and you meet the local age requirement.</li><li>Set a limit before you start, take breaks, and never chase losses.</li><li>Never use money you need for food, school, rent or bills.</li><li>Stop if play stops feeling fun or you feel pressured to continue.</li></ul>
+              <p className="asecasino-utility-small">ASE Flip is currently marked as a testnet game. Wormhole City is an in-development concept preview, not playable yet. Third-party games will need their own clear rules and availability disclosures.</p>
+            </> : <>
+              <div className="asecasino-eyebrow">HELP CENTRE</div>
+              <h3 id="asecasino-utility-title">Live support</h3>
+              <p>The live-chat channel is not connected yet. We have kept this entry visible while the official support route is being set up.</p>
+              <div className="asecasino-utility-callout"><strong>For now</strong><span>Do not share your seed phrase or private keys with anyone claiming to be support. Real support never needs them.</span></div>
+              <p className="asecasino-utility-small">Before public launch, replace this placeholder with an official support link or ticket form.</p>
+            </>}
+            <button type="button" className="asecasino-primary-button asecasino-utility-done" onClick={() => setUtilityPanel('')}>Got it</button>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AseCasinoApp() {
   const client = useAsentum();
   const contract = useContract(CONTRACT_ADDRESS);
   const contractRef = useRef(contract);
@@ -173,7 +389,8 @@ export default function App() {
   const [pendingPlay, setPendingPlay] = useState(null);
   const [currentBlock, setCurrentBlock] = useState(null);
   const [showInfo, setShowInfo] = useState(false);
-  const [activeGame, setActiveGame] = useState('flip');
+  const [activePage, setActivePage] = useState(() => pageFromPath(window.location.pathname));
+  const [activeGame, setActiveGame] = useState(() => pageFromPath(window.location.pathname) === 'wormhole' ? 'wormhole' : 'flip');
   const [neonTheme, setNeonTheme] = useState(() => window.localStorage.getItem('aseflip:neon') === 'true');
   const [muted, setMuted] = useState(() => window.localStorage.getItem('aseflip:muted') === 'true');
   const [playerStats, setPlayerStats] = useState(() => {
@@ -188,6 +405,25 @@ export default function App() {
   const [shakeResult, setShakeResult] = useState(false);
   const musicRef = useRef(null);
   const musicObjectUrlRef = useRef(null);
+
+  const navigateTo = (page) => {
+    const target = PAGE_PATHS[page] || '/';
+    if (window.location.pathname !== target) window.history.pushState({ asecasinoPage: page }, '', target);
+    setActivePage(page);
+    if (page === 'wormhole') setActiveGame('wormhole');
+    if (page === 'aseflip') setActiveGame('flip');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const page = pageFromPath(window.location.pathname);
+      setActivePage(page);
+      setActiveGame(page === 'wormhole' ? 'wormhole' : 'flip');
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => () => { if (musicObjectUrlRef.current) URL.revokeObjectURL(musicObjectUrlRef.current); }, []);
 
@@ -751,15 +987,16 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         style={{ opacity: isHovered ? 1 : 0, background: `radial-gradient(600px circle at ${mousePos.x}px ${mousePos.y}px, rgba(99, 102, 241, 0.08), transparent 80%)` }}
       />
 
-      <header className="relative z-30 border-b border-slate-900/80 bg-[#070914] px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+      <header className="asecasino-header relative z-30 border-b border-slate-900/80 bg-[#070914] px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
         <div className="flex items-center space-x-3">
-          <img src="/logo-mark.svg" alt="ASEFLIP logo" className="h-10 w-10" />
+          <div className="asecasino-brand-mark" aria-hidden="true"><span>A</span><i /></div>
           <div>
-            <h1 className="font-black tracking-[0.18em] text-lg text-white leading-none">ASEFLIP</h1>
-            <p className="text-[10px] text-indigo-400 font-semibold tracking-widest uppercase mt-1">Flip Your Assets</p>
+            <h1 className="font-black tracking-[0.08em] text-lg text-white leading-none">AseCasino</h1>
+            <p className="text-[10px] text-indigo-400 font-semibold tracking-widest uppercase mt-1">Original games on Asentum</p>
           </div>
         </div>
         <div className="flex items-center space-x-2 sm:space-x-3">
+          {(activePage !== 'lobby' && activePage !== 'casino') && <button type="button" onClick={() => navigateTo('lobby')} className="rounded-xl border border-slate-700 px-3 py-2 text-[10px] font-extrabold text-slate-200 transition hover:border-cyan-400 hover:text-cyan-200">← Lobby</button>}
           <div className="bg-[#0e1024] border border-slate-800/80 px-3 sm:px-4 py-2 rounded-xl flex items-center space-x-2 text-xs shadow-inner">
             <span className="text-slate-400 hidden sm:inline">Balance:</span>
             <span className="font-extrabold text-cyan-300 font-mono">{formattedWalletBalance} ASE</span>
@@ -772,14 +1009,63 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             text="Connect Wallet"
           />
         </div>
-        <div className="aseflip-tools flex flex-wrap items-center justify-end gap-2 mt-2 sm:mt-0">
+        {activePage === 'aseflip' && <div className="aseflip-tools flex flex-wrap items-center justify-end gap-2 mt-2 sm:mt-0">
           <button type="button" onClick={() => setNeonTheme((value) => { const next = !value; window.localStorage.setItem('aseflip:neon', String(next)); return next; })} className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400" title="Switch theme">{neonTheme ? '🌙 Dark' : '✨ Neon'}</button>
           <button type="button" onClick={() => setMuted((value) => { const next = !value; window.localStorage.setItem('aseflip:muted', String(next)); return next; })} className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400" title="Toggle result sounds">{muted ? '🔇 Muted' : '🔊 Sound'}</button>
           <label className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400 cursor-pointer">♫ Add music<input type="file" accept="audio/*" className="hidden" onChange={onMusicFile} /></label>
           {musicUrl && <button type="button" onClick={() => { const audio = musicRef.current; if (!audio) return; if (audio.paused) { audio.volume = musicVolume; audio.play().catch(() => {}); } else audio.pause(); }} className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-cyan-200">{musicPlaying ? 'Pause music' : 'Play music'}</button>}
-        </div>
+        </div>}
       </header>
 
+      {activePage === 'wormhole' ? (
+        <main className="relative z-10 mx-auto flex w-[calc(100%-2rem)] max-w-6xl flex-1 items-center justify-center py-8">
+          <section className="relative w-full overflow-hidden rounded-3xl border border-cyan-400/20 bg-[#090d1c] p-5 shadow-2xl shadow-cyan-950/20 sm:p-9">
+            <div className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-cyan-500/10 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-28 -left-16 h-80 w-80 rounded-full bg-violet-500/10 blur-3xl" />
+            <div className="relative grid gap-8 md:grid-cols-[1.1fr_0.9fr] md:items-center">
+              <div>
+                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-400/5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200">
+                  <span className="h-2 w-2 rounded-full bg-cyan-300" /> IN DEVELOPMENT · CONCEPT PREVIEW
+                </div>
+                <h2 className="max-w-xl text-4xl font-black tracking-tight text-white sm:text-5xl">Wormhole <span className="bg-gradient-to-r from-cyan-300 via-sky-300 to-violet-300 bg-clip-text text-transparent">City</span></h2>
+                <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">The planned game lets you guide a wormhole through a colourful city, swallow objects to grow, and compete with rival holes. Gameplay is still being built; this page is only a preview.</p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">🏙️ Swallow the city</span>
+                  <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">📈 Grow as you play</span>
+                  <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">⚔️ Beat rival holes</span>
+                </div>
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <button type="button" onClick={() => navigateTo('lobby')} className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-indigo-900/30 transition hover:brightness-110">Back to AseCasino lobby</button>
+                  <span className="text-[11px] text-slate-500">Gameplay is still in development. This page is a concept preview, not playable yet.</span>
+                </div>
+                {pending && <div className="mt-5 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200">You have an unfinished ASE Flip round. Return to ASE Flip to continue or refund it when eligible. <button type="button" onClick={() => navigateTo('aseflip')} className="ml-1 font-extrabold underline">Return to Flip</button></div>}
+              </div>
+              <div className="relative mx-auto w-full max-w-md">
+                <div className="relative aspect-square overflow-hidden rounded-3xl border border-cyan-300/20 bg-[radial-gradient(ellipse_at_50%_45%,rgba(8,145,178,0.18),transparent_55%),linear-gradient(145deg,#111a33,#070914_72%)]">
+                  <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'linear-gradient(rgba(103,232,249,.18) 1px, transparent 1px), linear-gradient(90deg, rgba(103,232,249,.18) 1px, transparent 1px)', backgroundSize: '28px 28px', transform: 'perspective(350px) rotateX(18deg) scale(1.2)' }} />
+                  <div className="absolute left-[12%] bottom-[18%] h-20 w-14 rounded-t-md border border-slate-500/50 bg-gradient-to-b from-slate-500/40 to-slate-800/60" />
+                  <div className="absolute left-[29%] bottom-[18%] h-32 w-16 rounded-t-md border border-cyan-300/20 bg-gradient-to-b from-cyan-300/20 to-slate-900/90" />
+                  <div className="absolute right-[13%] bottom-[18%] h-24 w-20 rounded-t-md border border-violet-300/20 bg-gradient-to-b from-violet-300/20 to-slate-900/90" />
+                  <div className="absolute right-[34%] bottom-[18%] h-14 w-9 rounded-t-sm border border-slate-400/30 bg-slate-700/60" />
+                  <div className="absolute left-[52%] top-[19%] h-3 w-3 rounded-full bg-cyan-100 shadow-[0_0_20px_7px_rgba(34,211,238,0.35)]" />
+                  <div className="absolute left-[25%] top-[28%] h-2 w-2 rounded-full bg-violet-200 shadow-[0_0_14px_5px_rgba(167,139,250,0.35)]" />
+                  <div className="absolute left-[42%] top-[36%] flex h-24 w-24 items-center justify-center rounded-full border border-cyan-200/60 bg-cyan-400/10 shadow-[0_0_50px_10px_rgba(6,182,212,0.18)]">
+                    <div className="h-16 w-16 rounded-full border-[8px] border-cyan-300/80 bg-[#02040b] shadow-[inset_0_0_18px_rgba(34,211,238,0.35),0_0_24px_rgba(34,211,238,0.4)]" />
+                  </div>
+                  <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between rounded-xl border border-white/10 bg-[#050711]/80 px-3 py-2 backdrop-blur">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">City Arena</span>
+                    <span className="text-[10px] font-bold text-cyan-200">PREVIEW</span>
+                  </div>
+                </div>
+                <p className="mt-3 text-center text-[10px] text-slate-500">Concept preview only — not live gameplay.</p>
+              </div>
+            </div>
+          </section>
+        </main>
+      ) : (activePage === 'lobby' || activePage === 'casino') ? (
+        <AseCasinoLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} />
+      ) : (
+        <>
       <nav className="relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
         <div role="tablist" aria-label="AseFlip games" className="inline-flex max-w-full flex-wrap gap-2 rounded-2xl border border-slate-800 bg-[#090b18] p-1.5 shadow-lg">
           <button
@@ -787,7 +1073,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             type="button"
             role="tab"
             aria-selected={activeGame === 'flip'}
-            onClick={() => setActiveGame('flip')}
+            onClick={() => navigateTo('aseflip')}
             className={`rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition ${activeGame === 'flip' ? 'border border-indigo-400/40 bg-gradient-to-r from-indigo-600/30 to-cyan-500/20 text-cyan-100 shadow-md' : 'border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}`}
           >
             🪙 ASE Flip
@@ -797,10 +1083,10 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             type="button"
             role="tab"
             aria-selected={activeGame === 'wormhole'}
-            onClick={() => setActiveGame('wormhole')}
+            onClick={() => navigateTo('wormhole')}
             className={`rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition ${activeGame === 'wormhole' ? 'border border-cyan-400/40 bg-gradient-to-r from-cyan-500/20 to-violet-500/20 text-cyan-100 shadow-md' : 'border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}`}
           >
-            🕳️ Wormhole City <span className="ml-1 rounded-md border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[9px] text-amber-200">BETA SOON</span>
+            🕳️ Wormhole City <span className="ml-1 rounded-md border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[9px] text-amber-200">PREVIEW</span>
           </button>
         </div>
       </nav>
@@ -813,20 +1099,20 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <div className="relative grid gap-8 md:grid-cols-[1.1fr_0.9fr] md:items-center">
               <div>
                 <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-400/5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200">
-                  <span className="h-2 w-2 rounded-full bg-cyan-300" /> New game mode in development
+                  <span className="h-2 w-2 rounded-full bg-cyan-300" /> IN DEVELOPMENT · CONCEPT PREVIEW
                 </div>
                 <h2 className="max-w-xl text-4xl font-black tracking-tight text-white sm:text-5xl">Wormhole <span className="bg-gradient-to-r from-cyan-300 via-sky-300 to-violet-300 bg-clip-text text-transparent">City</span></h2>
-                <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">Start as a tiny wormhole, swallow streetlights, cars and buildings to grow, then hunt smaller rival wormholes. The bigger you become, the more of the city you can consume.</p>
+                <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">The planned game lets you guide a wormhole through a colourful city, swallow objects to grow, and compete with rival holes. Gameplay is still being built; this page is only a preview.</p>
                 <div className="mt-6 flex flex-wrap gap-3">
                   <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">🏙️ Swallow the city</span>
                   <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">📈 Grow as you play</span>
                   <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">⚔️ Beat rival holes</span>
                 </div>
                 <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <button type="button" onClick={() => setActiveGame('flip')} className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-indigo-900/30 transition hover:brightness-110">Back to ASE Flip</button>
-                  <span className="text-[11px] text-slate-500">Playable mode is not connected yet.</span>
+                  <button type="button" onClick={() => navigateTo('lobby')} className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-indigo-900/30 transition hover:brightness-110">Back to AseCasino lobby</button>
+                  <span className="text-[11px] text-slate-500">Gameplay is still in development. This page is a concept preview, not playable yet.</span>
                 </div>
-                {pending && <div className="mt-5 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200">You have an unfinished ASE Flip round. Return to ASE Flip to continue or refund it when eligible. <button type="button" onClick={() => setActiveGame('flip')} className="ml-1 font-extrabold underline">Return to Flip</button></div>}
+                {pending && <div className="mt-5 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200">You have an unfinished ASE Flip round. Return to ASE Flip to continue or refund it when eligible. <button type="button" onClick={() => navigateTo('aseflip')} className="ml-1 font-extrabold underline">Return to Flip</button></div>}
               </div>
               <div className="relative mx-auto w-full max-w-md">
                 <div className="relative aspect-square overflow-hidden rounded-3xl border border-cyan-300/20 bg-[radial-gradient(ellipse_at_50%_45%,rgba(8,145,178,0.18),transparent_55%),linear-gradient(145deg,#111a33,#070914_72%)]">
@@ -1052,18 +1338,21 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       </main>
 
+        </>
+      )}
+
       <footer className="relative z-10 text-center px-4 py-4 text-[11px] text-slate-500 border-t border-slate-900/80 bg-[#070914]/80 backdrop-blur-md space-y-1">
         <div>
-          Powered by AseFlip on Asentum Testnet Chain · Native ASE stakes · No game server
+          AseCasino · Original games on Asentum · Testnet environment
           {CONTRACT_ADDRESS && (
             <>
               {' · '}
-              <a href={`${EXPLORER_BASE}/address/${CONTRACT_ADDRESS}`} target="_blank" rel="noreferrer" className="text-slate-400 underline hover:text-cyan-300">View contract</a>
+              <a href={`${EXPLORER_BASE}/address/${CONTRACT_ADDRESS}`} target="_blank" rel="noreferrer" className="text-slate-400 underline hover:text-cyan-300">View ASE Flip contract</a>
             </>
           )}
         </div>
         <div className="text-indigo-400 font-medium">
-          AseFlip v3 · Testnet demo · Play ASE has no real value
+          ASE Flip uses testnet ASE · Wormhole City is in development
           {' · '}
           <button onClick={() => setShowInfo(true)} className="underline hover:text-indigo-300 cursor-pointer">How results work</button>
         </div>
@@ -1074,5 +1363,20 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </>
       )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AsentumProvider
+      rpc="https://testnet.asentum.com"
+      dappName="AseCasino"
+      telegramBot="AsentumWalletBot"
+      persist={true}
+      onConnect={(address) => console.log('Connected:', address)}
+      onDisconnect={() => console.log('Disconnected')}
+    >
+      <AseCasinoApp />
+    </AsentumProvider>
   );
 }
