@@ -306,3 +306,12 @@
 /* ASE Casino brand logo in the hero (replaces the old coin art) */
 .asecasino-hero-logo { position: relative; z-index: 1; display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100% - 16px); object-fit: contain; margin-bottom: 14px; filter: drop-shadow(0 0 28px rgba(124, 58, 237, .35)); }
 @media (max-width: 760px) { .asecasino-hero-logo { max-height: calc(100% - 10px); margin-bottom: 8px; } }
+
+/* Support / contact links (Telegram + X) */
+.asecasino-social-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.asecasino-social-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 14px; border: 1px solid #2a3a53; border-radius: 11px; background: #0a1221; color: #d6e6f4; font-size: 11px; font-weight: 800; text-decoration: none; transition: border-color .2s, color .2s, transform .2s; }
+.asecasino-social-link:hover { border-color: #61d7ed; color: #a9edfb; transform: translateY(-1px); }
+.asecasino-social-link svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
+.asecasino-social-row.compact { margin: 12px 10px 4px; }
+.asecasino-social-row.compact .asecasino-social-link { width: 36px; height: 36px; padding: 0; }
+.asecasino-social-row.compact .asecasino-social-link span { display: none; }

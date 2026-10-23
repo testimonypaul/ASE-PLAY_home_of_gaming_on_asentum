@@ -162,6 +162,26 @@ const PAGE_PATHS = {
   wormhole: '/casino/game/wormhole-city',
 };
 
+const SUPPORT_LINKS = {
+  telegram: 'https://t.me/Pcaofweb3',
+  x: 'https://x.com/Paul_cryptz',
+};
+
+function SupportLinks({ compact = false }) {
+  return (
+    <div className={`asecasino-social-row ${compact ? 'compact' : ''}`}>
+      <a className="asecasino-social-link" href={SUPPORT_LINKS.telegram} target="_blank" rel="noopener noreferrer" aria-label="Contact the developer on Telegram" title="Telegram">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" /></svg>
+        <span>Telegram</span>
+      </a>
+      <a className="asecasino-social-link" href={SUPPORT_LINKS.x} target="_blank" rel="noopener noreferrer" aria-label="Contact the developer on X" title="X">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>
+        <span>X</span>
+      </a>
+    </div>
+  );
+}
+
 function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
   const [search, setSearch] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('asecasino:sidebar-collapsed') === 'true'; } catch { return false; } });
@@ -231,9 +251,10 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
         <div className="asecasino-nav-group asecasino-support-nav">
           <button type="button" title="Sponsorships" className="asecasino-nav-item" onClick={() => setUtilityPanel('sponsorships')}><span aria-hidden="true">✦</span><span>Sponsorships</span></button>
           <button type="button" title="Responsible Gambling" className="asecasino-nav-item" onClick={() => setUtilityPanel('responsible')}><span aria-hidden="true">🛡</span><span>Responsible Gambling</span></button>
-          <button type="button" title="Live Support" className="asecasino-nav-item" onClick={() => setUtilityPanel('support')}><span aria-hidden="true">◉</span><span>Live Support</span><span className="asecasino-nav-soon">SOON</span></button>
+          <button type="button" title="Live Support" className="asecasino-nav-item" onClick={() => setUtilityPanel('support')}><span aria-hidden="true">◉</span><span>Live Support</span></button>
         </div>
         <div className="asecasino-language-item" title="Current language: English"><span aria-hidden="true">文</span><span>Language: English</span></div>
+        <SupportLinks compact />
         <div className="asecasino-sidebar-foot">
           <span className="asecasino-network-dot" />
           <div><strong>Asentum Testnet</strong><small>Development environment</small></div>
@@ -344,10 +365,10 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
               <p className="asecasino-utility-small">ASE Flip is currently marked as a testnet game. Wormhole City is an in-development concept preview, not playable yet. Third-party games will need their own clear rules and availability disclosures.</p>
             </> : <>
               <div className="asecasino-eyebrow">HELP CENTRE</div>
-              <h3 id="asecasino-utility-title">Live support</h3>
-              <p>The live-chat channel is not connected yet. We have kept this entry visible while the official support route is being set up.</p>
-              <div className="asecasino-utility-callout"><strong>For now</strong><span>Do not share your seed phrase or private keys with anyone claiming to be support. Real support never needs them.</span></div>
-              <p className="asecasino-utility-small">Before public launch, replace this placeholder with an official support link or ticket form.</p>
+              <h3 id="asecasino-utility-title">Contact & support</h3>
+              <p>Questions, bugs or partnership ideas? Message the developer directly on Telegram or X.</p>
+              <SupportLinks />
+              <div className="asecasino-utility-callout"><strong>Stay safe</strong><span>Never share your seed phrase or private keys with anyone claiming to be support. Real support never needs them. Only trust the links in this panel.</span></div>
             </>}
             <button type="button" className="asecasino-primary-button asecasino-utility-done" onClick={() => setUtilityPanel('')}>Got it</button>
           </section>
