@@ -276,10 +276,7 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
               </div>
             </div>
             <div className="asecasino-hero-art" aria-hidden="true">
-              <div className="asecasino-art-orbit asecasino-art-orbit-one" />
-              <div className="asecasino-art-orbit asecasino-art-orbit-two" />
-              <div className="asecasino-art-coin"><span>A</span><small>ASE</small></div>
-              <div className="asecasino-art-spark spark-one">✦</div><div className="asecasino-art-spark spark-two">✧</div><div className="asecasino-art-spark spark-three">✦</div>
+              <img className="asecasino-hero-logo" src="/asecasino-logo-full.png" alt="" />
               <div className="asecasino-art-label">NATIVE ASE <span>×</span> ASENTUM</div>
             </div>
           </section>
@@ -989,7 +986,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
 
       <header className="asecasino-header relative z-30 border-b border-slate-900/80 bg-[#070914] px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
         <div className="flex items-center space-x-3">
-          <div className="asecasino-brand-mark" aria-hidden="true"><span>A</span><i /></div>
+          <img src="/asecasino-logo-icon.png" alt="AseCasino logo" width="44" height="47" style={{ height: 44, width: 'auto', flexShrink: 0 }} />
           <div>
             <h1 className="font-black tracking-[0.08em] text-lg text-white leading-none">AseCasino</h1>
             <p className="text-[10px] text-indigo-400 font-semibold tracking-widest uppercase mt-1">Original games on Asentum</p>

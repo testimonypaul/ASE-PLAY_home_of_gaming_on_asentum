@@ -301,3 +301,8 @@
  .asecasino-shell.sidebar-collapsed .asecasino-language-item{width:40px;min-height:38px;margin:0;padding:5px}
  .asecasino-utility-dialog{padding:24px 19px}
 }
+
+
+/* ASE Casino brand logo in the hero (replaces the old coin art) */
+.asecasino-hero-logo { position: relative; z-index: 1; display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100% - 16px); object-fit: contain; margin-bottom: 14px; filter: drop-shadow(0 0 28px rgba(124, 58, 237, .35)); }
+@media (max-width: 760px) { .asecasino-hero-logo { max-height: calc(100% - 10px); margin-bottom: 8px; } }
