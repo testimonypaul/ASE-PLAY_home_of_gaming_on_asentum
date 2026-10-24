@@ -11,9 +11,12 @@
   },
   "dependencies": {
     "@asentum/connect": "^0.1.9",
+    "@asevault/connect": "^0.3.3",
+    "@react-three/fiber": "^9.8.2",
     "lucide-react": "^1.55.0",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "three": "^0.186.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",

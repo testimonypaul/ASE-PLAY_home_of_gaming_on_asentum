@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AsentumProvider, ConnectButton, useAsentum, useBalance, useContract, useWallet } from '@asentum/connect';
+import { AseVaultWalletProvider, WalletChooser, shortAddress, useAseVault } from './aseVault.jsx';
 
 // Wormhole City is shown as a concept preview until gameplay is ready for release.
 
@@ -380,11 +381,24 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
 
 function AseCasinoApp() {
   const client = useAsentum();
-  const contract = useContract(CONTRACT_ADDRESS);
+  const asentumContract = useContract(CONTRACT_ADDRESS);
+  const asentumWallet = useWallet();
+  const vault = useAseVault();
+  const vaultActive = Boolean(vault.address);
+  const connected = vaultActive || asentumWallet.connected;
+  const address = vaultActive ? vault.address : asentumWallet.address;
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const openConnect = () => setChooserOpen(true);
+  // Reads always use the public RPC; writes go through whichever wallet is connected.
+  const contract = useMemo(
+    () => (vaultActive
+      ? { view: (...args) => asentumContract.view(...args), call: (method, args, value) => vault.call(CONTRACT_ADDRESS, method, args, value) }
+      : asentumContract),
+    [vaultActive, asentumContract, vault.call],
+  );
   const contractRef = useRef(contract);
   contractRef.current = contract;
-  const { connected, openConnect, address } = useWallet();
-  const { balance, refresh } = useBalance();
+  const { balance, refresh } = useBalance(vaultActive ? vault.address : undefined);
 
   const [flips, setFlips] = useState([]);
   const [customCfg, setCustomCfg] = useState(null);
@@ -1019,13 +1033,38 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <span className="text-slate-400 hidden sm:inline">Balance:</span>
             <span className="font-extrabold text-cyan-300 font-mono">{formattedWalletBalance} ASE</span>
           </div>
+          {!connected && (
+            <button
+              type="button"
+              onClick={openConnect}
+              disabled={vault.connecting}
+              className="px-5 py-2.5 rounded-xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 transition-all shadow-lg shadow-indigo-600/30 text-xs text-white cursor-pointer disabled:opacity-60"
+            >
+              {vault.connecting ? 'Connecting…' : 'Connect Wallet'}
+            </button>
+          )}
+          {/* Always mounted: the Asentum connect modal lives inside this component, so
+              openConnect() does nothing if it is not rendered. Visually hidden until an
+              Asentum wallet is connected (then it shows the usual address menu). */}
           <ConnectButton
-            className="px-5 py-2.5 rounded-xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 transition-all shadow-lg shadow-indigo-600/30 text-xs text-white cursor-pointer"
+            className={connected && !vaultActive ? 'px-5 py-2.5 rounded-xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 transition-all shadow-lg shadow-indigo-600/30 text-xs text-white cursor-pointer' : undefined}
+            style={connected && !vaultActive ? undefined : { position: 'absolute', width: 1, height: 1, overflow: 'hidden', pointerEvents: 'none' }}
             bg="transparent"
             border="none"
             radius={10}
             text="Connect Wallet"
           />
+          {vaultActive && (
+            <button
+              type="button"
+              onClick={() => vault.disconnect()}
+              title="AseVault connected — click to disconnect"
+              className="px-4 py-2.5 rounded-xl font-bold border border-cyan-500/40 bg-[#0e1024] hover:border-cyan-300 transition-all text-xs text-cyan-200 cursor-pointer"
+            >
+              AseVault · {shortAddress(vault.address)} · Disconnect
+            </button>
+          )}
+          {!connected && vault.error && <span className="max-w-[220px] text-[10px] text-rose-400">{vault.error}</span>}
         </div>
         {activePage === 'aseflip' && <div className="aseflip-tools flex flex-wrap items-center justify-end gap-2 mt-2 sm:mt-0">
           <button type="button" onClick={() => setNeonTheme((value) => { const next = !value; window.localStorage.setItem('aseflip:neon', String(next)); return next; })} className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400" title="Switch theme">{neonTheme ? '🌙 Dark' : '✨ Neon'}</button>
@@ -1380,6 +1419,13 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       <span className="sr-only" aria-live="polite">{musicPlaying ? `Music playing: ${musicName}` : 'Music paused'}</span>
         </>
       )}
+      <WalletChooser
+        open={chooserOpen && !connected}
+        busy={vault.connecting}
+        onClose={() => setChooserOpen(false)}
+        onAsentum={() => { setChooserOpen(false); asentumWallet.openConnect(); }}
+        onAseVault={() => { setChooserOpen(false); vault.connect(); }}
+      />
     </div>
   );
 }
@@ -1389,12 +1435,14 @@ export default function App() {
     <AsentumProvider
       rpc="https://testnet.asentum.com"
       dappName="AseCasino"
-      telegramBot="AsentumWalletBot"
+      telegramBot="AsentumBot"
       persist={true}
       onConnect={(address) => console.log('Connected:', address)}
       onDisconnect={() => console.log('Disconnected')}
     >
-      <AseCasinoApp />
+      <AseVaultWalletProvider dappName="AseCasino">
+        <AseCasinoApp />
+      </AseVaultWalletProvider>
     </AsentumProvider>
   );
 }
