@@ -1048,11 +1048,11 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
               Asentum wallet is connected (then it shows the usual address menu). */}
           <ConnectButton
             className={connected && !vaultActive ? 'px-5 py-2.5 rounded-xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 transition-all shadow-lg shadow-indigo-600/30 text-xs text-white cursor-pointer' : undefined}
-            style={connected && !vaultActive ? undefined : { position: 'absolute', width: 1, height: 1, overflow: 'hidden', pointerEvents: 'none' }}
+            style={connected && !vaultActive ? undefined : { position: 'absolute', width: 1, height: 1, padding: 0, overflow: 'hidden', pointerEvents: 'none', color: 'transparent', fontSize: 0 }}
             bg="transparent"
             border="none"
             radius={10}
-            text="Connect Wallet"
+            text={connected && !vaultActive ? 'Connect Wallet' : '\u200b'}
           />
           {vaultActive && (
             <button
