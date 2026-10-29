@@ -1,12 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AsentumProvider, ConnectButton, useAsentum, useBalance, useContract, useWallet } from '@asentum/connect';
 import { AseVaultWalletProvider, WalletChooser, shortAddress, useAseVault } from './aseVault.jsx';
 
-// Wormhole City is shown as a concept preview until gameplay is ready for release.
+const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
+
+// Wormhole City testnet integration. Set VITE_WORMHOLE_CITY_CONTRACT_ADDRESS to the deployed Wormhole City contract.
 
 // Set VITE_ASEBET_CONTRACT_ADDRESS to the contract you deployed from contracts/ase-flip.js.
 const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || '').trim();
+const WORMHOLE_CONTRACT_ADDRESS = String(import.meta.env.VITE_WORMHOLE_CITY_CONTRACT_ADDRESS || '').trim();
 const EXPLORER_BASE = 'https://explorer.asentum.com';
+const ASENTUM_RPC_URL = String(import.meta.env.VITE_ASENTUM_RPC_URL || 'https://testnet.asentum.com').trim().replace(/\/+$/, '');
 const WEI_PER_ASE = 10n ** 18n;
 const PENDING_STORAGE_KEY = 'aseflip:v3:pending-round';
 const STATS_STORAGE_KEY = 'aseflip:v3:player-stats';
@@ -214,11 +218,11 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
     {
       id: 'wormhole',
       title: 'Wormhole City',
-      status: 'IN DEVELOPMENT',
-      type: 'UPCOMING ORIGINAL',
-      description: 'A city-swallowing adventure with growing wormholes, rival holes, and a colourful 3D city. Gameplay is still in development; this is a concept preview only.',
-      action: 'View preview',
-      tags: ['Concept preview', 'Coming soon'],
+      status: 'TESTNET BUILD',
+      type: 'ASECASINO ORIGINAL',
+      description: 'Play Cartoon Town. Practice costs 5 ASE; arena entries cost 10 ASE and require at least three players. Guide your wormhole, build your score, and compete for the winner’s share.',
+      action: 'Open game',
+      tags: ['Cartoon Town', 'Testnet'],
     },
   ];
   const query = search.trim().toLowerCase();
@@ -244,8 +248,8 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
           <button type="button" title="ASE Flip" className="asecasino-nav-item" onClick={() => onNavigate('aseflip')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">🪙</span><span>ASE Flip</span><span className="asecasino-nav-dot" />
           </button>
-          <button type="button" title="Wormhole City preview" className="asecasino-nav-item" onClick={() => onNavigate('wormhole')}>
-            <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="asecasino-nav-soon">PREVIEW</span>
+          <button type="button" title="Wormhole City practice" className="asecasino-nav-item" onClick={() => onNavigate('wormhole')}>
+            <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="asecasino-nav-soon">PRACTICE</span>
           </button>
         </div>
         <div className="asecasino-sidebar-caption asecasino-support-caption">DISCOVER & SUPPORT</div>
@@ -322,7 +326,7 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
                   ) : (
                     <><div className="asecasino-city-grid" /><div className="asecasino-city-block block-a" /><div className="asecasino-city-block block-b" /><div className="asecasino-city-block block-c" /><div className="asecasino-mini-wormhole"><span /></div></>
                   )}
-                  <span className={`asecasino-status-badge ${game.id === 'aseflip' ? 'badge-live' : 'badge-soon'}`}>{game.status}</span>
+                  <span className={`asecasino-status-badge ${game.id === 'aseflip' || game.id === 'wormhole' ? 'badge-live' : 'badge-soon'}`}>{game.status}</span>
                 </div>
                 <div className="asecasino-game-info">
                   <div className="asecasino-game-title-row"><div><small>{game.type}</small><h4>{game.title}</h4></div><span className="asecasino-card-arrow">↗</span></div>
@@ -344,7 +348,7 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
             <div className="asecasino-player-stat"><small>BEST STREAK</small><strong>{playerStats.bestStreak} <span>🔥</span></strong></div>
           </section>
 
-          <div className="asecasino-lobby-note"><span aria-hidden="true">ⓘ</span> AseCasino is currently on Asentum testnet. ASE Flip is available; Wormhole City is a concept preview and remains in development.</div> 
+          <div className="asecasino-lobby-note"><span aria-hidden="true">ⓘ</span> AseCasino is running on Asentum testnet. Choose a game, connect your wallet, and follow the entry instructions shown before you play.</div> 
           </>
         )}
       </main>
@@ -363,7 +367,7 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
               <h3 id="asecasino-utility-title">Responsible gambling</h3>
               <p>Games should be entertainment, not a way to make money or recover losses.</p>
               <ul><li>Only play where it is legal and you meet the local age requirement.</li><li>Set a limit before you start, take breaks, and never chase losses.</li><li>Never use money you need for food, school, rent or bills.</li><li>Stop if play stops feeling fun or you feel pressured to continue.</li></ul>
-              <p className="asecasino-utility-small">ASE Flip is currently marked as a testnet game. Wormhole City is an in-development concept preview, not playable yet. Third-party games will need their own clear rules and availability disclosures.</p>
+              <p className="asecasino-utility-small">Play for entertainment. Set a limit before you start, take breaks, and never chase losses or spend funds you need for essentials.</p>
             </> : <>
               <div className="asecasino-eyebrow">HELP CENTRE</div>
               <h3 id="asecasino-utility-title">Contact & support</h3>
@@ -381,12 +385,16 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
 
 function AseCasinoApp() {
   const client = useAsentum();
+  const clientRef = useRef(client);
+  clientRef.current = client;
   const asentumContract = useContract(CONTRACT_ADDRESS);
+  const wormholeAsentumContract = useContract(WORMHOLE_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
   const asentumWallet = useWallet();
   const vault = useAseVault();
   const vaultActive = Boolean(vault.address);
   const connected = vaultActive || asentumWallet.connected;
   const address = vaultActive ? vault.address : asentumWallet.address;
+  const walletNativeAddress = vaultActive ? vault.address : (asentumWallet.ase1Address || '');
   const [chooserOpen, setChooserOpen] = useState(false);
   const openConnect = () => setChooserOpen(true);
   // Reads always use the public RPC; writes go through whichever wallet is connected.
@@ -398,6 +406,20 @@ function AseCasinoApp() {
   );
   const contractRef = useRef(contract);
   contractRef.current = contract;
+  const wormholeContract = useMemo(() => ({
+    view: (method, args = []) => wormholeAsentumContract.view(method, args),
+    call: (method, args, value) => vaultActive
+      ? vault.call(WORMHOLE_CONTRACT_ADDRESS, method, args, value)
+      : wormholeAsentumContract.call(method, args, value),
+  }), [vaultActive, wormholeAsentumContract, vault.call]);
+
+  const waitForWormholeReceipt = useCallback(async (txHash, timeoutMs = 60000) => {
+    const receipt = await clientRef.current.waitReceipt(txHash, timeoutMs);
+    if (!receipt) throw new Error(`No receipt yet for ${txHash}.`);
+    const raw = receipt.success;
+    const success = raw === true || String(raw).toLowerCase() === 'true' || raw === 1 || raw === '1';
+    return { ...receipt, success };
+  }, []);
   const { balance, refresh } = useBalance(vaultActive ? vault.address : undefined);
 
   const [flips, setFlips] = useState([]);
@@ -1075,49 +1097,10 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       </header>
 
       {activePage === 'wormhole' ? (
-        <main className="relative z-10 mx-auto flex w-[calc(100%-2rem)] max-w-6xl flex-1 items-center justify-center py-8">
-          <section className="relative w-full overflow-hidden rounded-3xl border border-cyan-400/20 bg-[#090d1c] p-5 shadow-2xl shadow-cyan-950/20 sm:p-9">
-            <div className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-cyan-500/10 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-28 -left-16 h-80 w-80 rounded-full bg-violet-500/10 blur-3xl" />
-            <div className="relative grid gap-8 md:grid-cols-[1.1fr_0.9fr] md:items-center">
-              <div>
-                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-400/5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200">
-                  <span className="h-2 w-2 rounded-full bg-cyan-300" /> IN DEVELOPMENT · CONCEPT PREVIEW
-                </div>
-                <h2 className="max-w-xl text-4xl font-black tracking-tight text-white sm:text-5xl">Wormhole <span className="bg-gradient-to-r from-cyan-300 via-sky-300 to-violet-300 bg-clip-text text-transparent">City</span></h2>
-                <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">The planned game lets you guide a wormhole through a colourful city, swallow objects to grow, and compete with rival holes. Gameplay is still being built; this page is only a preview.</p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">🏙️ Swallow the city</span>
-                  <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">📈 Grow as you play</span>
-                  <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">⚔️ Beat rival holes</span>
-                </div>
-                <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <button type="button" onClick={() => navigateTo('lobby')} className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-indigo-900/30 transition hover:brightness-110">Back to AseCasino lobby</button>
-                  <span className="text-[11px] text-slate-500">Gameplay is still in development. This page is a concept preview, not playable yet.</span>
-                </div>
-                {pending && <div className="mt-5 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200">You have an unfinished ASE Flip round. Return to ASE Flip to continue or refund it when eligible. <button type="button" onClick={() => navigateTo('aseflip')} className="ml-1 font-extrabold underline">Return to Flip</button></div>}
-              </div>
-              <div className="relative mx-auto w-full max-w-md">
-                <div className="relative aspect-square overflow-hidden rounded-3xl border border-cyan-300/20 bg-[radial-gradient(ellipse_at_50%_45%,rgba(8,145,178,0.18),transparent_55%),linear-gradient(145deg,#111a33,#070914_72%)]">
-                  <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'linear-gradient(rgba(103,232,249,.18) 1px, transparent 1px), linear-gradient(90deg, rgba(103,232,249,.18) 1px, transparent 1px)', backgroundSize: '28px 28px', transform: 'perspective(350px) rotateX(18deg) scale(1.2)' }} />
-                  <div className="absolute left-[12%] bottom-[18%] h-20 w-14 rounded-t-md border border-slate-500/50 bg-gradient-to-b from-slate-500/40 to-slate-800/60" />
-                  <div className="absolute left-[29%] bottom-[18%] h-32 w-16 rounded-t-md border border-cyan-300/20 bg-gradient-to-b from-cyan-300/20 to-slate-900/90" />
-                  <div className="absolute right-[13%] bottom-[18%] h-24 w-20 rounded-t-md border border-violet-300/20 bg-gradient-to-b from-violet-300/20 to-slate-900/90" />
-                  <div className="absolute right-[34%] bottom-[18%] h-14 w-9 rounded-t-sm border border-slate-400/30 bg-slate-700/60" />
-                  <div className="absolute left-[52%] top-[19%] h-3 w-3 rounded-full bg-cyan-100 shadow-[0_0_20px_7px_rgba(34,211,238,0.35)]" />
-                  <div className="absolute left-[25%] top-[28%] h-2 w-2 rounded-full bg-violet-200 shadow-[0_0_14px_5px_rgba(167,139,250,0.35)]" />
-                  <div className="absolute left-[42%] top-[36%] flex h-24 w-24 items-center justify-center rounded-full border border-cyan-200/60 bg-cyan-400/10 shadow-[0_0_50px_10px_rgba(6,182,212,0.18)]">
-                    <div className="h-16 w-16 rounded-full border-[8px] border-cyan-300/80 bg-[#02040b] shadow-[inset_0_0_18px_rgba(34,211,238,0.35),0_0_24px_rgba(34,211,238,0.4)]" />
-                  </div>
-                  <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between rounded-xl border border-white/10 bg-[#050711]/80 px-3 py-2 backdrop-blur">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">City Arena</span>
-                    <span className="text-[10px] font-bold text-cyan-200">PREVIEW</span>
-                  </div>
-                </div>
-                <p className="mt-3 text-center text-[10px] text-slate-500">Concept preview only — not live gameplay.</p>
-              </div>
-            </div>
-          </section>
+        <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 items-stretch justify-center p-2 sm:p-4">
+          <Suspense fallback={<div className="flex min-h-[60vh] w-full items-center justify-center rounded-2xl border border-cyan-400/20 bg-[#08131e] text-sm font-bold text-cyan-100">Loading Wormhole City…</div>}>
+            <WormholeCity onExit={() => navigateTo('lobby')} contract={wormholeContract} contractAddress={WORMHOLE_CONTRACT_ADDRESS} walletConnected={connected} walletAddress={address} walletNativeAddress={walletNativeAddress} openConnect={openConnect} waitForReceipt={waitForWormholeReceipt} refreshBalance={refresh} />
+          </Suspense>
         </main>
       ) : (activePage === 'lobby' || activePage === 'casino') ? (
         <AseCasinoLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} />
@@ -1143,55 +1126,16 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             onClick={() => navigateTo('wormhole')}
             className={`rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition ${activeGame === 'wormhole' ? 'border border-cyan-400/40 bg-gradient-to-r from-cyan-500/20 to-violet-500/20 text-cyan-100 shadow-md' : 'border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}`}
           >
-            🕳️ Wormhole City <span className="ml-1 rounded-md border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[9px] text-amber-200">PREVIEW</span>
+            🕳️ Wormhole City <span className="ml-1 rounded-md border border-emerald-400/30 bg-emerald-400/10 px-1.5 py-0.5 text-[9px] text-emerald-200">TESTNET</span>
           </button>
         </div>
       </nav>
 
       {activeGame === 'wormhole' ? (
-        <main role="tabpanel" aria-labelledby="aseflip-tab-wormhole" className="relative z-10 mx-auto flex w-[calc(100%-2rem)] max-w-6xl flex-1 items-center justify-center py-8">
-          <section className="relative w-full overflow-hidden rounded-3xl border border-cyan-400/20 bg-[#090d1c] p-5 shadow-2xl shadow-cyan-950/20 sm:p-9">
-            <div className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-cyan-500/10 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-28 -left-16 h-80 w-80 rounded-full bg-violet-500/10 blur-3xl" />
-            <div className="relative grid gap-8 md:grid-cols-[1.1fr_0.9fr] md:items-center">
-              <div>
-                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-400/5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200">
-                  <span className="h-2 w-2 rounded-full bg-cyan-300" /> IN DEVELOPMENT · CONCEPT PREVIEW
-                </div>
-                <h2 className="max-w-xl text-4xl font-black tracking-tight text-white sm:text-5xl">Wormhole <span className="bg-gradient-to-r from-cyan-300 via-sky-300 to-violet-300 bg-clip-text text-transparent">City</span></h2>
-                <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">The planned game lets you guide a wormhole through a colourful city, swallow objects to grow, and compete with rival holes. Gameplay is still being built; this page is only a preview.</p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">🏙️ Swallow the city</span>
-                  <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">📈 Grow as you play</span>
-                  <span className="rounded-lg border border-slate-700 bg-black/20 px-3 py-2 text-xs text-slate-300">⚔️ Beat rival holes</span>
-                </div>
-                <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <button type="button" onClick={() => navigateTo('lobby')} className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-indigo-900/30 transition hover:brightness-110">Back to AseCasino lobby</button>
-                  <span className="text-[11px] text-slate-500">Gameplay is still in development. This page is a concept preview, not playable yet.</span>
-                </div>
-                {pending && <div className="mt-5 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200">You have an unfinished ASE Flip round. Return to ASE Flip to continue or refund it when eligible. <button type="button" onClick={() => navigateTo('aseflip')} className="ml-1 font-extrabold underline">Return to Flip</button></div>}
-              </div>
-              <div className="relative mx-auto w-full max-w-md">
-                <div className="relative aspect-square overflow-hidden rounded-3xl border border-cyan-300/20 bg-[radial-gradient(ellipse_at_50%_45%,rgba(8,145,178,0.18),transparent_55%),linear-gradient(145deg,#111a33,#070914_72%)]">
-                  <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'linear-gradient(rgba(103,232,249,.18) 1px, transparent 1px), linear-gradient(90deg, rgba(103,232,249,.18) 1px, transparent 1px)', backgroundSize: '28px 28px', transform: 'perspective(350px) rotateX(18deg) scale(1.2)' }} />
-                  <div className="absolute left-[12%] bottom-[18%] h-20 w-14 rounded-t-md border border-slate-500/50 bg-gradient-to-b from-slate-500/40 to-slate-800/60" />
-                  <div className="absolute left-[29%] bottom-[18%] h-32 w-16 rounded-t-md border border-cyan-300/20 bg-gradient-to-b from-cyan-300/20 to-slate-900/90" />
-                  <div className="absolute right-[13%] bottom-[18%] h-24 w-20 rounded-t-md border border-violet-300/20 bg-gradient-to-b from-violet-300/20 to-slate-900/90" />
-                  <div className="absolute right-[34%] bottom-[18%] h-14 w-9 rounded-t-sm border border-slate-400/30 bg-slate-700/60" />
-                  <div className="absolute left-[52%] top-[19%] h-3 w-3 rounded-full bg-cyan-100 shadow-[0_0_20px_7px_rgba(34,211,238,0.35)]" />
-                  <div className="absolute left-[25%] top-[28%] h-2 w-2 rounded-full bg-violet-200 shadow-[0_0_14px_5px_rgba(167,139,250,0.35)]" />
-                  <div className="absolute left-[42%] top-[36%] flex h-24 w-24 items-center justify-center rounded-full border border-cyan-200/60 bg-cyan-400/10 shadow-[0_0_50px_10px_rgba(6,182,212,0.18)]">
-                    <div className="h-16 w-16 rounded-full border-[8px] border-cyan-300/80 bg-[#02040b] shadow-[inset_0_0_18px_rgba(34,211,238,0.35),0_0_24px_rgba(34,211,238,0.4)]" />
-                  </div>
-                  <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between rounded-xl border border-white/10 bg-[#050711]/80 px-3 py-2 backdrop-blur">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">City Arena</span>
-                    <span className="text-[10px] font-bold text-cyan-200">PREVIEW</span>
-                  </div>
-                </div>
-                <p className="mt-3 text-center text-[10px] text-slate-500">Concept preview only — not live gameplay.</p>
-              </div>
-            </div>
-          </section>
+        <main role="tabpanel" aria-labelledby="aseflip-tab-wormhole" className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 items-stretch justify-center p-2 sm:p-4">
+          <Suspense fallback={<div className="flex min-h-[60vh] w-full items-center justify-center rounded-2xl border border-cyan-400/20 bg-[#08131e] text-sm font-bold text-cyan-100">Loading Wormhole City…</div>}>
+            <WormholeCity onExit={() => navigateTo('lobby')} contract={wormholeContract} contractAddress={WORMHOLE_CONTRACT_ADDRESS} walletConnected={connected} walletAddress={address} walletNativeAddress={walletNativeAddress} openConnect={openConnect} waitForReceipt={waitForWormholeReceipt} refreshBalance={refresh} />
+          </Suspense>
         </main>
       ) : (
         <>
@@ -1409,7 +1353,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           )}
         </div>
         <div className="text-indigo-400 font-medium">
-          ASE Flip uses testnet ASE · Wormhole City is in development
+          ASE Flip and Wormhole City use Asentum testnet ASE
           {' · '}
           <button onClick={() => setShowInfo(true)} className="underline hover:text-indigo-300 cursor-pointer">How results work</button>
         </div>
@@ -1433,7 +1377,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
 export default function App() {
   return (
     <AsentumProvider
-      rpc="https://testnet.asentum.com"
+      rpc={ASENTUM_RPC_URL}
       dappName="AseCasino"
       telegramBot="AsentumBot"
       persist={true}
