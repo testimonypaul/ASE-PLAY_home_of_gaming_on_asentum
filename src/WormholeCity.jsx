@@ -5,7 +5,7 @@ import './WormholeCity.css';
 
 // Cartoon Town frontend connected to the deployed Wormhole City testnet contract when VITE_WORMHOLE_CITY_CONTRACT_ADDRESS is configured.
 const ROUND_SECONDS = 2 * 60;
-const LOBBY_COUNTDOWN_SECONDS = 60;
+const LOBBY_COUNTDOWN_SECONDS = 90;
 const PRACTICE_ENTRY_ASE = 5;
 const LOBBY_ENTRY_ASE = 10;
 const MIN_LOBBY_PLAYERS = 3;
@@ -1549,7 +1549,7 @@ export default function WormholeCity({
   const [roundMode, setRoundMode] = useState('practice');
   const [lobbySeconds, setLobbySeconds] = useState(LOBBY_COUNTDOWN_SECONDS);
   const [lobbyCountdownActive, setLobbyCountdownActive] = useState(false);
-  const [lobbyStatus, setLobbyStatus] = useState('Join the lobby preview to see the 60-second countdown.');
+  const [lobbyStatus, setLobbyStatus] = useState('Join the lobby preview to see the 90-second countdown.');
   const [weeklyTop3, setWeeklyTop3] = useState(readWeeklyTop3);
   const [practiceBests, setPracticeBests] = useState(readPracticeBests);
   const [chainPolicy, setChainPolicy] = useState(null);
@@ -1565,6 +1565,9 @@ export default function WormholeCity({
   const [scoreSubmitStatus, setScoreSubmitStatus] = useState('idle');
   const [claimStatus, setClaimStatus] = useState('idle');
   const chainRoundStartedRef = useRef('');
+  // Remember when the player explicitly leaves a live arena countdown for the menu.
+  // Polling/restoration must not force the lobby back over the menu; Resume is explicit.
+  const dismissedChainMatchRef = useRef('');
   const chainPollBusyRef = useRef(false);
   const autoPracticeRecoveryRef = useRef('');
   const practiceStartRequestedRef = useRef(false);
@@ -1601,6 +1604,18 @@ export default function WormholeCity({
     && (!pendingPracticeRaw.contractAddress || sameAddress(pendingPracticeRaw.contractAddress, contractAddress))
     ? pendingPracticeRaw : null;
   const walletMatchStorageKey = `${ACTIVE_MATCH_STORAGE_PREFIX}${String(contractAddress || 'nocontract').toLowerCase()}:${String(liveWalletAddress || 'unconnected').toLowerCase()}`;
+  const dismissedMatchStorageKey = `wormhole-city-dismissed-match:${String(contractAddress || 'nocontract').toLowerCase()}:${String(liveWalletAddress || 'unconnected').toLowerCase()}`;
+  const isMatchDismissed = (matchId) => {
+    const id = String(matchId || '');
+    if (!id) return false;
+    if (dismissedChainMatchRef.current === id) return true;
+    try { return window.sessionStorage.getItem(dismissedMatchStorageKey) === id; } catch { return false; }
+  };
+  const clearMatchDismissal = (matchId) => {
+    const id = String(matchId || '');
+    if (!id || dismissedChainMatchRef.current === id) dismissedChainMatchRef.current = '';
+    try { if (!id || window.sessionStorage.getItem(dismissedMatchStorageKey) === id) window.sessionStorage.removeItem(dismissedMatchStorageKey); } catch { /* session storage is optional */ }
+  };
   const contractConfigured = Boolean(String(contractAddress || '').trim() && contract && typeof contract.view === 'function' && typeof contract.call === 'function');
   const policyMatchesRequestedRules = Boolean(chainPolicy && chainPolicy.initialized === true && Number(chainPolicy.entryFeeASE) === LOBBY_ENTRY_ASE && Number(chainPolicy.practiceFeeASE) === PRACTICE_ENTRY_ASE && Number(chainPolicy.minimumPlayers) === MIN_LOBBY_PLAYERS);
   const chainContractReady = contractConfigured && chainPolicy?.initialized === true;
@@ -2366,6 +2381,12 @@ export default function WormholeCity({
     try {
       const { receipt } = await sendChainTransaction('claimPrize', [id], '0');
       setClaimStatus('claimed');
+      // Once a refund is confirmed, forget the saved match so it cannot be restored
+      // as an outstanding refund after navigation or a page refresh.
+      if (refundMode) {
+        try { window.localStorage.removeItem(walletMatchStorageKey); } catch { /* storage is optional */ }
+        try { window.localStorage.removeItem(`${MATCH_SCORE_STORAGE_PREFIX}${id}:${String(liveWalletAddress).toLowerCase()}`); } catch { /* score save is optional */ }
+      }
       const paid = receipt?.returnValue ?? receipt?.result?.returnValue;
       setMessage(refundMode ? `Refund claim transaction confirmed for match #${id}${paid ? ` · ${paid} ASE returned` : ''}.` : `Prize claim transaction confirmed for match #${id}${paid ? ` · ${paid} ASE paid` : ''}.`);
       await refreshCurrentChainMatch(id);
@@ -2375,9 +2396,10 @@ export default function WormholeCity({
       setClaimStatus('failed');
       setMessage(`Claim failed or is not ready yet. ${String(error?.message || error)}`);
     }
-  }, [activeChainMatchId, chainMatch, isChainParticipant, ownPayoutWei, isChainWinner, walletConnected, openConnect, sendChainTransaction, refreshCurrentChainMatch, refreshChainProfile, refreshOnchainLeaderboard, chainContractReady]);
+  }, [activeChainMatchId, chainMatch, isChainParticipant, ownPayoutWei, isChainWinner, walletConnected, openConnect, sendChainTransaction, refreshCurrentChainMatch, refreshChainProfile, refreshOnchainLeaderboard, chainContractReady, walletMatchStorageKey, liveWalletAddress]);
 
   const resumeActiveChainMatch = () => {
+    clearMatchDismissal(activeChainMatchId);
     const phase = String(chainMatch?.phase || chainMatch?.status || '');
     if (phase === 'lobby' || phase === 'refunding') {
       setRoundMode('lobby-chain');
@@ -2448,6 +2470,8 @@ export default function WormholeCity({
       let storedId = '';
       try { storedId = window.localStorage.getItem(walletMatchStorageKey) || ''; } catch { /* storage is optional */ }
       if (!storedId || !/^[1-9][0-9]*$/.test(storedId)) return;
+      // The player deliberately chose Main Menu for this match in this tab/session.
+      if (isMatchDismissed(storedId)) return;
       try {
         const match = await readChain('getMatchResult', [storedId]);
         if (cancelled || !Array.isArray(match?.players) || !match.players.some((address) => sameAddress(address, liveWalletAddress))) return;
@@ -2511,29 +2535,36 @@ export default function WormholeCity({
         if (cancelled || !match) return;
         setChainMatch(match);
         const phase = String(match.phase || match.status || '');
+        const playerDismissedMatch = isMatchDismissed(activeChainMatchId);
         if (phase === 'lobby') {
           const seconds = Math.max(0, Math.ceil(Number(match.lobbyEndsAt || 0) - Date.now() / 1000));
           setLobbySeconds(seconds); setLobbyCountdownActive(seconds > 0);
           setLobbyStatus(`Match #${activeChainMatchId}: ${(match.players || []).length}/${Number(match.minP || MIN_LOBBY_PLAYERS)} players · shared countdown.`);
-          if (screen !== 'game' || roundMode !== 'lobby-chain') { setRoundMode('lobby-chain'); setScreen('lobby'); }
+          if (!playerDismissedMatch && (screen !== 'game' || roundMode !== 'lobby-chain')) { setRoundMode('lobby-chain'); setScreen('lobby'); }
         } else if (phase === 'playing') {
           setLobbyCountdownActive(false);
-          if (chainRoundStartedRef.current !== String(activeChainMatchId)) startChainMatchGame(match);
-          else if (screen === 'game' && playing) setTimeLeft(Math.max(0, Math.ceil(Number(match.endsAt || 0) - Date.now() / 1000)));
+          if (!playerDismissedMatch && chainRoundStartedRef.current !== String(activeChainMatchId)) startChainMatchGame(match);
+          else if (!playerDismissedMatch && screen === 'game' && playing) setTimeLeft(Math.max(0, Math.ceil(Number(match.endsAt || 0) - Date.now() / 1000)));
         } else if (phase === 'submitting') {
-          if (screen !== 'game' || playing) {
+          if (!playerDismissedMatch && (screen !== 'game' || playing)) {
             setRoundMode('lobby-chain'); setPlaying(false); setTimeLeft(0); setScoreSubmitStatus((current) => current === 'submitted' || walletHasSubmittedScore ? 'submitted' : 'needs-submit'); setScreen('game');
             if (chainRoundStartedRef.current !== String(activeChainMatchId)) recordedRoundRef.current = `${resetToken}:lobby-chain`;
           }
         } else if (phase === 'settled') {
-          setPlaying(false); setLobbyCountdownActive(false); setTimeLeft(0); setRoundMode('lobby-chain');
-          if (screen !== 'game') setScreen('game');
+          if (!playerDismissedMatch) {
+            setPlaying(false); setLobbyCountdownActive(false); setTimeLeft(0); setRoundMode('lobby-chain');
+            if (screen !== 'game') setScreen('game');
+          }
           setScoreSubmitStatus((current) => current === 'idle' ? 'submitted' : current);
           if (chainLastLeaderboardRefreshRef.current !== String(activeChainMatchId)) { chainLastLeaderboardRefreshRef.current = String(activeChainMatchId); void refreshOnchainLeaderboard(); }
         } else if (phase === 'refunding') {
-          setPlaying(false); setLobbyCountdownActive(false); setRoundMode('lobby-chain');
-          setLobbyStatus(`Match #${activeChainMatchId} did not reach ${MIN_LOBBY_PLAYERS} players or did not produce a score. Each entrant can claim their entry refund.`);
-          if (screen !== 'lobby') setScreen('lobby');
+          // A claimed refund is final for this browser session. Do not let the poller
+          // force the user back into the refund screen after they navigate to the menu.
+          if (claimStatus !== 'claimed' && !playerDismissedMatch) {
+            setPlaying(false); setLobbyCountdownActive(false); setRoundMode('lobby-chain');
+            setLobbyStatus(`Match #${activeChainMatchId} did not reach ${MIN_LOBBY_PLAYERS} players or did not produce a score. Each entrant can claim their entry refund.`);
+            if (screen !== 'lobby') setScreen('lobby');
+          }
         }
       } catch (error) {
         if (!cancelled) console.warn('Wormhole City match refresh failed:', error);
@@ -2544,7 +2575,7 @@ export default function WormholeCity({
     void poll();
     const timer = window.setInterval(poll, 2500);
     return () => { cancelled = true; window.clearInterval(timer); };
-  }, [chainContractReady, walletConnected, activeChainMatchId, readChain, screen, roundMode, playing, startChainMatchGame, refreshOnchainLeaderboard, resetToken, walletHasSubmittedScore]);
+  }, [chainContractReady, walletConnected, activeChainMatchId, readChain, screen, roundMode, playing, startChainMatchGame, refreshOnchainLeaderboard, resetToken, walletHasSubmittedScore, claimStatus]);
 
   useEffect(() => {
     if (roundMode !== 'lobby-chain' || !activeChainMatchId || !liveWalletAddress) return;
@@ -2554,9 +2585,25 @@ export default function WormholeCity({
   }, [roundMode, activeChainMatchId, liveWalletAddress, hud.score, hud.swallowed, hud.radius]);
 
   const returnToMenu = useCallback(() => {
+    if (roundMode === 'lobby-chain' && activeChainMatchId && chainPhase === 'lobby') {
+      dismissedChainMatchRef.current = String(activeChainMatchId);
+      try { window.sessionStorage.setItem(dismissedMatchStorageKey, String(activeChainMatchId)); } catch { /* session storage is optional */ }
+    }
     if (roundMode === 'lobby-chain' && playing && chainPhase === 'playing') {
       setMessage('Your paid competitive match is in progress. Stay in this tab until the shared two-minute timer ends; the lobby cannot be paused.');
       return;
+    }
+    // After a refund is claimed, clear the active match state as well as its saved
+    // id. Otherwise the polling effect sees phase=refunding and reopens the page.
+    if (roundMode === 'lobby-chain' && chainPhase === 'refunding' && claimStatus === 'claimed') {
+      clearMatchDismissal(activeChainMatchId);
+      try { window.localStorage.removeItem(walletMatchStorageKey); } catch { /* storage is optional */ }
+      try { window.localStorage.removeItem(`${MATCH_SCORE_STORAGE_PREFIX}${String(activeChainMatchId)}:${String(liveWalletAddress).toLowerCase()}`); } catch { /* score save is optional */ }
+      setActiveChainMatchId('');
+      setChainMatch(null);
+      setClaimStatus('idle');
+      setScoreSubmitStatus('idle');
+      setChainError('');
     }
     setPlaying(false);
     setLobbyCountdownActive(false);
@@ -2565,7 +2612,7 @@ export default function WormholeCity({
     setInfoPanel('');
     setSpeedBoostActive(false);
     resetInputs();
-  }, [resetInputs, roundMode, playing, chainPhase]);
+  }, [resetInputs, roundMode, playing, chainPhase, claimStatus, walletMatchStorageKey, activeChainMatchId, liveWalletAddress, dismissedMatchStorageKey]);
 
   const handleMouseMove = useCallback((event) => {
     if (!isPlaying || (event.pointerType && event.pointerType !== 'mouse')) return;
@@ -2683,7 +2730,7 @@ export default function WormholeCity({
   };
 
   const infoContent = {
-    lobby: { title: 'Arena instructions', body: 'Arena entry is 10 ASE per player. At least 3 players are needed. The lobby countdown lasts 60 seconds and each match lasts 2 minutes. The match winner can claim 50% of the entry pool.' },
+    lobby: { title: 'Arena instructions', body: 'Arena entry is 10 ASE per player. At least 3 players are needed. The lobby countdown lasts 90 seconds and each match lasts 2 minutes. The match winner can claim 50% of the entry pool.' },
     about: { title: 'About Wormhole City', body: 'Explore Cartoon Town, swallow city objects to grow, and beat your best score. Practice costs 5 ASE for a 2-minute round. Arena entry costs 10 ASE per player.' },
     privacy: { title: 'Privacy', body: 'Your player name, graphics quality and practice best are saved in this browser. Wallet actions require your approval.' },
     contact: { title: 'Contact', body: 'Community contact details will be added here soon.' },
@@ -2734,12 +2781,12 @@ export default function WormholeCity({
           <div className="wh-countdown-panel">
             <small>{chainPhase === 'refunding' ? 'MINIMUM NOT MET · REFUND AVAILABLE' : chainPhase === 'settled' ? 'RESULT READY' : chainPhase === 'playing' ? 'MATCH IN PROGRESS' : chainPhase === 'submitting' ? 'WAITING FOR SCORES' : 'LOBBY COUNTDOWN'}</small>
             <strong>{chainPhase === 'lobby' ? formatTime(chainMatchCountdown) : chainPhase === 'playing' ? formatTime(Math.max(0, Math.ceil(Number(chainMatch?.endsAt || 0) - Date.now() / 1000))) : chainPhase === 'refunding' ? 'REFUND' : chainPhase === 'settled' ? 'RESULT' : '—'}</strong>
-            <span>60-second shared lobby countdown → 2-minute match</span>
+            <span>{chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS}-second shared lobby countdown → 2-minute match</span>
           </div>
           <div className="wh-player-slots" aria-label="Arena players">
-            <div className="wh-player-slots-head"><strong>PLAYERS IN LOBBY</strong><span>{chainPlayers.length} / {Number(chainMatch?.minP || chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS)} minimum</span></div>
+            <div className="wh-player-slots-head"><strong>PLAYERS IN LOBBY</strong><span>{chainPlayers.length} / {Number(chainPolicy?.maximumPlayers || 16)} joined · {Number(chainMatch?.minP || chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS)} minimum</span></div>
             <div className="wh-player-slot-list">
-              {chainPlayers.slice(0, 6).map((address, index) => <div className={`wh-player-slot${sameAddress(address, liveWalletAddress) ? ' is-local' : ''}`} key={`${address}-${index}`}><span className="wh-slot-dot" />{sameAddress(address, liveWalletAddress) ? (playerName.trim() || 'You') : shortAddress(address)}<b>{sameAddress(address, liveWalletAddress) ? 'YOU' : 'PLAYER JOINED'}</b></div>)}
+              {chainPlayers.slice(0, 16).map((address, index) => <div className={`wh-player-slot${sameAddress(address, liveWalletAddress) ? ' is-local' : ''}`} key={`${address}-${index}`}><span className="wh-slot-dot" />{sameAddress(address, liveWalletAddress) ? (playerName.trim() || 'You') : shortAddress(address)}<b>{sameAddress(address, liveWalletAddress) ? 'YOU' : 'PLAYER JOINED'}</b></div>)}
               {Array.from({ length: Math.max(0, Number(chainMatch?.minP || chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS) - chainPlayers.length) }, (_, index) => <div className="wh-player-slot is-waiting" key={`waiting-${index}`}><span className="wh-slot-dot" />Waiting for player {chainPlayers.length + index + 1}<b>MINIMUM REQUIRED</b></div>)}
             </div>
             <p>{lobbyStatus}</p>
@@ -2810,7 +2857,7 @@ export default function WormholeCity({
               {!contractConfigured && <button type="button" className="wh-menu-secondary" onClick={beginLocalPreviewOnly}>FREE LOCAL MOVEMENT TEST · NO ASE</button>}
             </div>
             {pendingPracticePayment && <p className="wh-payment-status" role="status">{walletConnected && liveWalletAddress && sameAddress(pendingPracticePayment.address, liveWalletAddress) ? 'Confirming your practice payment… Cartoon Town will start automatically when ready.' : `Reconnect ${shortAddress(pendingPracticePayment.address)} to resume your practice. No new payment is needed.`}</p>}
-            <div className="wh-entry-notice"><strong>HOW TO PLAY</strong><span>Practice: {chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE · 2-minute round · no prize. Your best score is saved on this device.</span><span>Arena: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE per player · minimum {chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS} players · 60-second lobby · 2-minute match.</span><span>Prize split: the match winner receives 50% of the entry pool; the remaining 50% is the house share.</span></div>
+            <div className="wh-entry-notice"><strong>HOW TO PLAY</strong><span>Practice: {chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE · 2-minute round · no prize. Your best score is saved on this device.</span><span>Arena: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE per player · minimum {chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS} players · {chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS}-second lobby · 2-minute match.</span><span>Prize split: the match winner receives 50% of the entry pool; the remaining 50% is the house share.</span></div>
             <div className="wh-map-card">
               <div className="wh-map-art"><img src="/cartoon-town-map.webp" alt="Cartoon Town map preview" loading="eager" /><span>MAP 01</span></div>
               <div className="wh-map-meta"><strong>Cartoon Town · Tree-Lined Coast</strong><small>Colourful city blocks · tree-lined streets · pocket parks<br />Coastal map · 2-minute rounds · 4 practice rivals</small></div>
@@ -2881,7 +2928,7 @@ export default function WormholeCity({
 
       {infoPanel && infoContent[infoPanel] && <div className="wormhole-info-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setInfoPanel(''); }}><section className="wh-info-card" role="dialog" aria-modal="true" aria-label={infoContent[infoPanel].title}><h2>{infoContent[infoPanel].title}</h2><p>{infoContent[infoPanel].body}</p><button type="button" onClick={() => setInfoPanel('')}>GOT IT</button></section></div>}
 
-      <footer className="wormhole-footnote">Cartoon Town · Practice {PRACTICE_ENTRY_ASE} ASE · Arena {LOBBY_ENTRY_ASE} ASE · minimum {MIN_LOBBY_PLAYERS} players · 60-second lobby · 2-minute match · winner 50% / house 50%.</footer>
+      <footer className="wormhole-footnote">Cartoon Town · Practice {PRACTICE_ENTRY_ASE} ASE · Arena {LOBBY_ENTRY_ASE} ASE · minimum {MIN_LOBBY_PLAYERS} players · {chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS}-second lobby · 2-minute match · winner 50% / house 50%.</footer>
     </div>
   );
 }
