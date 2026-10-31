@@ -264,7 +264,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
             <span className="asecasino-nav-emoji" aria-hidden="true">🪙</span><span>ASE Flip</span><span className="asecasino-nav-dot" />
           </button>
           <button type="button" title="Wormhole City practice" className="asecasino-nav-item" onClick={() => onNavigate('wormhole')}>
-            <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="asecasino-nav-soon">PRACTICE</span>
+            <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span className="asecasino-nav-dot" style={{ marginLeft: 0, marginRight: 8 }} /><span>Wormhole City</span><span className="asecasino-nav-soon">PRACTICE</span>
           </button>
         </div>
         <div className="asecasino-sidebar-caption asecasino-support-caption">DISCOVER & SUPPORT</div>
@@ -341,8 +341,8 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
           </section>
 
           <section className="asecasino-overview" aria-label="Platform overview">
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon">▦</span><div><small>AVAILABLE NOW</small><strong>01 <span>game</span></strong></div></div>
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon violet">✧</span><div><small>IN DEVELOPMENT</small><strong>01 <span>game</span></strong></div></div>
+            <div className="asecasino-overview-item"><span className="asecasino-overview-icon">▦</span><div><small>AVAILABLE NOW</small><strong>02 <span>games</span></strong></div></div>
+            <div className="asecasino-overview-item"><span className="asecasino-overview-icon violet">✧</span><div><small>IN DEVELOPMENT</small><strong>00 <span>games</span></strong></div></div>
             <div className="asecasino-overview-item"><span className="asecasino-overview-icon green">⌁</span><div><small>NETWORK</small><strong>Asentum <span>Testnet</span></strong></div></div>
           </section>
           </>
