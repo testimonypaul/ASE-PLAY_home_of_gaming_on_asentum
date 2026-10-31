@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AsentumProvider, ConnectButton, useAsentum, useBalance, useContract, useWallet } from '@asentum/connect';
 import { AseVaultWalletProvider, WalletChooser, shortAddress, useAseVault } from './aseVault.jsx';
+import './aseplay-cyber.css';
 
 const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
@@ -305,6 +306,24 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
               <img className="asecasino-hero-logo" src="/asecasino-logo-full.png" alt="" />
               <div className="asecasino-art-label">NATIVE ASE <span>×</span> ASENTUM</div>
             </div>
+          </section>
+
+          <section className="asecyber-banner" aria-labelledby="asecyber-banner-title">
+            <img
+              className="asecyber-banner-image"
+              src="/asecyber-guardians-banner.png"
+              alt="Five ASECYBER GUARDIANS standing together in a neon futuristic city"
+              loading="lazy"
+              decoding="async"
+            />
+            <div className="asecyber-banner-shade" aria-hidden="true" />
+            <div className="asecyber-banner-frame" aria-hidden="true" />
+            <div className="asecyber-banner-copy">
+              <span className="asecyber-banner-kicker">ASE-PLAY / NFT COLLECTION</span>
+              <h3 id="asecyber-banner-title">ASECYBER GUARDIANS</h3>
+              <p><span>NFTs</span><i aria-hidden="true"> // </i>COMING SOON</p>
+            </div>
+            <span className="asecyber-banner-index" aria-hidden="true">AG / 001</span>
           </section>
 
           <section className="asecasino-overview" aria-label="Platform overview">

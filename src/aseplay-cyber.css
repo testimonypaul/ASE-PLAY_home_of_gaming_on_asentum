@@ -1,0 +1,348 @@
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800;900&family=Rajdhani:wght@400;500;600;700&display=swap');
+
+/*
+ * ASE-PLAY visual polish.
+ * All selectors are scoped to existing platform components or the new Guardians banner.
+ * No game canvas, wallet modal, Wormhole City UI, or ASE Flip mechanics are styled here.
+ */
+
+.asecasino-header,
+.asecasino-shell,
+.asecasino-utility-overlay {
+  font-family: "Rajdhani", "Arial Narrow", sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.asecasino-page-heading h2,
+.asecasino-hero h3,
+.asecasino-section-heading h3,
+.asecasino-player-strip h3,
+.asecasino-utility-dialog h3 {
+  font-family: "Orbitron", "Rajdhani", sans-serif;
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.asecasino-eyebrow,
+.asecasino-hero-label,
+.asecasino-sidebar-caption,
+.asecasino-nav-item,
+.asecasino-game-title-row small,
+.asecasino-game-title-row h4,
+.asecasino-overview-item small,
+.asecasino-player-stat small {
+  font-family: "Rajdhani", "Arial Narrow", sans-serif;
+  letter-spacing: 0.075em;
+}
+
+/* Restrained angular frame details on the existing homepage panels. */
+.asecasino-sidebar,
+.asecasino-hero,
+.asecasino-overview-item,
+.asecasino-game-card,
+.asecasino-player-strip {
+  border-color: rgba(70, 190, 244, 0.25);
+  box-shadow:
+    inset 0 1px 0 rgba(176, 235, 255, 0.045),
+    0 12px 32px rgba(0, 0, 0, 0.16);
+}
+
+.asecasino-hero,
+.asecasino-overview-item,
+.asecasino-game-card,
+.asecasino-player-strip {
+  position: relative;
+}
+
+.asecasino-hero::after,
+.asecasino-overview-item::after,
+.asecasino-game-card::after,
+.asecasino-player-strip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  border: 1px solid rgba(74, 203, 255, 0.22);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 13px) 0,
+    100% 13px,
+    100% 100%,
+    13px 100%,
+    0 calc(100% - 13px)
+  );
+}
+
+.asecasino-game-card::after {
+  border-color: rgba(107, 177, 255, 0.19);
+}
+
+.asecasino-game-card:hover::after {
+  border-color: rgba(80, 224, 255, 0.5);
+}
+
+/* Keep Telegram and X compact, aligned and contained in the sidebar. */
+.asecasino-social-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.asecasino-social-link {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+
+.asecasino-social-link svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  max-width: 16px;
+  flex: 0 0 16px;
+  object-fit: contain;
+}
+
+.asecasino-social-row.compact {
+  display: grid;
+  grid-template-columns: repeat(2, 36px);
+  align-items: center;
+  justify-content: start;
+  gap: 8px;
+  width: max-content;
+  max-width: 100%;
+  margin: 12px 10px 4px;
+}
+
+.asecasino-social-row.compact .asecasino-social-link {
+  display: flex;
+  width: 36px;
+  min-width: 36px;
+  max-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.asecasino-social-row.compact .asecasino-social-link span {
+  display: none;
+}
+
+/* ASECYBER GUARDIANS banner — preserves the supplied artwork's wide composition. */
+.asecyber-banner {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 2048 / 684;
+  overflow: hidden;
+  border: 1px solid rgba(88, 205, 255, 0.42);
+  background: #080d20;
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.3),
+    0 0 26px rgba(55, 168, 255, 0.11),
+    inset 0 0 0 1px rgba(210, 239, 255, 0.055);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 17px) 0,
+    100% 17px,
+    100% 100%,
+    17px 100%,
+    0 calc(100% - 17px)
+  );
+}
+
+.asecyber-banner-image {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  object-position: center center;
+}
+
+.asecyber-banner-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(3, 5, 18, 0.83) 0%, rgba(4, 7, 25, 0.52) 27%, rgba(5, 7, 24, 0.08) 63%, rgba(5, 7, 24, 0.04) 100%),
+    linear-gradient(0deg, rgba(3, 5, 17, 0.74) 0%, transparent 47%);
+}
+
+.asecyber-banner-frame {
+  position: absolute;
+  inset: 10px;
+  z-index: 1;
+  pointer-events: none;
+  border: 1px solid rgba(118, 220, 255, 0.24);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 13px) 0,
+    100% 13px,
+    100% 100%,
+    13px 100%,
+    0 calc(100% - 13px)
+  );
+}
+
+.asecyber-banner-copy {
+  position: absolute;
+  z-index: 2;
+  left: clamp(16px, 3.2vw, 42px);
+  bottom: clamp(14px, 3vw, 30px);
+  width: min(68%, 680px);
+  color: #f4fbff;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.82);
+}
+
+.asecyber-banner-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #9eeeff;
+  font-family: "Orbitron", "Rajdhani", sans-serif;
+  font-size: clamp(7px, 0.8vw, 10px);
+  font-weight: 700;
+  letter-spacing: 0.19em;
+  line-height: 1.4;
+}
+
+.asecyber-banner-kicker::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  background: #66e8ff;
+  box-shadow: 0 0 12px rgba(102, 232, 255, 0.95);
+  transform: rotate(45deg);
+}
+
+.asecyber-banner-copy h3 {
+  margin: 8px 0 4px;
+  color: #ffffff;
+  font-family: "Orbitron", "Rajdhani", sans-serif;
+  font-size: clamp(17px, 3vw, 39px);
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+  text-transform: uppercase;
+  transform: skewX(-5deg);
+  transform-origin: left center;
+  text-shadow:
+    0 0 12px rgba(62, 204, 255, 0.42),
+    0 3px 18px rgba(0, 0, 0, 0.8);
+}
+
+.asecyber-banner-copy p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0;
+  color: #f3f5ff;
+  font-family: "Orbitron", "Rajdhani", sans-serif;
+  font-size: clamp(9px, 1.25vw, 15px);
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.asecyber-banner-copy p span {
+  color: #68e9ff;
+}
+
+.asecyber-banner-copy p i {
+  color: #a5a9ff;
+  font-style: normal;
+}
+
+.asecyber-banner-index {
+  position: absolute;
+  z-index: 2;
+  right: clamp(14px, 2.3vw, 28px);
+  bottom: clamp(14px, 2.3vw, 24px);
+  color: rgba(225, 244, 255, 0.72);
+  font-family: "Orbitron", sans-serif;
+  font-size: clamp(7px, 0.8vw, 10px);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-shadow: 0 1px 8px #000;
+}
+
+@media (max-width: 640px) {
+  .asecyber-banner-copy {
+    left: 14px;
+    bottom: 12px;
+    width: 78%;
+  }
+
+  .asecyber-banner-copy h3 {
+    margin-top: 5px;
+    font-size: clamp(13px, 4.1vw, 20px);
+  }
+
+  .asecyber-banner-kicker {
+    font-size: clamp(6px, 1.8vw, 8px);
+    letter-spacing: 0.12em;
+  }
+
+  .asecyber-banner-copy p {
+    gap: 4px;
+    font-size: clamp(7px, 2vw, 10px);
+    letter-spacing: 0.1em;
+  }
+
+  .asecyber-banner-index {
+    right: 10px;
+    bottom: 9px;
+    font-size: 6px;
+  }
+
+  .asecyber-banner-frame {
+    inset: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asecasino-game-card {
+    transition: none !important;
+  }
+}
+
+/* Moderate the existing AseCasino logo beside the homepage hero copy. */
+.asecasino-hero-art .asecasino-hero-logo {
+  display: block;
+  width: auto !important;
+  height: auto !important;
+  max-width: min(100%, 190px) !important;
+  max-height: 148px !important;
+  object-fit: contain;
+  margin: 0 auto 8px;
+}
+
+@media (max-width: 760px) {
+  .asecasino-hero-art .asecasino-hero-logo {
+    max-width: min(100%, 148px) !important;
+    max-height: 104px !important;
+    margin-bottom: 5px;
+  }
+}
