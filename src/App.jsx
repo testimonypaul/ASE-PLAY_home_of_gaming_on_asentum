@@ -380,6 +380,19 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
               <h3 id="asecasino-utility-title">Sponsorships & game partners</h3>
               <p>We welcome conversations with game studios, ecosystem projects, brands and creators who want to reach the Asentum community.</p>
               <div className="asecasino-utility-callout"><strong>Partner options</strong><span>Featured placement · Sponsored campaigns · Game listings · Referral or revenue-share deals</span></div>
+              <a
+                className="asecasino-utility-callout asecasino-sponsorship-apply"
+                href="https://forms.gle/AN4s2T6m9LDLaaRS7"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ textDecoration: 'none' }}
+                aria-label="Apply to host your game on ASE-PLAY"
+              >
+                <strong>HOST YOUR GAME ON ASE-PLAY</strong>
+                <span>Submit your game for review and potential listing on our platform.</span>
+                <span>Important: Your game must allow external iframe embedding. We will test compatibility before approval.</span>
+                <span className="asecasino-sponsorship-apply-action">OPEN GAME APPLICATION ↗</span>
+              </a>
               <p className="asecasino-utility-small">Before a third-party game goes live, we will confirm the provider's permission, integration method, payout responsibilities, analytics, local availability and commercial terms.</p>
             </> : utilityPanel === 'responsible' ? <>
               <div className="asecasino-eyebrow">PLAY WITH CARE</div>
