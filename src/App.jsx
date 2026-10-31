@@ -244,6 +244,20 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
             <span aria-hidden="true">▦</span><span>All games</span>
           </button>
         </div>
+        <div className="asecasino-sidebar-caption">DOCUMENTATION</div>
+        <div className="asecasino-nav-group">
+          <a
+            className="asecasino-nav-item asecasino-whitepaper-link"
+            href="/ase-play-whitepaper.pdf"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Read the ASE-PLAY official whitepaper (PDF)"
+            aria-label="Read the ASE-PLAY official whitepaper (PDF)"
+          >
+            <span aria-hidden="true">▤</span>
+            <span>Whitepaper</span>
+          </a>
+        </div>
         <div className="asecasino-sidebar-caption">ASECASINO ORIGINALS</div>
         <div className="asecasino-nav-group">
           <button type="button" title="ASE Flip" className="asecasino-nav-item" onClick={() => onNavigate('aseflip')}>
