@@ -29,20 +29,13 @@
 
 The logo is designed for **dark backgrounds**. The white letters of "ASE" are not readable on white.
 
-## Technical names that intentionally still say "asecasino"
-These are internal and not shown to players. Renaming them would break styling or wipe saved browser data,
-so they were left alone:
-- CSS class names beginning `asecasino-` (in `src/index.css` and `src/App.jsx`)
-- Component names `AseCasinoApp` and `AseCasinoLobby`
-- Browser storage key `asecasino:sidebar-collapsed`
-- The history state key `asecasinoPage`
-- URL paths `/casino`, `/casino/group/aseflip`, `/casino/game/wormhole-city` (existing links and the sitemap use them)
+## Internal naming
+
+The app's component names, CSS selectors, and browser preference keys use the ASE-PLAY naming convention. Existing navigation routes are retained for compatibility.
 
 ## Checking for leftovers
 Run from the project root:
 
     node tools/rebrand-scan.mjs
 
-It lists old brand names and old domains anywhere in the project (code, docs, config, file names) and marks each
-as "PLAYER-FACING (fix)", "old-domain" or "technical-id (keep)". Add `--apply-docs` to rewrite the name and domain
-inside `.md` and `.txt` files automatically. It never edits code files.
+It checks the project for legacy brand names and domains in code, docs, config, and file names. Add `--apply-docs` to rewrite detected branding in `.md` and `.txt` files automatically. It never edits code files.
