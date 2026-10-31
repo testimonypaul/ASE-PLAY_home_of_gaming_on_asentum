@@ -6,19 +6,19 @@
  * No game canvas, wallet modal, Wormhole City UI, or ASE Flip mechanics are styled here.
  */
 
-.asecasino-header,
-.asecasino-shell,
-.asecasino-utility-overlay {
+.aseplay-header,
+.aseplay-shell,
+.aseplay-utility-overlay {
   font-family: "Rajdhani", "Arial Narrow", sans-serif;
   font-weight: 600;
   letter-spacing: 0.01em;
 }
 
-.asecasino-page-heading h2,
-.asecasino-hero h3,
-.asecasino-section-heading h3,
-.asecasino-player-strip h3,
-.asecasino-utility-dialog h3 {
+.aseplay-page-heading h2,
+.aseplay-hero h3,
+.aseplay-section-heading h3,
+.aseplay-player-strip h3,
+.aseplay-utility-dialog h3 {
   font-family: "Orbitron", "Rajdhani", sans-serif;
   font-style: italic;
   font-weight: 800;
@@ -26,41 +26,41 @@
   text-wrap: balance;
 }
 
-.asecasino-eyebrow,
-.asecasino-hero-label,
-.asecasino-sidebar-caption,
-.asecasino-nav-item,
-.asecasino-game-title-row small,
-.asecasino-game-title-row h4,
-.asecasino-overview-item small,
-.asecasino-player-stat small {
+.aseplay-eyebrow,
+.aseplay-hero-label,
+.aseplay-sidebar-caption,
+.aseplay-nav-item,
+.aseplay-game-title-row small,
+.aseplay-game-title-row h4,
+.aseplay-overview-item small,
+.aseplay-player-stat small {
   font-family: "Rajdhani", "Arial Narrow", sans-serif;
   letter-spacing: 0.075em;
 }
 
 /* Restrained angular frame details on the existing homepage panels. */
-.asecasino-sidebar,
-.asecasino-hero,
-.asecasino-overview-item,
-.asecasino-game-card,
-.asecasino-player-strip {
+.aseplay-sidebar,
+.aseplay-hero,
+.aseplay-overview-item,
+.aseplay-game-card,
+.aseplay-player-strip {
   border-color: rgba(70, 190, 244, 0.25);
   box-shadow:
     inset 0 1px 0 rgba(176, 235, 255, 0.045),
     0 12px 32px rgba(0, 0, 0, 0.16);
 }
 
-.asecasino-hero,
-.asecasino-overview-item,
-.asecasino-game-card,
-.asecasino-player-strip {
+.aseplay-hero,
+.aseplay-overview-item,
+.aseplay-game-card,
+.aseplay-player-strip {
   position: relative;
 }
 
-.asecasino-hero::after,
-.asecasino-overview-item::after,
-.asecasino-game-card::after,
-.asecasino-player-strip::after {
+.aseplay-hero::after,
+.aseplay-overview-item::after,
+.aseplay-game-card::after,
+.aseplay-player-strip::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -77,29 +77,29 @@
   );
 }
 
-.asecasino-game-card::after {
+.aseplay-game-card::after {
   border-color: rgba(107, 177, 255, 0.19);
 }
 
-.asecasino-game-card:hover::after {
+.aseplay-game-card:hover::after {
   border-color: rgba(80, 224, 255, 0.5);
 }
 
 /* Keep Telegram and X compact, aligned and contained in the sidebar. */
-.asecasino-social-row {
+.aseplay-social-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.asecasino-social-link {
+.aseplay-social-link {
   flex: 0 0 auto;
   box-sizing: border-box;
   white-space: nowrap;
 }
 
-.asecasino-social-link svg {
+.aseplay-social-link svg {
   display: block;
   width: 16px;
   height: 16px;
@@ -109,7 +109,7 @@
   object-fit: contain;
 }
 
-.asecasino-social-row.compact {
+.aseplay-social-row.compact {
   display: grid;
   grid-template-columns: repeat(2, 36px);
   align-items: center;
@@ -120,7 +120,7 @@
   margin: 12px 10px 4px;
 }
 
-.asecasino-social-row.compact .asecasino-social-link {
+.aseplay-social-row.compact .aseplay-social-link {
   display: flex;
   width: 36px;
   min-width: 36px;
@@ -133,7 +133,7 @@
   overflow: hidden;
 }
 
-.asecasino-social-row.compact .asecasino-social-link span {
+.aseplay-social-row.compact .aseplay-social-link span {
   display: none;
 }
 
@@ -323,13 +323,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .asecasino-game-card {
+  .aseplay-game-card {
     transition: none !important;
   }
 }
 
-/* Moderate the existing AseCasino logo beside the homepage hero copy. */
-.asecasino-hero-art .asecasino-hero-logo {
+/* Moderate the existing AsePlay logo beside the homepage hero copy. */
+.aseplay-hero-art .aseplay-hero-logo {
   display: block;
   width: auto !important;
   height: auto !important;
@@ -340,7 +340,7 @@
 }
 
 @media (max-width: 760px) {
-  .asecasino-hero-art .asecasino-hero-logo {
+  .aseplay-hero-art .aseplay-hero-logo {
     max-width: min(100%, 148px) !important;
     max-height: 104px !important;
     margin-bottom: 5px;
@@ -348,7 +348,7 @@
 }
 
 /* Sponsorship application call-to-action — clear, prominent, but restrained. */
-.asecasino-utility-dialog .asecasino-sponsorship-apply-action {
+.aseplay-utility-dialog .aseplay-sponsorship-apply-action {
   display: inline-flex;
   width: fit-content;
   max-width: 100%;
@@ -372,29 +372,29 @@
   text-transform: uppercase;
   transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
-.asecasino-utility-dialog .asecasino-sponsorship-apply-action span {
+.aseplay-utility-dialog .aseplay-sponsorship-apply-action span {
   color: #dffaff;
   font: inherit;
 }
-.asecasino-sponsorship-apply:hover .asecasino-sponsorship-apply-action {
+.aseplay-sponsorship-apply:hover .aseplay-sponsorship-apply-action {
   border-color: rgba(155, 241, 255, 0.95);
   background: linear-gradient(105deg, rgba(35, 151, 205, 1), rgba(100, 83, 205, 1));
   box-shadow: 0 7px 22px rgba(32, 166, 235, 0.3), 0 0 0 2px rgba(76, 201, 244, 0.1);
   transform: translateY(-1px);
 }
-.asecasino-sponsorship-apply:focus-visible .asecasino-sponsorship-apply-action {
+.aseplay-sponsorship-apply:focus-visible .aseplay-sponsorship-apply-action {
   outline: 2px solid #9ceeff;
   outline-offset: 3px;
 }
 @media (max-width: 520px) {
-  .asecasino-utility-dialog .asecasino-sponsorship-apply-action {
+  .aseplay-utility-dialog .aseplay-sponsorship-apply-action {
     width: 100%;
     font-size: 11px;
     letter-spacing: 0.055em;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .asecasino-utility-dialog .asecasino-sponsorship-apply-action {
+  .aseplay-utility-dialog .aseplay-sponsorship-apply-action {
     transition: none;
   }
 }
