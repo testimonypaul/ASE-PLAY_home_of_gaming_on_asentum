@@ -285,7 +285,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
         <div className="asecasino-page-heading">
           <div>
             <div className="asecasino-eyebrow">THE HOME OF GAMING ON ASENTUM</div>
-            <h2>{page === 'casino' ? 'Explore the casino' : 'Welcome to ASE-PLAY'}</h2>
+            <h2>{page === 'casino' ? 'Explore the Ase-play gaming Ecosystem' : 'Welcome to ASE-PLAY'}</h2>
             <p>{page === 'casino' ? 'Browse games available now and discover what is coming next.' : 'A gaming home on Asentum, bringing together original titles and an expanding catalogue of player experiences.'}</p>
           </div>
           <label className="asecasino-search">
