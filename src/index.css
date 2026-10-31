@@ -315,3 +315,7 @@
 .asecasino-social-row.compact { margin: 12px 10px 4px; }
 .asecasino-social-row.compact .asecasino-social-link { width: 36px; height: 36px; padding: 0; }
 .asecasino-social-row.compact .asecasino-social-link span { display: none; }
+
+/* Whitepaper link in the platform sidebar. */
+a.asecasino-nav-item { text-decoration: none; }
+a.asecasino-nav-item:focus-visible { outline: 2px solid #65dff4; outline-offset: 2px; }
