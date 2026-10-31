@@ -346,3 +346,55 @@
     margin-bottom: 5px;
   }
 }
+
+/* Sponsorship application call-to-action — clear, prominent, but restrained. */
+.asecasino-utility-dialog .asecasino-sponsorship-apply-action {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 7px;
+  padding: 10px 17px;
+  border: 1px solid rgba(105, 225, 255, 0.72);
+  border-radius: 9px;
+  background: linear-gradient(105deg, rgba(27, 119, 174, 0.96), rgba(79, 72, 178, 0.96));
+  box-shadow: 0 5px 18px rgba(32, 145, 211, 0.2), inset 0 1px 0 rgba(255,255,255,0.14);
+  color: #f5fcff;
+  font-family: "Orbitron", "Rajdhani", sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.075em;
+  line-height: 1.25;
+  text-align: center;
+  text-transform: uppercase;
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.asecasino-utility-dialog .asecasino-sponsorship-apply-action span {
+  color: #dffaff;
+  font: inherit;
+}
+.asecasino-sponsorship-apply:hover .asecasino-sponsorship-apply-action {
+  border-color: rgba(155, 241, 255, 0.95);
+  background: linear-gradient(105deg, rgba(35, 151, 205, 1), rgba(100, 83, 205, 1));
+  box-shadow: 0 7px 22px rgba(32, 166, 235, 0.3), 0 0 0 2px rgba(76, 201, 244, 0.1);
+  transform: translateY(-1px);
+}
+.asecasino-sponsorship-apply:focus-visible .asecasino-sponsorship-apply-action {
+  outline: 2px solid #9ceeff;
+  outline-offset: 3px;
+}
+@media (max-width: 520px) {
+  .asecasino-utility-dialog .asecasino-sponsorship-apply-action {
+    width: 100%;
+    font-size: 11px;
+    letter-spacing: 0.055em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .asecasino-utility-dialog .asecasino-sponsorship-apply-action {
+    transition: none;
+  }
+}
