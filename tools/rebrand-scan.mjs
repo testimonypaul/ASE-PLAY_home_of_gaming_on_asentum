@@ -13,8 +13,8 @@ const IGNORE_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.wrangler
 const TEXT_EXT = new Set(['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.css', '.html', '.md', '.txt', '.json', '.svg', '.xml', '.webmanifest', '.yml', '.yaml', '.toml', '.env', '.example', '.sh']);
 const OLD_DOMAINS = /ase[\s_-]*casino\.(?:fun|pages\.dev)|aseflipgame\.pages\.dev|ase-flip\.pages\.dev/gi;
 const OLD_BRAND = /ase[\s_-]*casino/gi;
-// Technical identifiers that are intentionally NOT renamed (renaming would break styles, saved data or imports).
-const TECHNICAL = /className=|class=|\.asecasino[-_]|asecasino[-:_][a-z]|localStorage|sessionStorage|asecasinoPage|function\s+AseCasino|const\s+AseCasino|AseCasino(?:App|Lobby)\b|VITE_|import\s|from\s+['"]|--asecasino/i;
+// Technical identifiers are classified separately from player-facing copy.
+const TECHNICAL = /VITE_|import\\s|from\\s+['\"]|localStorage|sessionStorage/i;
 
 const hits = [];
 const fileNameHits = [];
