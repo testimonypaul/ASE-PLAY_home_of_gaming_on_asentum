@@ -174,12 +174,12 @@ const SUPPORT_LINKS = {
 
 function SupportLinks({ compact = false }) {
   return (
-    <div className={`asecasino-social-row ${compact ? 'compact' : ''}`}>
-      <a className="asecasino-social-link" href={SUPPORT_LINKS.telegram} target="_blank" rel="noopener noreferrer" aria-label="Contact the developer on Telegram" title="Telegram">
+    <div className={`aseplay-social-row ${compact ? 'compact' : ''}`}>
+      <a className="aseplay-social-link" href={SUPPORT_LINKS.telegram} target="_blank" rel="noopener noreferrer" aria-label="Contact the developer on Telegram" title="Telegram">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" /></svg>
         <span>Telegram</span>
       </a>
-      <a className="asecasino-social-link" href={SUPPORT_LINKS.x} target="_blank" rel="noopener noreferrer" aria-label="Contact the developer on X" title="X">
+      <a className="aseplay-social-link" href={SUPPORT_LINKS.x} target="_blank" rel="noopener noreferrer" aria-label="Contact the developer on X" title="X">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>
         <span>X</span>
       </a>
@@ -187,11 +187,11 @@ function SupportLinks({ compact = false }) {
   );
 }
 
-function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
+function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
   const [search, setSearch] = useState('');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('asecasino:sidebar-collapsed') === 'true'; } catch { return false; } });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('aseplay:sidebar-collapsed') === 'true'; } catch { return false; } });
   const [utilityPanel, setUtilityPanel] = useState('');
-  useEffect(() => { try { window.localStorage.setItem('asecasino:sidebar-collapsed', String(sidebarCollapsed)); } catch { /* local preference only */ } }, [sidebarCollapsed]);
+  useEffect(() => { try { window.localStorage.setItem('aseplay:sidebar-collapsed', String(sidebarCollapsed)); } catch { /* local preference only */ } }, [sidebarCollapsed]);
   const searchRef = useRef(null);
   useEffect(() => {
     const handleSlashShortcut = (event) => {
@@ -229,51 +229,51 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
   const filteredGames = games.filter((game) => `${game.title} ${game.type} ${game.description} ${game.tags.join(' ')}`.toLowerCase().includes(query));
 
   return (
-    <div className={`asecasino-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
-      <aside className={`asecasino-sidebar ${sidebarCollapsed ? 'is-collapsed' : ''}`} aria-label="ASE-PLAY navigation">
-        <div className="asecasino-sidebar-top">
-          <div className="asecasino-sidebar-caption">PLATFORM</div>
-          <button type="button" className="asecasino-sidebar-toggle" onClick={() => setSidebarCollapsed((value) => !value)} aria-label={sidebarCollapsed ? 'Expand platform sidebar' : 'Collapse platform sidebar'} title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{sidebarCollapsed ? '»' : '«'}</button>
+    <div className={`aseplay-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      <aside className={`aseplay-sidebar ${sidebarCollapsed ? 'is-collapsed' : ''}`} aria-label="ASE-PLAY navigation">
+        <div className="aseplay-sidebar-top">
+          <div className="aseplay-sidebar-caption">PLATFORM</div>
+          <button type="button" className="aseplay-sidebar-toggle" onClick={() => setSidebarCollapsed((value) => !value)} aria-label={sidebarCollapsed ? 'Expand platform sidebar' : 'Collapse platform sidebar'} title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{sidebarCollapsed ? '»' : '«'}</button>
         </div>
-        <div className="asecasino-nav-group">
-          <button type="button" title="Lobby" className={`asecasino-nav-item ${page === 'lobby' ? 'is-active' : ''}`} onClick={() => onNavigate('lobby')}>
+        <div className="aseplay-nav-group">
+          <button type="button" title="Lobby" className={`aseplay-nav-item ${page === 'lobby' ? 'is-active' : ''}`} onClick={() => onNavigate('lobby')}>
             <span aria-hidden="true">⌂</span><span>Lobby</span>
           </button>
-          <button type="button" title="All games" className={`asecasino-nav-item ${page === 'casino' ? 'is-active' : ''}`} onClick={() => onNavigate('casino')}>
+          <button type="button" title="All games" className={`aseplay-nav-item ${page === 'casino' ? 'is-active' : ''}`} onClick={() => onNavigate('casino')}>
             <span aria-hidden="true">▦</span><span>All games</span>
           </button>
         </div>
-        <div className="asecasino-sidebar-caption">ASE-PLAY ORIGINALS</div>
-        <div className="asecasino-nav-group">
-          <button type="button" title="ASE Flip" className="asecasino-nav-item" onClick={() => onNavigate('aseflip')}>
-            <span className="asecasino-nav-emoji" aria-hidden="true">🪙</span><span>ASE Flip</span><span className="asecasino-nav-dot" />
+        <div className="aseplay-sidebar-caption">ASE-PLAY ORIGINALS</div>
+        <div className="aseplay-nav-group">
+          <button type="button" title="ASE Flip" className="aseplay-nav-item" onClick={() => onNavigate('aseflip')}>
+            <span className="aseplay-nav-emoji" aria-hidden="true">🪙</span><span>ASE Flip</span><span className="aseplay-nav-dot" />
           </button>
-          <button type="button" title="Wormhole City practice" className="asecasino-nav-item" onClick={() => onNavigate('wormhole')}>
-            <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="asecasino-nav-soon">PRACTICE</span>
+          <button type="button" title="Wormhole City practice" className="aseplay-nav-item" onClick={() => onNavigate('wormhole')}>
+            <span className="aseplay-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="aseplay-nav-soon">PRACTICE</span>
           </button>
         </div>
-        <div className="asecasino-sidebar-caption asecasino-support-caption">DISCOVER & SUPPORT</div>
-        <div className="asecasino-nav-group asecasino-support-nav">
-          <button type="button" title="Sponsorships" className="asecasino-nav-item" onClick={() => setUtilityPanel('sponsorships')}><span aria-hidden="true">✦</span><span>Sponsorships</span></button>
-          <button type="button" title="Responsible Gambling" className="asecasino-nav-item" onClick={() => setUtilityPanel('responsible')}><span aria-hidden="true">🛡</span><span>Responsible Gambling</span></button>
-          <button type="button" title="Live Support" className="asecasino-nav-item" onClick={() => setUtilityPanel('support')}><span aria-hidden="true">◉</span><span>Live Support</span></button>
+        <div className="aseplay-sidebar-caption aseplay-support-caption">DISCOVER & SUPPORT</div>
+        <div className="aseplay-nav-group aseplay-support-nav">
+          <button type="button" title="Sponsorships" className="aseplay-nav-item" onClick={() => setUtilityPanel('sponsorships')}><span aria-hidden="true">✦</span><span>Sponsorships</span></button>
+          <button type="button" title="Responsible Gambling" className="aseplay-nav-item" onClick={() => setUtilityPanel('responsible')}><span aria-hidden="true">🛡</span><span>Responsible Gambling</span></button>
+          <button type="button" title="Live Support" className="aseplay-nav-item" onClick={() => setUtilityPanel('support')}><span aria-hidden="true">◉</span><span>Live Support</span></button>
         </div>
-        <div className="asecasino-language-item" title="Current language: English"><span aria-hidden="true">文</span><span>Language: English</span></div>
+        <div className="aseplay-language-item" title="Current language: English"><span aria-hidden="true">文</span><span>Language: English</span></div>
         <SupportLinks compact />
-        <div className="asecasino-sidebar-foot">
-          <span className="asecasino-network-dot" />
+        <div className="aseplay-sidebar-foot">
+          <span className="aseplay-network-dot" />
           <div><strong>Asentum Testnet</strong><small>Development environment</small></div>
         </div>
       </aside>
 
-      <main className="asecasino-content">
-        <div className="asecasino-page-heading">
+      <main className="aseplay-content">
+        <div className="aseplay-page-heading">
           <div>
-            <div className="asecasino-eyebrow">GAMES · PREDICTIONS · CASINO ON ASENTUM CHAIN</div>
+            <div className="aseplay-eyebrow">GAMES · PREDICTIONS · CASINO ON ASENTUM CHAIN</div>
             <h2>{page === 'casino' ? 'Explore the casino' : 'Welcome to ASE-PLAY'}</h2>
             <p>{page === 'casino' ? 'Browse games available now and discover what is coming next.' : 'A casino-style home for original games built around the Asentum ecosystem.'}</p>
           </div>
-          <label className="asecasino-search">
+          <label className="aseplay-search">
             <span aria-hidden="true">⌕</span>
             <input ref={searchRef} value={search} onChange={(event) => setSearch(event.target.value)} type="search" placeholder="Search games" aria-label="Search games" />
             <kbd>/</kbd>
@@ -281,7 +281,7 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
         </div>
 
         {pending && (
-          <div className="asecasino-pending-banner">
+          <div className="aseplay-pending-banner">
             <span aria-hidden="true">⚠</span>
             <div><strong>You have an unfinished ASE Flip round.</strong><p>Return to the game to continue the round or claim a refund if it is eligible.</p></div>
             <button type="button" onClick={() => onNavigate('aseflip')}>Continue round <span aria-hidden="true">↗</span></button>
@@ -290,92 +290,92 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
 
         {page === 'lobby' && (
           <>
-          <section className="asecasino-hero" aria-label="Featured game">
-            <div className="asecasino-hero-glow" aria-hidden="true" />
-            <div className="asecasino-hero-copy">
-              <div className="asecasino-hero-label"><span /> ASE-PLAY ORIGINALS <span className="asecasino-testnet-pill">TESTNET</span></div>
+          <section className="aseplay-hero" aria-label="Featured game">
+            <div className="aseplay-hero-glow" aria-hidden="true" />
+            <div className="aseplay-hero-copy">
+              <div className="aseplay-hero-label"><span /> ASE-PLAY ORIGINALS <span className="aseplay-testnet-pill">TESTNET</span></div>
               <h3>Your next game<br /><em>starts here.</em></h3>
               <p>ASE-PLAY is building the home of games, prediction markets and casino games on Asentum Chain, starting with our native ASE Flip game and a growing partner catalogue.</p>
-              <div className="asecasino-hero-actions">
-                <button type="button" className="asecasino-primary-button" onClick={() => onNavigate('aseflip')}>Play ASE Flip <span aria-hidden="true">→</span></button>
-                <button type="button" className="asecasino-secondary-button" onClick={() => onNavigate('casino')}>Explore games</button>
+              <div className="aseplay-hero-actions">
+                <button type="button" className="aseplay-primary-button" onClick={() => onNavigate('aseflip')}>Play ASE Flip <span aria-hidden="true">→</span></button>
+                <button type="button" className="aseplay-secondary-button" onClick={() => onNavigate('casino')}>Explore games</button>
               </div>
             </div>
-            <div className="asecasino-hero-art" aria-hidden="true">
-              <img className="asecasino-hero-logo" src="/ase-play-logo-full.png" alt="" />
-              <div className="asecasino-art-label">NATIVE ASE <span>×</span> ASENTUM</div>
+            <div className="aseplay-hero-art" aria-hidden="true">
+              <img className="aseplay-hero-logo" src="/ase-play-logo-full.png" alt="" />
+              <div className="aseplay-art-label">NATIVE ASE <span>×</span> ASENTUM</div>
             </div>
           </section>
 
-          <section className="asecasino-overview" aria-label="Platform overview">
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon">▦</span><div><small>AVAILABLE NOW</small><strong>01 <span>game</span></strong></div></div>
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon violet">✧</span><div><small>IN DEVELOPMENT</small><strong>01 <span>game</span></strong></div></div>
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon green">⌁</span><div><small>NETWORK</small><strong>Asentum <span>Testnet</span></strong></div></div>
+          <section className="aseplay-overview" aria-label="Platform overview">
+            <div className="aseplay-overview-item"><span className="aseplay-overview-icon">▦</span><div><small>AVAILABLE NOW</small><strong>01 <span>game</span></strong></div></div>
+            <div className="aseplay-overview-item"><span className="aseplay-overview-icon violet">✧</span><div><small>IN DEVELOPMENT</small><strong>01 <span>game</span></strong></div></div>
+            <div className="aseplay-overview-item"><span className="aseplay-overview-icon green">⌁</span><div><small>NETWORK</small><strong>Asentum <span>Testnet</span></strong></div></div>
           </section>
           </>
         )}
 
-        <section className="asecasino-games-section" aria-labelledby="asecasino-games-title">
-          <div className="asecasino-section-heading"><div><div className="asecasino-eyebrow">{page === 'casino' ? 'GAME CATALOGUE' : 'PICK YOUR GAME'}</div><h3 id="asecasino-games-title">{page === 'casino' ? 'All Games' : 'AseCasino Originals'}</h3></div><span>{filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}</span></div>
-          <div className="asecasino-game-grid">
+        <section className="aseplay-games-section" aria-labelledby="aseplay-games-title">
+          <div className="aseplay-section-heading"><div><div className="aseplay-eyebrow">{page === 'casino' ? 'GAME CATALOGUE' : 'PICK YOUR GAME'}</div><h3 id="aseplay-games-title">{page === 'casino' ? 'All Games' : 'AsePlay Originals'}</h3></div><span>{filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}</span></div>
+          <div className="aseplay-game-grid">
             {filteredGames.map((game) => (
-              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : 'flip-card'}`} onClick={() => onNavigate(game.id === 'aseflip' ? 'aseflip' : 'wormhole')}>
-                <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : 'flip-art'}`} aria-hidden="true">
+              <button key={game.id} type="button" className={`aseplay-game-card ${game.id === 'wormhole' ? 'wormhole-card' : 'flip-card'}`} onClick={() => onNavigate(game.id === 'aseflip' ? 'aseflip' : 'wormhole')}>
+                <div className={`aseplay-game-art ${game.id === 'wormhole' ? 'wormhole-art' : 'flip-art'}`} aria-hidden="true">
                   {game.id === 'aseflip' ? (
-                    <><div className="asecasino-card-coin"><span>A</span></div><div className="asecasino-card-orbit" /><div className="asecasino-card-spark">✦</div><div className="asecasino-card-spark second">✧</div></>
+                    <><div className="aseplay-card-coin"><span>A</span></div><div className="aseplay-card-orbit" /><div className="aseplay-card-spark">✦</div><div className="aseplay-card-spark second">✧</div></>
                   ) : (
-                    <><div className="asecasino-city-grid" /><div className="asecasino-city-block block-a" /><div className="asecasino-city-block block-b" /><div className="asecasino-city-block block-c" /><div className="asecasino-mini-wormhole"><span /></div></>
+                    <><div className="aseplay-city-grid" /><div className="aseplay-city-block block-a" /><div className="aseplay-city-block block-b" /><div className="aseplay-city-block block-c" /><div className="aseplay-mini-wormhole"><span /></div></>
                   )}
-                  <span className={`asecasino-status-badge ${game.id === 'aseflip' || game.id === 'wormhole' ? 'badge-live' : 'badge-soon'}`}>{game.status}</span>
+                  <span className={`aseplay-status-badge ${game.id === 'aseflip' || game.id === 'wormhole' ? 'badge-live' : 'badge-soon'}`}>{game.status}</span>
                 </div>
-                <div className="asecasino-game-info">
-                  <div className="asecasino-game-title-row"><div><small>{game.type}</small><h4>{game.title}</h4></div><span className="asecasino-card-arrow">↗</span></div>
+                <div className="aseplay-game-info">
+                  <div className="aseplay-game-title-row"><div><small>{game.type}</small><h4>{game.title}</h4></div><span className="aseplay-card-arrow">↗</span></div>
                   <p>{game.description}</p>
-                  <div className="asecasino-game-footer"><div className="asecasino-tags">{game.tags.map((tag) => <span key={tag}>{tag}</span>)}</div><strong>{game.action} <span aria-hidden="true">→</span></strong></div>
+                  <div className="aseplay-game-footer"><div className="aseplay-tags">{game.tags.map((tag) => <span key={tag}>{tag}</span>)}</div><strong>{game.action} <span aria-hidden="true">→</span></strong></div>
                 </div>
               </button>
             ))}
           </div>
-          {filteredGames.length === 0 && <div className="asecasino-empty-search">No games match “{search}”. Try another search.</div>}
+          {filteredGames.length === 0 && <div className="aseplay-empty-search">No games match “{search}”. Try another search.</div>}
         </section>
 
         {page === 'lobby' && (
           <>
-          <section className="asecasino-player-strip" aria-label="Your local ASE Flip stats">
-            <div><div className="asecasino-eyebrow">YOUR PLAYER SNAPSHOT</div><h3>Your journey so far</h3><p>ASE Flip stats saved in this browser — not a live platform-wide leaderboard.</p></div>
-            <div className="asecasino-player-stat"><small>WINS</small><strong>{playerStats.wins}</strong></div>
-            <div className="asecasino-player-stat"><small>LOSSES</small><strong>{playerStats.losses}</strong></div>
-            <div className="asecasino-player-stat"><small>BEST STREAK</small><strong>{playerStats.bestStreak} <span>🔥</span></strong></div>
+          <section className="aseplay-player-strip" aria-label="Your local ASE Flip stats">
+            <div><div className="aseplay-eyebrow">YOUR PLAYER SNAPSHOT</div><h3>Your journey so far</h3><p>ASE Flip stats saved in this browser — not a live platform-wide leaderboard.</p></div>
+            <div className="aseplay-player-stat"><small>WINS</small><strong>{playerStats.wins}</strong></div>
+            <div className="aseplay-player-stat"><small>LOSSES</small><strong>{playerStats.losses}</strong></div>
+            <div className="aseplay-player-stat"><small>BEST STREAK</small><strong>{playerStats.bestStreak} <span>🔥</span></strong></div>
           </section>
 
-          <div className="asecasino-lobby-note"><span aria-hidden="true">ⓘ</span> ASE-PLAY is running on Asentum testnet. Choose a game, connect your wallet, and follow the entry instructions shown before you play.</div> 
+          <div className="aseplay-lobby-note"><span aria-hidden="true">ⓘ</span> ASE-PLAY is running on Asentum testnet. Choose a game, connect your wallet, and follow the entry instructions shown before you play.</div> 
           </>
         )}
       </main>
       {utilityPanel && (
-        <div className="asecasino-utility-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setUtilityPanel(''); }}>
-          <section className="asecasino-utility-dialog" role="dialog" aria-modal="true" aria-labelledby="asecasino-utility-title">
-            <button type="button" className="asecasino-utility-close" onClick={() => setUtilityPanel('')} aria-label="Close panel">×</button>
+        <div className="aseplay-utility-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setUtilityPanel(''); }}>
+          <section className="aseplay-utility-dialog" role="dialog" aria-modal="true" aria-labelledby="aseplay-utility-title">
+            <button type="button" className="aseplay-utility-close" onClick={() => setUtilityPanel('')} aria-label="Close panel">×</button>
             {utilityPanel === 'sponsorships' ? <>
-              <div className="asecasino-eyebrow">PARTNER WITH ASE-PLAY</div>
-              <h3 id="asecasino-utility-title">Sponsorships & game partners</h3>
+              <div className="aseplay-eyebrow">PARTNER WITH ASE-PLAY</div>
+              <h3 id="aseplay-utility-title">Sponsorships & game partners</h3>
               <p>We welcome conversations with game studios, ecosystem projects, brands and creators who want to reach the Asentum community.</p>
-              <div className="asecasino-utility-callout"><strong>Partner options</strong><span>Featured placement · Sponsored campaigns · Game listings · Referral or revenue-share deals</span></div>
-              <p className="asecasino-utility-small">Before a third-party game goes live, we will confirm the provider's permission, integration method, payout responsibilities, analytics, local availability and commercial terms.</p>
+              <div className="aseplay-utility-callout"><strong>Partner options</strong><span>Featured placement · Sponsored campaigns · Game listings · Referral or revenue-share deals</span></div>
+              <p className="aseplay-utility-small">Before a third-party game goes live, we will confirm the provider's permission, integration method, payout responsibilities, analytics, local availability and commercial terms.</p>
             </> : utilityPanel === 'responsible' ? <>
-              <div className="asecasino-eyebrow">PLAY WITH CARE</div>
-              <h3 id="asecasino-utility-title">Responsible gambling</h3>
+              <div className="aseplay-eyebrow">PLAY WITH CARE</div>
+              <h3 id="aseplay-utility-title">Responsible gambling</h3>
               <p>Games should be entertainment, not a way to make money or recover losses.</p>
               <ul><li>Only play where it is legal and you meet the local age requirement.</li><li>Set a limit before you start, take breaks, and never chase losses.</li><li>Never use money you need for food, school, rent or bills.</li><li>Stop if play stops feeling fun or you feel pressured to continue.</li></ul>
-              <p className="asecasino-utility-small">Play for entertainment. Set a limit before you start, take breaks, and never chase losses or spend funds you need for essentials.</p>
+              <p className="aseplay-utility-small">Play for entertainment. Set a limit before you start, take breaks, and never chase losses or spend funds you need for essentials.</p>
             </> : <>
-              <div className="asecasino-eyebrow">HELP CENTRE</div>
-              <h3 id="asecasino-utility-title">Contact & support</h3>
+              <div className="aseplay-eyebrow">HELP CENTRE</div>
+              <h3 id="aseplay-utility-title">Contact & support</h3>
               <p>Questions, bugs or partnership ideas? Message the developer directly on Telegram or X.</p>
               <SupportLinks />
-              <div className="asecasino-utility-callout"><strong>Stay safe</strong><span>Never share your seed phrase or private keys with anyone claiming to be support. Real support never needs them. Only trust the links in this panel.</span></div>
+              <div className="aseplay-utility-callout"><strong>Stay safe</strong><span>Never share your seed phrase or private keys with anyone claiming to be support. Real support never needs them. Only trust the links in this panel.</span></div>
             </>}
-            <button type="button" className="asecasino-primary-button asecasino-utility-done" onClick={() => setUtilityPanel('')}>Got it</button>
+            <button type="button" className="aseplay-primary-button aseplay-utility-done" onClick={() => setUtilityPanel('')}>Got it</button>
           </section>
         </div>
       )}
@@ -383,7 +383,7 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
   );
 }
 
-function AseCasinoApp() {
+function AsePlayApp() {
   const client = useAsentum();
   const clientRef = useRef(client);
   clientRef.current = client;
@@ -462,7 +462,7 @@ function AseCasinoApp() {
 
   const navigateTo = (page) => {
     const target = PAGE_PATHS[page] || '/';
-    if (window.location.pathname !== target) window.history.pushState({ asecasinoPage: page }, '', target);
+    if (window.location.pathname !== target) window.history.pushState({ aseplayPage: page }, '', target);
     setActivePage(page);
     if (page === 'wormhole') setActiveGame('wormhole');
     if (page === 'aseflip') setActiveGame('flip');
@@ -1041,7 +1041,7 @@ Play on Asentum Testnet: https://ase-play.fun/`;
         style={{ opacity: isHovered ? 1 : 0, background: `radial-gradient(600px circle at ${mousePos.x}px ${mousePos.y}px, rgba(99, 102, 241, 0.08), transparent 80%)` }}
       />
 
-      <header className="asecasino-header relative z-30 border-b border-slate-900/80 bg-[#070914] px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+      <header className="aseplay-header relative z-30 border-b border-slate-900/80 bg-[#070914] px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
         <div className="flex items-center space-x-3">
           <img src="/ase-play-logo-icon.png" alt="ASE-PLAY logo" width="47" height="44" style={{ height: 44, width: 'auto', flexShrink: 0 }} />
           <div>
@@ -1103,7 +1103,7 @@ Play on Asentum Testnet: https://ase-play.fun/`;
           </Suspense>
         </main>
       ) : (activePage === 'lobby' || activePage === 'casino') ? (
-        <AseCasinoLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} />
+        <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} />
       ) : (
         <>
       <nav className="relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
@@ -1385,7 +1385,7 @@ export default function App() {
       onDisconnect={() => console.log('Disconnected')}
     >
       <AseVaultWalletProvider dappName="ASE-PLAY">
-        <AseCasinoApp />
+        <AsePlayApp />
       </AseVaultWalletProvider>
     </AsentumProvider>
   );
