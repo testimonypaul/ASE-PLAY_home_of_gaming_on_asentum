@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AseVaultProvider } from '@asevault/connect';
 
-// AseVault (mobile wallet) support for AseCasino.
+// AseVault (mobile wallet) support for ASE-PLAY.
 // Reads still go through @asentum/connect's public RPC. Only the wallet connection
 // and signed contract calls are routed through AseVault when it is the active wallet.
 
@@ -21,7 +21,7 @@ function friendlyConnectError(error) {
   return String(error?.message || error || '') || 'Could not connect to AseVault.';
 }
 
-export function AseVaultWalletProvider({ dappName = 'AseCasino', children }) {
+export function AseVaultWalletProvider({ dappName = 'ASE-PLAY', children }) {
   const walletRef = useRef(null);
   const [address, setAddress] = useState(null);
   const [connecting, setConnecting] = useState(false);
