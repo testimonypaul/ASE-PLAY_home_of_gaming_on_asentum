@@ -385,13 +385,16 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
                 href="https://forms.gle/AN4s2T6m9LDLaaRS7"
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ textDecoration: 'none' }}
                 aria-label="Apply to host your game on ASE-PLAY"
               >
+                <span className="asecasino-sponsorship-apply-top">
+                  <span className="asecasino-sponsorship-apply-kicker">✦ ASE-PLAY PARTNER PROGRAM</span>
+                  <span className="asecasino-sponsorship-apply-status"><span aria-hidden="true" /> APPLICATIONS OPEN</span>
+                </span>
                 <strong>HOST YOUR GAME ON ASE-PLAY</strong>
-                <span>Submit your game for review and potential listing on our platform.</span>
-                <span>Important: Your game must allow external iframe embedding. We will test compatibility before approval.</span>
-                <span className="asecasino-sponsorship-apply-action">OPEN GAME APPLICATION ↗</span>
+                <span>Bring your game to our growing gaming platform. Submit it for review and potential listing.</span>
+                <span className="asecasino-sponsorship-apply-note">⚠ IFRAME COMPATIBILITY REQUIRED · Your game must allow external embedding. We will test it before approval.</span>
+                <span className="asecasino-sponsorship-apply-action">SUBMIT YOUR GAME <span aria-hidden="true">↗</span></span>
               </a>
               <p className="asecasino-utility-small">Before a third-party game goes live, we will confirm the provider's permission, integration method, payout responsibilities, analytics, local availability and commercial terms.</p>
             </> : utilityPanel === 'responsible' ? <>
