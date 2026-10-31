@@ -264,7 +264,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
             <span className="asecasino-nav-emoji" aria-hidden="true">🪙</span><span>ASE Flip</span><span className="asecasino-nav-dot" />
           </button>
           <button type="button" title="Wormhole City practice" className="asecasino-nav-item" onClick={() => onNavigate('wormhole')}>
-            <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span className="asecasino-nav-dot" style={{ marginLeft: 0, marginRight: 8 }} /><span>Wormhole City</span><span className="asecasino-nav-soon">PRACTICE</span>
+            <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="asecasino-nav-soon">PRACTICE</span><span className="asecasino-nav-dot" />
           </button>
         </div>
         <div className="asecasino-sidebar-caption asecasino-support-caption">DISCOVER & SUPPORT</div>
