@@ -14,7 +14,7 @@ const TEXT_EXT = new Set(['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.css', 
 const OLD_DOMAINS = /ase[\s_-]*casino\.(?:fun|pages\.dev)|aseflipgame\.pages\.dev|ase-flip\.pages\.dev/gi;
 const OLD_BRAND = /ase[\s_-]*casino/gi;
 // Technical identifiers are classified separately from player-facing copy.
-const TECHNICAL = /VITE_|import\\s|from\\s+['\"]|localStorage|sessionStorage/i;
+const TECHNICAL = /VITE_|import\s|from\s+['"]|localStorage|sessionStorage/i;
 
 const hits = [];
 const fileNameHits = [];
