@@ -248,7 +248,7 @@ function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
         <div className="asecasino-nav-group">
           <a
             className="asecasino-nav-item asecasino-whitepaper-link"
-            href="/ase-play-whitepaper.pdf"
+            href="/ASE-PLAY-Whitepaper-v1.0.pdf"
             target="_blank"
             rel="noopener noreferrer"
             title="Read the ASE-PLAY official whitepaper (PDF)"
