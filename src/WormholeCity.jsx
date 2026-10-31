@@ -2805,7 +2805,7 @@ export default function WormholeCity({
             {chainPhase === 'settled' && <button type="button" className="wh-menu-primary" onClick={() => { setRoundMode('lobby-chain'); setPlaying(false); setTimeLeft(0); setScreen('game'); }}>VIEW MATCH RESULT</button>}
             {chainPhase === 'lobby' && <button type="button" className="wh-menu-secondary" disabled={chainBusy} onClick={() => refreshCurrentChainMatch(activeChainMatchId).catch((error) => setChainError(String(error?.message || error)))}>REFRESH LOBBY STATUS</button>}
             <button type="button" className="wh-menu-secondary" onClick={returnToMenu}>BACK TO MENU · MATCH CONTINUES</button>
-            <button type="button" className="wh-menu-secondary" onClick={onExit}>BACK TO ASECASINO</button>
+            <button type="button" className="wh-menu-secondary" onClick={onExit}>BACK TO ASE-PLAY</button>
           </div>
         </section>
       </div>}
@@ -2868,7 +2868,7 @@ export default function WormholeCity({
               <div><label htmlFor="wh-graphics">GRAPHICS QUALITY</label><select id="wh-graphics" className="wh-quality-select" value={graphicsQuality} onChange={(event) => setGraphicsQuality(event.target.value)}><option>High</option><option>Medium</option><option>Low</option></select></div>
               <div><label>YOUR INVENTORY</label><div className="wh-inventory"><span>Speed boosts</span><strong>{customization.boosts}</strong></div></div>
             </div>
-            <nav className="wh-menu-links" aria-label="Information"><button type="button" onClick={() => setInfoPanel('about')}>About</button><button type="button" onClick={() => setInfoPanel('privacy')}>Privacy</button><button type="button" onClick={() => setInfoPanel('contact')}>Contact</button><button type="button" onClick={onExit}>Back to AseCasino lobby</button></nav>
+            <nav className="wh-menu-links" aria-label="Information"><button type="button" onClick={() => setInfoPanel('about')}>About</button><button type="button" onClick={() => setInfoPanel('privacy')}>Privacy</button><button type="button" onClick={() => setInfoPanel('contact')}>Contact</button><button type="button" onClick={onExit}>Back to ASE-PLAY lobby</button></nav>
           </section>
         </div>}
 
@@ -2898,7 +2898,7 @@ export default function WormholeCity({
             </div>}
             {roundMode === 'lobby-preview' && <div className="wh-lobby-preview-note">Local preview only. No payment was taken.</div>}
             {chainError && !pendingPracticePayment && <div className="wh-chain-error" role="alert">{playerFacingError(chainError)}</div>}
-            <div className="wormhole-end-actions"><button type="button" onClick={roundMode === 'practice' ? startPractice : returnToMenu}>{roundMode === 'practice' ? 'PLAY PRACTICE AGAIN · 5 ASE' : 'MAIN MENU'}</button><button type="button" onClick={returnToMenu}>MAIN MENU</button><button type="button" onClick={onExit}>BACK TO ASECASINO</button></div>
+            <div className="wormhole-end-actions"><button type="button" onClick={roundMode === 'practice' ? startPractice : returnToMenu}>{roundMode === 'practice' ? 'PLAY PRACTICE AGAIN · 5 ASE' : 'MAIN MENU'}</button><button type="button" onClick={returnToMenu}>MAIN MENU</button><button type="button" onClick={onExit}>BACK TO ASE-PLAY</button></div>
           </div>
         </div>}
       </div>
