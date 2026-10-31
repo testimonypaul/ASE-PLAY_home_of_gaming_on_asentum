@@ -263,8 +263,8 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
           <button type="button" title="ASE Flip" className="asecasino-nav-item" onClick={() => onNavigate('aseflip')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">🪙</span><span>ASE Flip</span><span className="asecasino-nav-dot" />
           </button>
-          <button type="button" title="Wormhole City practice" className="asecasino-nav-item" onClick={() => onNavigate('wormhole')}>
-            <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="asecasino-nav-soon">PRACTICE</span>
+          <button type="button" title="Wormhole City" className="asecasino-nav-item" onClick={() => onNavigate('wormhole')}>
+            <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="asecasino-nav-dot" />
           </button>
         </div>
         <div className="asecasino-sidebar-caption asecasino-support-caption">DISCOVER & SUPPORT</div>
@@ -285,7 +285,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
         <div className="asecasino-page-heading">
           <div>
             <div className="asecasino-eyebrow">THE HOME OF GAMING ON ASENTUM</div>
-            <h2>{page === 'casino' ? 'Explore the casino' : 'Welcome to ASE-PLAY'}</h2>
+            <h2>{page === 'casino' ? 'Explore the Ase-play gaming Ecosystem' : 'Welcome to ASE-PLAY'}</h2>
             <p>{page === 'casino' ? 'Browse games available now and discover what is coming next.' : 'A gaming home on Asentum, bringing together original titles and an expanding catalogue of player experiences.'}</p>
           </div>
           <label className="asecasino-search">
@@ -317,7 +317,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
               </div>
             </div>
             <div className="asecasino-hero-art" aria-hidden="true">
-              <img className="asecasino-hero-logo" src="/asecasino-logo-full.png" alt="" />
+              <img className="asecasino-hero-logo" src="/ase-play-logo-full.png" alt="" />
               <div className="asecasino-art-label">NATIVE ASE <span>×</span> ASENTUM</div>
             </div>
           </section>
@@ -341,8 +341,8 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
           </section>
 
           <section className="asecasino-overview" aria-label="Platform overview">
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon">▦</span><div><small>AVAILABLE NOW</small><strong>01 <span>game</span></strong></div></div>
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon violet">✧</span><div><small>IN DEVELOPMENT</small><strong>01 <span>game</span></strong></div></div>
+            <div className="asecasino-overview-item"><span className="asecasino-overview-icon">▦</span><div><small>AVAILABLE NOW</small><strong>02 <span>games</span></strong></div></div>
+            <div className="asecasino-overview-item"><span className="asecasino-overview-icon violet">✧</span><div><small>IN DEVELOPMENT</small><strong>00 <span>games</span></strong></div></div>
             <div className="asecasino-overview-item"><span className="asecasino-overview-icon green">⌁</span><div><small>NETWORK</small><strong>Asentum <span>Testnet</span></strong></div></div>
           </section>
           </>
@@ -1092,7 +1092,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
 
       <header className="asecasino-header relative z-30 border-b border-slate-900/80 bg-[#070914] px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
         <div className="flex items-center space-x-3">
-          <img src="/asecasino-logo-icon.png" alt="ASE-PLAY logo" width="44" height="47" style={{ height: 44, width: 'auto', flexShrink: 0 }} />
+          <img src="/ase-play-logo-icon.png" alt="ASE-PLAY logo" width="44" height="47" style={{ height: 44, width: 'auto', flexShrink: 0 }} />
           <div>
             <h1 className="font-black tracking-[0.08em] text-lg text-white leading-none">ASE-PLAY</h1>
             <p className="text-[10px] text-indigo-400 font-semibold tracking-widest uppercase mt-1">The Home of Gaming on Asentum</p>

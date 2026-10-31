@@ -73,14 +73,15 @@
 }
 .asecasino-sidebar {
   position: sticky; top: 18px; display: flex; flex-direction: column; gap: 10px;
-  min-width: 0; padding: 17px 12px; border: 1px solid #20283a; border-radius: 19px;
+  box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; overflow: hidden;
+  padding: 17px 12px; border: 1px solid #20283a; border-radius: 19px;
   background: linear-gradient(180deg, rgba(15, 21, 38, .96), rgba(8, 12, 24, .94));
   box-shadow: 0 18px 50px rgba(0,0,0,.16);
 }
 .asecasino-sidebar-caption { padding: 10px 10px 4px; color: #6c7a92; font-size: 9px; font-weight: 900; letter-spacing: .18em; white-space: nowrap; }
 .asecasino-nav-group { display: grid; gap: 4px; }
 .asecasino-nav-item {
-  display: flex; align-items: center; gap: 11px; min-height: 42px; width: 100%; padding: 9px 11px;
+  box-sizing: border-box; display: flex; align-items: center; gap: 11px; min-height: 42px; width: 100%; min-width: 0; max-width: 100%; padding: 9px 11px;
   border: 1px solid transparent; border-radius: 11px; color: #aab7cc; background: transparent;
   text-align: left; font-size: 12px; font-weight: 750; cursor: pointer; transition: background .16s ease, color .16s ease, border-color .16s ease;
 }
@@ -89,8 +90,9 @@
 .asecasino-nav-item.is-active { color: #d9f7ff; border-color: rgba(56, 189, 248, .27); background: linear-gradient(100deg, rgba(14, 165, 233, .17), rgba(99, 102, 241, .13)); box-shadow: inset 3px 0 #38bdf8; }
 .asecasino-nav-item.is-active > span:first-child { color: #6de6ff; }
 .asecasino-nav-emoji { font-size: 16px !important; }
-.asecasino-nav-dot { width: 6px !important; height: 6px; margin-left: auto; border-radius: 50%; background: #4ade80; box-shadow: 0 0 10px rgba(74, 222, 128, .45); }
-.asecasino-nav-soon { margin-left: auto; padding: 3px 5px; border-radius: 5px; border: 1px solid rgba(251, 191, 36, .21); color: #fcd98b; background: rgba(245, 158, 11, .08); font-size: 8px; font-weight: 900; letter-spacing: .07em; }
+.asecasino-nav-dot { display: inline-block; flex: 0 0 6px; width: 6px !important; height: 6px; margin-left: auto; border-radius: 50%; background: #4ade80; box-shadow: 0 0 10px rgba(74, 222, 128, .45); }
+.asecasino-nav-soon { flex: 0 1 auto; max-width: 66px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 5px; border-radius: 5px; border: 1px solid rgba(251, 191, 36, .21); color: #fcd98b; background: rgba(245, 158, 11, .08); font-size: 8px; font-weight: 900; letter-spacing: .07em; }
+.asecasino-nav-item > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .asecasino-sidebar-foot { display: flex; align-items: flex-start; gap: 9px; margin-top: 17px; padding: 14px 9px 3px; border-top: 1px solid #20283a; }
 .asecasino-network-dot { display: inline-block; width: 7px; height: 7px; flex: 0 0 7px; margin-top: 4px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 10px rgba(251,191,36,.4); }
 .asecasino-sidebar-foot strong { display: block; color: #cbd5e1; font-size: 10px; font-weight: 850; }
