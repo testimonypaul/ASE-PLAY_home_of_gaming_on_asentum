@@ -1,7 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AsentumProvider, ConnectButton, useAsentum, useBalance, useContract, useWallet } from '@asentum/connect';
 import { AseVaultWalletProvider, WalletChooser, shortAddress, useAseVault } from './aseVault.jsx';
-import './aseplay-cyber.css';
 
 const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
@@ -188,7 +187,7 @@ function SupportLinks({ compact = false }) {
   );
 }
 
-function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
+function AseCasinoLobby({ page, onNavigate, playerStats, pending }) {
   const [search, setSearch] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('asecasino:sidebar-collapsed') === 'true'; } catch { return false; } });
   const [utilityPanel, setUtilityPanel] = useState('');
@@ -211,7 +210,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
       id: 'aseflip',
       title: 'ASE Flip',
       status: 'AVAILABLE',
-      type: 'ASE-PLAY ORIGINAL',
+      type: 'ASENTUM ORIGINAL',
       description: 'A quick native-ASE flip game. Choose your stake and target multiplier, then follow the on-chain round flow.',
       action: 'Play now',
       tags: ['Native ASE', 'Testnet'],
@@ -244,20 +243,6 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
             <span aria-hidden="true">▦</span><span>All games</span>
           </button>
         </div>
-        <div className="asecasino-sidebar-caption">DOCUMENTATION</div>
-        <div className="asecasino-nav-group">
-          <a
-            className="asecasino-nav-item asecasino-whitepaper-link"
-            href="/ASE-PLAY-Whitepaper-v1.0.pdf"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Read the ASE-PLAY official whitepaper (PDF)"
-            aria-label="Read the ASE-PLAY official whitepaper (PDF)"
-          >
-            <span aria-hidden="true">▤</span>
-            <span>Whitepaper</span>
-          </a>
-        </div>
         <div className="asecasino-sidebar-caption">ASE-PLAY ORIGINALS</div>
         <div className="asecasino-nav-group">
           <button type="button" title="ASE Flip" className="asecasino-nav-item" onClick={() => onNavigate('aseflip')}>
@@ -284,9 +269,9 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
       <main className="asecasino-content">
         <div className="asecasino-page-heading">
           <div>
-            <div className="asecasino-eyebrow">THE HOME OF GAMING ON ASENTUM</div>
+            <div className="asecasino-eyebrow">GAMES · PREDICTIONS · CASINO ON ASENTUM CHAIN</div>
             <h2>{page === 'casino' ? 'Explore the casino' : 'Welcome to ASE-PLAY'}</h2>
-            <p>{page === 'casino' ? 'Browse games available now and discover what is coming next.' : 'A gaming home on Asentum, bringing together original titles and an expanding catalogue of player experiences.'}</p>
+            <p>{page === 'casino' ? 'Browse games available now and discover what is coming next.' : 'A casino-style home for original games built around the Asentum ecosystem.'}</p>
           </div>
           <label className="asecasino-search">
             <span aria-hidden="true">⌕</span>
@@ -310,34 +295,16 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
             <div className="asecasino-hero-copy">
               <div className="asecasino-hero-label"><span /> ASE-PLAY ORIGINALS <span className="asecasino-testnet-pill">TESTNET</span></div>
               <h3>Your next game<br /><em>starts here.</em></h3>
-              <p>ASE-PLAY is building the home of gaming on Asentum. We develop original games and are expanding into casino-style experiences, prediction markets and a growing catalogue of games from other developers.</p>
+              <p>ASE-PLAY is building the home of games, prediction markets and casino games on Asentum Chain, starting with our native ASE Flip game and a growing partner catalogue.</p>
               <div className="asecasino-hero-actions">
                 <button type="button" className="asecasino-primary-button" onClick={() => onNavigate('aseflip')}>Play ASE Flip <span aria-hidden="true">→</span></button>
                 <button type="button" className="asecasino-secondary-button" onClick={() => onNavigate('casino')}>Explore games</button>
               </div>
             </div>
             <div className="asecasino-hero-art" aria-hidden="true">
-              <img className="asecasino-hero-logo" src="/asecasino-logo-full.png" alt="" />
+              <img className="asecasino-hero-logo" src="/ase-play-logo-full.png" alt="" />
               <div className="asecasino-art-label">NATIVE ASE <span>×</span> ASENTUM</div>
             </div>
-          </section>
-
-          <section className="asecyber-banner" aria-labelledby="asecyber-banner-title">
-            <img
-              className="asecyber-banner-image"
-              src="/asecyber-guardians-banner.png"
-              alt="Five ASECYBER GUARDIANS standing together in a neon futuristic city"
-              loading="lazy"
-              decoding="async"
-            />
-            <div className="asecyber-banner-shade" aria-hidden="true" />
-            <div className="asecyber-banner-frame" aria-hidden="true" />
-            <div className="asecyber-banner-copy">
-              <span className="asecyber-banner-kicker">ASE-PLAY / NFT COLLECTION</span>
-              <h3 id="asecyber-banner-title">ASECYBER GUARDIANS</h3>
-              <p><span>NFTs</span><i aria-hidden="true"> // </i>COMING SOON</p>
-            </div>
-            <span className="asecyber-banner-index" aria-hidden="true">AG / 001</span>
           </section>
 
           <section className="asecasino-overview" aria-label="Platform overview">
@@ -349,7 +316,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
         )}
 
         <section className="asecasino-games-section" aria-labelledby="asecasino-games-title">
-          <div className="asecasino-section-heading"><div><div className="asecasino-eyebrow">{page === 'casino' ? 'GAME CATALOGUE' : 'PICK YOUR GAME'}</div><h3 id="asecasino-games-title">{page === 'casino' ? 'All Games' : 'ASE-PLAY Originals'}</h3></div><span>{filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}</span></div>
+          <div className="asecasino-section-heading"><div><div className="asecasino-eyebrow">{page === 'casino' ? 'GAME CATALOGUE' : 'PICK YOUR GAME'}</div><h3 id="asecasino-games-title">{page === 'casino' ? 'All Games' : 'AseCasino Originals'}</h3></div><span>{filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}</span></div>
           <div className="asecasino-game-grid">
             {filteredGames.map((game) => (
               <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : 'flip-card'}`} onClick={() => onNavigate(game.id === 'aseflip' ? 'aseflip' : 'wormhole')}>
@@ -381,7 +348,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
             <div className="asecasino-player-stat"><small>BEST STREAK</small><strong>{playerStats.bestStreak} <span>🔥</span></strong></div>
           </section>
 
-          <div className="asecasino-lobby-note"><span aria-hidden="true">ⓘ</span> ASE-PLAY currently operates in the Asentum testnet environment. Choose a game, connect your wallet, and follow the entry instructions shown before you play.</div> 
+          <div className="asecasino-lobby-note"><span aria-hidden="true">ⓘ</span> ASE-PLAY is running on Asentum testnet. Choose a game, connect your wallet, and follow the entry instructions shown before you play.</div> 
           </>
         )}
       </main>
@@ -394,22 +361,6 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
               <h3 id="asecasino-utility-title">Sponsorships & game partners</h3>
               <p>We welcome conversations with game studios, ecosystem projects, brands and creators who want to reach the Asentum community.</p>
               <div className="asecasino-utility-callout"><strong>Partner options</strong><span>Featured placement · Sponsored campaigns · Game listings · Referral or revenue-share deals</span></div>
-              <a
-                className="asecasino-utility-callout asecasino-sponsorship-apply"
-                href="https://forms.gle/AN4s2T6m9LDLaaRS7"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Apply to host your game on ASE-PLAY"
-              >
-                <span className="asecasino-sponsorship-apply-top">
-                  <span className="asecasino-sponsorship-apply-kicker">✦ ASE-PLAY PARTNER PROGRAM</span>
-                  <span className="asecasino-sponsorship-apply-status"><span aria-hidden="true" /> APPLICATIONS OPEN</span>
-                </span>
-                <strong>HOST YOUR GAME ON ASE-PLAY</strong>
-                <span>Bring your game to our growing gaming platform. Submit it for review and potential listing.</span>
-                <span className="asecasino-sponsorship-apply-note">⚠ IFRAME COMPATIBILITY REQUIRED · Your game must allow external embedding. We will test it before approval.</span>
-                <span className="asecasino-sponsorship-apply-action">SUBMIT YOUR GAME <span aria-hidden="true">↗</span></span>
-              </a>
               <p className="asecasino-utility-small">Before a third-party game goes live, we will confirm the provider's permission, integration method, payout responsibilities, analytics, local availability and commercial terms.</p>
             </> : utilityPanel === 'responsible' ? <>
               <div className="asecasino-eyebrow">PLAY WITH CARE</div>
@@ -432,7 +383,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
   );
 }
 
-function AsePlayApp() {
+function AseCasinoApp() {
   const client = useAsentum();
   const clientRef = useRef(client);
   clientRef.current = client;
@@ -1051,10 +1002,10 @@ function AsePlayApp() {
     if (!lastResult?.won) return;
     const shareText = `I just hit ${formatX(lastResult.shown)} on AseFlip! 🎉
 Stake: ${formatWei(lastResult.stakeWei ?? 0, 2)} ASE
-Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
+Play on Asentum Testnet: https://ase-play.fun/`;
     const shareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
     try {
-      if (navigator.share) await navigator.share({ title: 'AseFlip win', text: shareText, url: 'https://aseflipgame.pages.dev/' });
+      if (navigator.share) await navigator.share({ title: 'AseFlip win', text: shareText, url: 'https://ase-play.fun/' });
       else window.open(shareUrl, '_blank', 'noopener,noreferrer');
     } catch (error) { if (error?.name !== 'AbortError') window.open(shareUrl, '_blank', 'noopener,noreferrer'); }
   };
@@ -1092,10 +1043,10 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
 
       <header className="asecasino-header relative z-30 border-b border-slate-900/80 bg-[#070914] px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
         <div className="flex items-center space-x-3">
-          <img src="/asecasino-logo-icon.png" alt="ASE-PLAY logo" width="44" height="47" style={{ height: 44, width: 'auto', flexShrink: 0 }} />
+          <img src="/ase-play-logo-icon.png" alt="ASE-PLAY logo" width="47" height="44" style={{ height: 44, width: 'auto', flexShrink: 0 }} />
           <div>
-            <h1 className="font-black tracking-[0.08em] text-lg text-white leading-none">ASE-PLAY</h1>
-            <p className="text-[10px] text-indigo-400 font-semibold tracking-widest uppercase mt-1">The Home of Gaming on Asentum</p>
+            <h1 className="font-black tracking-[0.08em] text-lg text-white leading-none">ASE-<span className="text-cyan-300">PLAY</span></h1>
+            <p className="text-[10px] text-indigo-400 font-semibold tracking-widest uppercase mt-1">Games · Predictions · Casino</p>
           </div>
         </div>
         <div className="flex items-center space-x-2 sm:space-x-3">
@@ -1152,7 +1103,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           </Suspense>
         </main>
       ) : (activePage === 'lobby' || activePage === 'casino') ? (
-        <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} />
+        <AseCasinoLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} />
       ) : (
         <>
       <nav className="relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
@@ -1393,7 +1344,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
 
       <footer className="relative z-10 text-center px-4 py-4 text-[11px] text-slate-500 border-t border-slate-900/80 bg-[#070914]/80 backdrop-blur-md space-y-1">
         <div>
-          ASE-PLAY · The Home of Gaming on Asentum · Testnet environment
+          ASE-PLAY · Games, predictions & casino on Asentum · Testnet environment
           {CONTRACT_ADDRESS && (
             <>
               {' · '}
@@ -1434,7 +1385,7 @@ export default function App() {
       onDisconnect={() => console.log('Disconnected')}
     >
       <AseVaultWalletProvider dappName="ASE-PLAY">
-        <AsePlayApp />
+        <AseCasinoApp />
       </AseVaultWalletProvider>
     </AsentumProvider>
   );
