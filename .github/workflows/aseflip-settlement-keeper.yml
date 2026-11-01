@@ -1,0 +1,66 @@
+name: ASEFlip settlement keeper
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aseflip-settlement-keeper-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  settle:
+    if: ${{ vars.ASEFLIP_KEEPER_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASENTUM_RPC_URL: ${{ vars.ASENTUM_RPC_URL || 'https://testnet.asentum.com' }}
+      ASEFLIP_CONTRACT_ADDRESS: ${{ vars.ASEFLIP_CONTRACT_ADDRESS }}
+      ASEFLIP_KEEPER_KEYSTORE_JSON: ${{ secrets.ASEFLIP_KEEPER_KEYSTORE_JSON }}
+      ASEFLIP_KEEPER_FROM_BLOCK: ${{ vars.ASEFLIP_KEEPER_FROM_BLOCK || '0' }}
+      ASEFLIP_KEEPER_MAX_CHECKS: '250'
+      ASEFLIP_KEEPER_MAX_SETTLES: '20'
+      ASEFLIP_KEEPER_STATE_FILE: '.keeper-state/keeper-state.json'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Restore keeper cursor and pending state
+        uses: actions/cache/restore@v4
+        with:
+          path: .keeper-state
+          key: aseflip-keeper-state-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            aseflip-keeper-state-${{ github.ref_name }}-
+
+      - name: Install keeper dependencies
+        working-directory: keeper
+        run: npm install --omit=dev --no-audit --no-fund --package-lock=false
+
+      - name: Check keeper syntax
+        working-directory: keeper
+        run: node --check keeper.mjs
+
+      - name: Run keeper tests
+        working-directory: keeper
+        run: npm test
+
+      - name: Reconcile and settle eligible plays
+        working-directory: keeper
+        run: node keeper.mjs
+
+      - name: Save keeper cursor and pending state
+        if: ${{ always() }}
+        uses: actions/cache/save@v4
+        with:
+          path: .keeper-state
+          key: aseflip-keeper-state-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
