@@ -154,7 +154,7 @@ function InfoModal({ onClose }) {
 
 
 function pageFromPath(pathname) {
-  const path = pathname.length > 1 ? pathname.replace(/\\/+$/, '') : pathname;
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   if (path === '/casino') return 'casino';
   if (path === '/game/aseflip' || path === '/casino/group/aseflip') return 'aseflip';
   if (path === '/game/wormhole-city' || path === '/casino/game/wormhole-city') return 'wormhole';
