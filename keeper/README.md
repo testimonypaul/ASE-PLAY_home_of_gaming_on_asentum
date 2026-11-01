@@ -59,4 +59,4 @@ npm test
 node --check .\\keeper.mjs
 ```
 
-**Important:** `npm run run` submits live settlement transactions; it is not a dry-run command. Run it only after checking the contract address, keeper key, chain, and wallet balance. Keep `.keeper-state` and its GitHub Actions cache: deleting the state forces event-history reconstruction from the configured start block.
+**Important:** the keeper defaults to report-only dry-run mode. It does not submit transactions unless `ASEFLIP_KEEPER_DRY_RUN=false` is explicitly set. Keep dry-run enabled for the first reconciliation run, inspect the `backlog_check` and `dry_run_eligible` logs, and only then disable dry-run. Keep `.keeper-state` and its GitHub Actions cache: deleting the state forces event-history reconstruction from the configured start block.
