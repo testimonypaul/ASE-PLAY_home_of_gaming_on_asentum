@@ -155,17 +155,17 @@ function InfoModal({ onClose }) {
 
 function pageFromPath(pathname) {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  if (path === '/casino') return 'casino';
-  if (path === '/group/aseflip') return 'aseflip';
-  if (path === '/game/wormhole-city') return 'wormhole';
+  if (path === '/Games') return 'casino';
+  if (path === '/Games/aseflip') return 'aseflip';
+  if (path === '/Games/wormhole-city') return 'wormhole';
   return 'lobby';
 }
 
 const PAGE_PATHS = {
   lobby: '/',
-  casino: '/casino',
-  aseflip: '/group/aseflip',
-  wormhole: '/game/wormhole-city',
+  casino: '/Games',
+  aseflip: '/Games/aseflip',
+  wormhole: '/Games/wormhole-city',
 };
 
 const SUPPORT_LINKS = {
