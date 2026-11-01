@@ -1,1 +1,9 @@
+/casino /Games 301
+/casino/ /Games 301
+/group/aseflip /Games/aseflip 301
+/group/aseflip/ /Games/aseflip 301
+/game/wormhole-city /Games/wormhole-city 301
+/game/wormhole-city/ /Games/wormhole-city 301
+/casino/group/aseflip /Games/aseflip 301
+/casino/group/aseflip/ /Games/aseflip 301
 /* /index.html 200
