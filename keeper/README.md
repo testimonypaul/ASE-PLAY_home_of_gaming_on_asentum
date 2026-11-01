@@ -45,7 +45,8 @@ Add these repository variables:
 PowerShell example for saving the secret without printing the private key:
 
 ```powershell
-Get-Content .\\keeper\\data\\keeper-keystore.json -Raw | gh secret set ASEFLIP_KEEPER_KEYSTORE_JSON --repo testimonypaul/aseflip
+cd ..
+Get-Content .\keeper\data\keeper-keystore.json -Raw | gh secret set ASEFLIP_KEEPER_KEYSTORE_JSON --repo testimonypaul/aseflip
 ```
 
 The workflow is scheduled every five minutes and can be started manually from **Actions → ASEFlip settlement keeper → Run workflow**. It is disabled until `ASEFLIP_KEEPER_ENABLED` is exactly `true`.
@@ -56,7 +57,7 @@ The workflow is scheduled every five minutes and can be started manually from **
 cd keeper
 npm install
 npm test
-node --check .\\keeper.mjs
+node --check .\keeper.mjs
 ```
 
 **Important:** the keeper defaults to report-only dry-run mode. It does not submit transactions unless `ASEFLIP_KEEPER_DRY_RUN=false` is explicitly set. Keep dry-run enabled for the first reconciliation run, inspect the `backlog_check` and `dry_run_eligible` logs, and only then disable dry-run. Keep `.keeper-state` and its GitHub Actions cache: deleting the state forces event-history reconstruction from the configured start block.
