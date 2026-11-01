@@ -6,250 +6,177 @@ import { applyContractEvents } from './lib/event-state.mjs';
 import { normalizeSdkKeyHex } from '../backend/lib/address.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const RPC_URL = process.env.ASENTUM_RPC_URL || 'https://testnet.asentum.com';
-const CONTRACT_ADDRESS = String(process.env.ASEFLIP_CONTRACT_ADDRESS || '').trim();
-const KEYSTORE_JSON = String(process.env.ASEFLIP_KEEPER_KEYSTORE_JSON || '').trim();
-const START_BLOCK = Number(process.env.ASEFLIP_KEEPER_FROM_BLOCK || '0');
-const MAX_LOG_RANGE = Math.min(10_000, Math.max(100, Number(process.env.ASEFLIP_KEEPER_LOG_RANGE || '9000')));
-const MAX_PENDING_CHECKS = Math.max(1, Number(process.env.ASEFLIP_KEEPER_MAX_CHECKS || '250'));
-const MAX_SETTLEMENTS_PER_RUN = Math.max(1, Number(process.env.ASEFLIP_KEEPER_MAX_SETTLES || '20'));
-const STATE_PATH = path.resolve(ROOT, process.env.ASEFLIP_KEEPER_STATE_FILE || '.keeper-state/keeper-state.json');
-const CHAIN_ID = 1423n;
-const EVENT_NAMES = ['FlipPlayed', 'FlipSettled', 'FlipAutoSettled', 'FlipRefunded'];
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const RPC = process.env.ASENTUM_RPC_URL || 'https://testnet.asentum.com';
+const ADDRESS = String(process.env.ASEFLIP_CONTRACT_ADDRESS || '').trim();
+const KEY_JSON = String(process.env.ASEFLIP_KEEPER_KEYSTORE_JSON || '').trim();
+const FROM_BLOCK = Number(process.env.ASEFLIP_KEEPER_FROM_BLOCK || '0');
+const RANGE = Math.min(10000, Math.max(100, Number(process.env.ASEFLIP_KEEPER_LOG_RANGE || '9000')));
+const CHECK_LIMIT = Math.max(1, Number(process.env.ASEFLIP_KEEPER_MAX_CHECKS || '250'));
+const SETTLE_LIMIT = Math.max(1, Number(process.env.ASEFLIP_KEEPER_MAX_SETTLES || '20'));
+const STATE_FILE = path.resolve(ROOT, process.env.ASEFLIP_KEEPER_STATE_FILE || '.keeper-state/keeper-state.json');
+const EVENTS = ['FlipPlayed', 'FlipSettled', 'FlipAutoSettled', 'FlipRefunded'];
 
-function required(condition, message) {
-  if (!condition) throw new Error(message);
-}
-
-function asBigInt(value, name) {
+function assert(ok, message) { if (!ok) throw new Error(message); }
+function big(value, label) {
   try { return BigInt(String(value)); }
-  catch { throw new Error(`Invalid ${name} returned by the contract or node`); }
+  catch { throw new Error('Invalid ' + label + ' returned by chain'); }
 }
-ogs : (Array.isArray(logs?.logs) ? logs.logs : null);
-    required(list, `SDK getEvents(${eventName}) did not return an event array`);
-    return list.map((log) => ({ eventName, log }));
+async function readState() {
+  await mkdir(path.dirname(STATE_FILE), { recursive: true });
+  try {
+    const state = JSON.parse(await readFile(STATE_FILE, 'utf8'));
+    assert(state.version === 1 && state.pending && typeof state.pending === 'object', 'Keeper state format is invalid; inspect and back it up.');
+    assert(state.contractAddress === ADDRESS, 'Keeper state belongs to a different contract. No transactions sent.');
+    return state;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return { version: 1, contractAddress: ADDRESS, lastScannedBlock: FROM_BLOCK - 1, pending: {}, cursor: '' };
+  }
+}
+async function saveState(state) {
+  const temp = STATE_FILE + '.' + process.pid + '.tmp';
+  await writeFile(temp, JSON.stringify(state, null, 2) + '\n', { mode: 0o600 });
+  await rename(temp, STATE_FILE);
+}
+async function scanRange(contract, fromBlock, toBlock) {
+  const groups = await Promise.all(EVENTS.map(async (name) => {
+    const result = await contract.getEvents(name, { fromBlock, toBlock });
+    const logs = Array.isArray(result) ? result : result && Array.isArray(result.logs) ? result.logs : null;
+    assert(logs, 'SDK did not return an event array for ' + name);
+    return logs.map((log) => ({ eventName: name, log }));
   }));
   return groups.flat();
 }
-
-async function reconstructPendingEvents(contract, state, finalizedBlock) {
-  let fromBlock = Number(state.lastScannedBlock) + 1;
-  if (!Number.isSafeInteger(fromBlock) || fromBlock < START_BLOCK) fromBlock = START_BLOCK;
-
-  while (fromBlock <= finalizedBlock) {
-    const toBlock = Math.min(finalizedBlock, fromBlock + MAX_LOG_RANGE - 1);
-    const logs = await readEventRange(contract, fromBlock, toBlock);
-    applyContractEvents(state, logs);
-    state.lastScannedBlock = toBlock;
+async function scanHistory(contract, state, finalized) {
+  let from = Number(state.lastScannedBlock) + 1;
+  if (!Number.isSafeInteger(from) || from < FROM_BLOCK) from = FROM_BLOCK;
+  while (from <= finalized) {
+    const to = Math.min(finalized, from + RANGE - 1);
+    const events = await scanRange(contract, from, to);
+    applyContractEvents(state, events);
+    state.lastScannedBlock = to;
     await saveState(state);
-    console.info(JSON.stringify({
-      event: 'scan_complete', fromBlock, toBlock, logs: logs.length,
-      reconstructedPending: Object.keys(state.pending).length,
-    }));
-    fromBlock = toBlock + 1;
+    console.info(JSON.stringify({ event: 'scan', from, to, eventCount: events.length, pending: Object.keys(state.pending).length }));
+    from = to + 1;
   }
 }
-
 async function main() {
-  required(CONTRACT_ADDRESS, 'Missing ASEFLIP_CONTRACT_ADDRESS repository variable.');
-  required(KEYSTORE_JSON, 'Missing ASEFLIP_KEEPER_KEYSTORE_JSON repository secret.');
-  required(Number.isSafeInteger(START_BLOCK) && START_BLOCK >= 0, 'ASEFLIP_KEEPER_FROM_BLOCK must be a non-negative integer.');
+  assert(ADDRESS, 'Missing ASEFLIP_CONTRACT_ADDRESS repository variable.');
+  assert(KEY_JSON, 'Missing ASEFLIP_KEEPER_KEYSTORE_JSON repository secret.');
+  assert(Number.isSafeInteger(FROM_BLOCK) && FROM_BLOCK >= 0, 'ASEFLIP_KEEPER_FROM_BLOCK must be a non-negative integer.');
+  let keys;
+  try { keys = JSON.parse(KEY_JSON); } catch { throw new Error('Keeper keystore secret is not valid JSON.'); }
+  assert(typeof keys.secretKeyHex === 'string' && typeof keys.publicKeyHex === 'string', 'Keeper keystore needs secretKeyHex and publicKeyHex.');
 
-  let keystore;
-  try { keystore = JSON.parse(KEYSTORE_JSON); }
-  catch { throw new Error('ASEFLIP_KEEPER_KEYSTORE_JSON is not valid JSON.'); }
-  required(typeof keystore.secretKeyHex === 'string' && typeof keystore.publicKeyHex === 'string', 'Keeper keystore must contain secretKeyHex and publicKeyHex.');
-
-  const client = new AsentumClient(RPC_URL);
-  const actualChainId = await client.getChainId();
-  required(BigInt(actualChainId) === CHAIN_ID, `Wrong network: expected Asentum testnet chain ${CHAIN_ID}, got ${actualChainId}. No transactions were sent.`);
-
+  const client = new AsentumClient(RPC);
+  const chainId = await client.getChainId();
+  assert(BigInt(chainId) === 1423n, 'Wrong network: expected Asentum testnet chain 1423; no transactions sent.');
   const wallet = AsentumWallet.fromSecretKey(
     client,
-    normalizeSdkKeyHex(keystore.secretKeyHex, 'secret key'),
-    normalizeSdkKeyHex(keystore.publicKeyHex, 'public key'),
+    normalizeSdkKeyHex(keys.secretKeyHex, 'secret key'),
+    normalizeSdkKeyHex(keys.publicKeyHex, 'public key'),
   );
-  const contract = new AsentumContract(client, CONTRACT_ADDRESS);
-  const signedContract = contract.connect(wallet);
-
+  const contract = new AsentumContract(client, ADDRESS);
+  const signed = contract.connect(wallet);
   const [heads, accounting, flips] = await Promise.all([
     client.getHeads(),
     contract.view('getAccounting', [], { blockTag: 'finalized' }),
     contract.view('listFlips', [], { blockTag: 'finalized' }),
   ]);
-  required(accounting?.initialized === true, 'Contract is not initialized.');
-  required(accounting?.invariantOk === true, 'Contract accounting invariant is not OK. Keeper stopped without sending transactions.');
-  const autoSettleBlocks = asBigInt(accounting.autoSettleBlocks, 'autoSettleBlocks');
-  required(autoSettleBlocks > 0n, 'Contract auto-settlement is disabled. Keeper will not submit transactions.');
-  required(Array.isArray(flips), 'listFlips() did not return an array.');
-
+  assert(accounting && accounting.initialized === true, 'Contract is not initialized.');
+  assert(accounting.invariantOk === true, 'Accounting invariant is not OK; keeper stopped without sending.');
+  assert(big(accounting.autoSettleBlocks, 'autoSettleBlocks') > 0n, 'Auto-settlement is disabled in the contract.');
+  assert(Array.isArray(flips), 'listFlips() did not return an array.');
+  const finalized = Number(heads.finalized);
+  assert(Number.isSafeInteger(finalized), 'Invalid finalized block height.');
   const state = await readState();
-  const finalizedBlock = Number(heads.finalized);
-  const tipBlock = Number(heads.tip);
-  required(Number.isSafeInteger(finalizedBlock) && Number.isSafeInteger(tipBlock), 'The node returned invalid chain heights.');izedBlock) && Number.isSafeInteger(tipBlock), 'The node returned invalid chain heights.');
+  await scanHistory(contract, state, finalized);
 
-  await reconstructPendingEvents(contract, state, finalizedBlock);
-
-  const onChainPending = flips.reduce((sum, flip) => sum + asBigInt(flip?.pendingCount ?? 0, 'flip.pendingCount'), 0n);
-  const reconstructedPending = BigInt(Object.keys(state.pending).length);
+  const chainPending = flips.reduce((sum, flip) => sum + big(flip.pendingCount || 0, 'pendingCount'), 0n);
+  const eventPending = BigInt(Object.keys(state.pending).length);
   console.info(JSON.stringify({
-    event: 'backlog_check', chain: 'Asentum testnet', chainId: String(actualChainId),
-    contract: CONTRACT_ADDRESS, keeper: wallet.address,
-    tipBlock, finalizedBlock, autoSettleBlocks: String(autoSettleBlocks),
-    onChainPending: String(onChainPending), reconstructedPending: String(reconstructedPending),
-    reserveWei: String(accounting.reservedPayoutWei),
-    totalPlays: String(accounting.totalPlays), totalSettled: String(accounting.totalSettled),
+    event: 'backlog_check', chainId: String(chainId), contract: ADDRESS, keeper: wallet.address,
+    finalizedBlock: finalized, chainPending: String(chainPending), eventPending: String(eventPending),
+    reservedPayoutWei: String(accounting.reservedPayoutWei),
   }));
+  assert(chainPending === eventPending,
+    'Safety stop: event scan reconstructed ' + eventPending + ' pending plays but listFlips() reports ' + chainPending + '. Check FROM_BLOCK/event decoding. No settlements sent.');
 
-  if (onChainPending !== reconstructedPending) {
-    // Preserve the reconstructed map and all in-flight transaction hashes.
-    // An operator must inspect the scan start/event decoding before resuming.
-    throw new Error(`Safety stop: event history reconstructed ${reconstructedPending} pending plays, but listFlips() reports ${onChainPending}. Check ASEFLIP_KEEPER_FROM_BLOCK and SDK event decoding. State and transaction hashes were preserved; no settlements were submitted.`);
+  const keysInOrder = Object.keys(state.pending).sort();
+  let ordered = keysInOrder;
+  if (state.cursor && ordered.length) {
+    const i = ordered.findIndex((key) => key > state.cursor);
+    const split = i < 0 ? 0 : i;
+    ordered = ordered.slice(split).concat(ordered.slice(0, split));
   }
-
-  const allKeys = Object.keys(state.pending).sort();
-  let orderedKeys = allKeys;
-  if (state.pendingCursor && allKeys.length) {
-    const nextIndex = allKeys.findIndex((key) => key > state.pendingCursor);
-    const splitAt = nextIndex < 0 ? 0 : nextIndex;
-    orderedKeys = allKeys.slice(splitAt).concat(allKeys.slice(0, splitAt));
-  }
-
-  let checks = 0;
+  let checked = 0;
   let submitted = 0;
   let confirmed = 0;
-  for (const key of orderedKeys.slice(0, MAX_PENDING_CHECKS)) {
+  for (const key of ordered.slice(0, CHECK_LIMIT)) {
     const item = state.pending[key];
     if (!item) continue;
-    checks += 1;
-    state.pendingCursor = key;
+    checked += 1;
+    state.cursor = key;
     await saveState(state);
-
-    let play;
-    try {
-      play = await contract.view('getPlay', [item.flipId, item.playId]);
-    } catch (error) {
-      console.warn(JSON.stringify({ event: 'play_read_error', key, message: String(error?.message || error).slice(0, 180) }));
-      continue;
-    }
-
+    const play = await contract.view('getPlay', [item.flipId, item.playId]);
     if (!play || play.status === 'settled' || play.status === 'refunded') {
       delete state.pending[key];
       await saveState(state);
       continue;
     }
-    if (play.status !== 'pending') {
-      console.warn(JSON.stringify({ event: 'unexpected_play_status', key, status: String(play.status) }));
-      continue;
-    }
-
-    const autoAt = asBigInt(play.autoSettleAtBlock ?? item.autoSettleAtBlock, 'autoSettleAtBlock');
-    if (autoAt <= 0n || BigInt(tipBlock) < autoAt) continue;
+    if (play.status !== 'pending') continue;
+    const eligibleAt = big(play.autoSettleAtBlock || item.autoSettleAtBlock, 'autoSettleAtBlock');
+    if (eligibleAt <= 0n || BigInt(finalized) < eligibleAt) continue;
 
     if (item.txHash) {
-      let receipt;
-      try { receipt = await client.getReceipt(item.txHash); }
-      catch (error) {
-        console.warn(JSON.stringify({ event: 'in_flight_receipt_read_error', key, message: String(error?.message || error).slice(0, 180) }));
-        continue;
-      }
-      if (!receipt) continue; // Do not submit a second transaction while the first hash is unresolved.
+      const receipt = await client.getReceipt(item.txHash, { finalizedOnly: true });
+      if (!receipt) continue;
       if (receipt.success !== true) {
-        console.warn(JSON.stringify({ event: 'previous_settlement_failed', key, txHash: item.txHash, error: receipt.error || null }));
+        console.warn(JSON.stringify({ event: 'prior_settlement_failed', key, txHash: item.txHash }));
         item.txHash = null;
         item.submittedAt = null;
         await saveState(state);
         continue;
       }
-      // The receipt succeeded, but preserve the lock until the view confirms the contract state.
-      try {
-        const afterReceipt = await contract.view('getPlay', [item.flipId, item.playId]);
-        if (afterReceipt?.status === 'settled' || afterReceipt?.status === 'refunded') {
-          delete state.pending[key];
-          confirmed += 1;
-          await saveState(state);
-        }
-      } catch (error) {
-        console.warn(JSON.stringify({ event: 'post_receipt_read_error', key, message: String(error?.message || error).slice(0, 180) }));
-      }
-      continue;
-    }
-
-    if (submitted >= MAX_SETTLEMENTS_PER_RUN) break;
-
-    try {
-      const tx = await signedContract.send('settleAuto', [item.flipId, item.playId]);
-      required(typeof tx?.hash === 'string' && tx.hash.length > 0, 'SDK returned no settlement transaction hash.');
-      item.txHash = tx.hash;
-      item.submittedAt = new Date().toISOString();
-      await saveState(state); // Persist the hash before waiting; retries must never blindly duplicate it.
-      submitted += 1;
-      console.info(JSON.stringify({ event: 'settlement_submitted', key, txHash: tx.hash }));
-
-      const receiptôÝ¥ÐÑà¹Ý¥Ð¡ìÕ¹Ñ¥°è¥¹°°Ñ¥µ½ÕÑ5ÌèäÁ|ÀÀÀ°Ñ¡É½Ý=¹¥±ÕÉèÑÉÕô¤ì(¥¡É¥ÁÐü¹ÍÕÍÌôôÑÉÕ¤Ñ¡É½Ü¹ÜÉÉ½È¡É¥ÁÐü¹ÉÉ½ÈñðMÑÑ±µ¹ÐÉ¥ÁÐÝÌ¹½ÐÍÕÍÍÕ°¸¤ì((½¹ÍÐÑÉI¥ÁÐôÝ¥Ð½¹ÑÉÐ¹Ù¥Ü ÑA±ä°m¥Ñ´¹±¥Á%°¥Ñ´¹Á±å%t¤ì(¥¡ÑÉI¥ÁÐü¹ÍÑÑÕÌôôôÍÑÑ±ñðÑÉI¥ÁÐü¹ÍÑÑÕÌôôôÉÕ¹¤ì(±ÑÍÑÑ¹Á¹¥¹m­åtì(½¹¥Éµ¬ôÄì(½¹Í½±¹¥¹¼¡)M=8¹ÍÑÉ¥¹¥ä¡ìÙ¹ÐèÍÑÑ±µ¹Ñ}½¹¥Éµ°­ä°Ñá!Í èÑà¹¡Í °ÍÑÑÕÌèÑÉI¥ÁÐ¹ÍÑÑÕÌô¤¤ì(ô±Íì(½¹Í½±¹ÝÉ¸¡)M=8¹ÍÑÉ¥¹¥ä¡ìÙ¹ÐèÉ¥ÁÑ}¥¹±}ÕÑ}Á±å}ÍÑ¥±±}Á¹¥¹°­ä°Ñá!Í èÑà¹¡Í ô¤¤ì(ô(Ý¥ÐÍÙMÑÑ¡ÍÑÑ¤ì(ôÑ ¡ÉÉ½È¤ì(¼¼-ÀÉÑÕÉ¹Ñà¡Í ±½­¥¸ÍÑÑ¸%ÍÕµ¥ÍÍ¥½¸¥±½É¡Í á¥ÍÑ°(¼¼Ñ¡¹áÐÍ¡Õ±ÉÕ¸¸Í±äÉÑÉäÑÈÉµÉ¥¹Ñ¡Á±ä¸(½¹Í½±¹ÝÉ¸¡)M=8¹ÍÑÉ¥¹¥ä¡ìÙ¹ÐèÍÑÑ±µ¹Ñ}ÑÑµÁÑ}ÉÉ½È°­ä°Ñá!Í è¥Ñ´¹Ñá!Í ñð¹Õ±°°µÍÍèMÑÉ¥¹¡ÉÉ½Èü¹µÍÍñðÉÉ½È¤¹Í±¥ À°ÈÐÀ¤ô¤¤ì(Ý¥ÐÍÙMÑÑ¡ÍÑÑ¤ì(ô((Ý¥ÐÍ±À ÄÔÀ¤ì(ô((½¹Í½±¹¥¹¼¡)M=8¹ÍÑÉ¥¹¥ä¡ì(Ù¹Ðè­ÁÉ}ÉÕ¹}½µÁ±Ñ°¡­Ì°ÍÕµ¥ÑÑ°½¹¥Éµ°(Á¹¥¹MÑ¥±±QÉ­è=©Ð¹­åÌ¡ÍÑÑ¹Á¹¥¹¤¹±¹Ñ °(ÍÑÑ¥±èÁÑ ¹É±Ñ¥Ù¡I==P°MQQ}AQ ¤°(ô¤¤ì)ô()µ¥¸ ¤¹Ñ  ¡ÉÉ½È¤ôøì(½¹Í½±¹ÉÉ½È M±¥ÀÍÑÑ±µ¹Ð­ÁÈÍÑ½ÁÁè°ÉÉ½Èü¹µÍÍñðÉÉ½È¤ì(ÁÉ½ÍÌ¹á¥Ñ½ôÄì)ô¤ì(sh is unresolved.
-      if (receipt.success !== true) {
-        console.warn(JSON.stringify({ event: 'previous_settlement_failed', key, txHash: item.txHash, error: receipt.error || null }));
-        item.txHash = null;
-        item.submittedAt = null;
-        await saveState(state);
-        continue;
-      }
-      // The receipt succeeded, but preserve the lock until the view confirms the contract state.
-      try {
-        const afterReceipt = await contract.view('getPlay', [item.flipId, item.playId]);
-        if (afterReceipt?.status === 'settled' || afterReceipt?.status === 'refunded') {
-          delete state.pending[key];
-          confirmed += 1;
-          await saveState(state);
-        }
-      } catch (error) {
-        console.warn(JSON.stringify({ event: 'post_receipt_read_error', key, message: String(error?.message || error).slice(0, 180) }));
-      }
-      continue;
-    }
-
-    if (submitted >= MAX_SETTLEMENTS_PER_RUN) break;
-
-    try {
-      const tx = await signedContract.send('settleAuto', [item.flipId, item.playId]);
-      required(typeof tx?.hash === 'string' && tx.hash.length > 0, 'SDK returned no settlement transaction hash.');
-      item.txHash = tx.hash;
-      item.submittedAt = new Date().toISOString();
-      await saveState(state); // Persist the hash before waiting; retries must never blindly duplicate it.
-      submitted += 1;
-      console.info(JSON.stringify({ event: 'settlement_submitted', key, txHash: tx.hash }));
-
-      const receipt = await tx.wait({ until: 'final', timeoutMs: 90_000, throwOnFailure: true });
-      if (receipt?.success !== true) throw new Error(receipt?.error || 'Settlement receipt was not successful.');
-
-      const afterReceipt = await contract.view('getPlay', [item.flipId, item.playId]);
-      if (afterReceipt?.status === 'settled' || afterReceipt?.status === 'refunded') {
+      const after = await contract.view('getPlay', [item.flipId, item.playId]);
+      if (after && (after.status === 'settled' || after.status === 'refunded')) {
         delete state.pending[key];
         confirmed += 1;
-        console.info(JSON.stringify({ event: 'settlement_confirmed', key, txHash: tx.hash, status: afterReceipt.status }));
+        await saveState(state);
+      }
+      continue;
+    }
+    if (submitted >= SETTLE_LIMIT) break;
+    try {
+      const tx = await signed.send('settleAuto', [item.flipId, item.playId]);
+      assert(tx && typeof tx.hash === 'string' && tx.hash.length > 0, 'SDK returned no settlement transaction hash.');
+      item.txHash = tx.hash;
+      item.submittedAt = new Date().toISOString();
+      await saveState(state);
+      submitted += 1;
+      console.info(JSON.stringify({ event: 'settlement_submitted', key, txHash: tx.hash }));
+      const receipt = await tx.wait({ until: 'final', timeoutMs: 90000, throwOnFailure: true });
+      assert(receipt && receipt.success === true, 'Settlement receipt was not successful.');
+      const after = await contract.view('getPlay', [item.flipId, item.playId]);
+      if (after && (after.status === 'settled' || after.status === 'refunded')) {
+        delete state.pending[key];
+        confirmed += 1;
+        console.info(JSON.stringify({ event: 'settlement_confirmed', key, txHash: tx.hash, status: after.status }));
       } else {
-        console.warn(JSON.stringify({ event: 'receipt_final_but_play_still_pending', key, txHash: tx.hash }));
+        console.warn(JSON.stringify({ event: 'receipt_final_but_still_pending', key, txHash: tx.hash }));
       }
       await saveState(state);
     } catch (error) {
-      // Keep a returned tx hash locked in state. If submission failed before a hash existed,
-      // the next scheduled run can safely retry after re-reading the play.
-      console.warn(JSON.stringify({ event: 'settlement_attempt_error', key, txHash: item.txHash || null, message: String(error?.message || error).slice(0, 240) }));
+      console.warn(JSON.stringify({ event: 'settlement_error', key, txHash: item.txHash || null, message: String(error.message || error).slice(0, 200) }));
       await saveState(state);
     }
-
-    await sleep(150);
   }
-
   console.info(JSON.stringify({
-    event: 'keeper_run_complete', checks, submitted, confirmed,
-    pendingStillTracked: Object.keys(state.pending).length,
-    stateFile: path.relative(ROOT, STATE_PATH),
+    event: 'keeper_complete', checked, submitted, confirmed,
+    stillTracked: Object.keys(state.pending).length,
   }));
 }
-
 main().catch((error) => {
-  console.error('ASEFlip settlement keeper stopped:', error?.message || error);
+  console.error('ASEFlip keeper stopped:', error.message || error);
   process.exitCode = 1;
 });
