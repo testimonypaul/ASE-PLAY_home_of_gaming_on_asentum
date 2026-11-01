@@ -155,18 +155,18 @@ function InfoModal({ onClose }) {
 
 function pageFromPath(pathname) {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  if (path === '/casino') return 'casino';
-  if (path === '/game/aseflip' || path === '/casino/group/aseflip') return 'aseflip';
-  if (path === '/game/wormhole-city' || path === '/casino/game/wormhole-city') return 'wormhole';
+  if (path === '/Games' || path === '/casino') return 'casino';
+  if (path === '/Games/aseflip' || path === '/group/aseflip' || path === '/game/aseflip' || path === '/casino/group/aseflip') return 'aseflip';
+  if (path === '/Games/wormhole-city' || path === '/game/wormhole-city' || path === '/casino/game/wormhole-city') return 'wormhole';
   if (path === '/game/minebet' || path === '/casino/game/minebet') return 'minebet';
   return 'lobby';
 }
 
 const PAGE_PATHS = {
   lobby: '/',
-  casino: '/casino',
-  aseflip: '/game/aseflip',
-  wormhole: '/game/wormhole-city',
+  casino: '/Games',
+  aseflip: '/Games/aseflip',
+  wormhole: '/Games/wormhole-city',
   minebet: '/game/minebet',
 };
 
@@ -1177,6 +1177,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       ) : (activePage === 'lobby' || activePage === 'casino') ? (
         <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} />
       ) : (
+      <>
       <nav className="relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
         <div role="tablist" aria-label="AseFlip games" className="inline-flex max-w-full flex-wrap gap-2 rounded-2xl border border-slate-800 bg-[#090b18] p-1.5 shadow-lg">
           <button
