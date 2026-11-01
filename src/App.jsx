@@ -156,16 +156,18 @@ function InfoModal({ onClose }) {
 function pageFromPath(pathname) {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   if (path === '/casino') return 'casino';
-  if (path === '/casino/group/aseflip') return 'aseflip';
-  if (path === '/casino/game/wormhole-city') return 'wormhole';
+  if (path === '/game/aseflip' || path === '/casino/group/aseflip') return 'aseflip';
+  if (path === '/game/wormhole-city' || path === '/casino/game/wormhole-city') return 'wormhole';
+  if (path === '/game/minebet' || path === '/casino/game/minebet') return 'minebet';
   return 'lobby';
 }
 
 const PAGE_PATHS = {
   lobby: '/',
   casino: '/casino',
-  aseflip: '/casino/group/aseflip',
-  wormhole: '/casino/game/wormhole-city',
+  aseflip: '/game/aseflip',
+  wormhole: '/game/wormhole-city',
+  minebet: '/game/minebet',
 };
 
 const SUPPORT_LINKS = {
@@ -224,6 +226,15 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
       description: 'Play Cartoon Town. Practice costs 5 ASE; arena entries cost 10 ASE and require at least three players. Guide your wormhole, build your score, and compete for the winner’s share.',
       action: 'Open game',
       tags: ['Cartoon Town', 'Testnet'],
+    },
+    {
+      id: 'minebet',
+      title: 'Mine$Bet',
+      status: 'THIRD-PARTY GAME',
+      type: 'COMMUNITY GAME',
+      description: 'A multiplayer game by the Mine$Bet team. Entry is 5 ASE per round. Supports desktop and mobile controls.',
+      action: 'Play multiplayer',
+      tags: ['Multiplayer', '5 ASE entry'],
     },
   ];
   const query = search.trim().toLowerCase();
@@ -352,12 +363,14 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
           <div className="asecasino-section-heading"><div><div className="asecasino-eyebrow">{page === 'casino' ? 'GAME CATALOGUE' : 'PICK YOUR GAME'}</div><h3 id="asecasino-games-title">{page === 'casino' ? 'All Games' : 'ASE-PLAY Originals'}</h3></div><span>{filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}</span></div>
           <div className="asecasino-game-grid">
             {filteredGames.map((game) => (
-              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : 'flip-card'}`} onClick={() => onNavigate(game.id === 'aseflip' ? 'aseflip' : 'wormhole')}>
+              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : 'flip-card'}`} onClick={() => onNavigate(game.id)}>
                 <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : 'flip-art'}`} aria-hidden="true">
                   {game.id === 'aseflip' ? (
                     <><div className="asecasino-card-coin"><span>A</span></div><div className="asecasino-card-orbit" /><div className="asecasino-card-spark">✦</div><div className="asecasino-card-spark second">✧</div></>
-                  ) : (
+                  ) : game.id === 'wormhole' ? (
                     <><div className="asecasino-city-grid" /><div className="asecasino-city-block block-a" /><div className="asecasino-city-block block-b" /><div className="asecasino-city-block block-c" /><div className="asecasino-mini-wormhole"><span /></div></>
+                  ) : (
+                    <><div className="asecasino-city-grid" /><div className="asecasino-mini-wormhole"><span /></div><div className="asecasino-card-spark">✦</div></>
                   )}
                   <span className={`asecasino-status-badge ${game.id === 'aseflip' || game.id === 'wormhole' ? 'badge-live' : 'badge-soon'}`}>{game.status}</span>
                 </div>
@@ -1151,10 +1164,19 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <WormholeCity onExit={() => navigateTo('lobby')} contract={wormholeContract} contractAddress={WORMHOLE_CONTRACT_ADDRESS} walletConnected={connected} walletAddress={address} walletNativeAddress={walletNativeAddress} openConnect={openConnect} waitForReceipt={waitForWormholeReceipt} refreshBalance={refresh} />
           </Suspense>
         </main>
+      ) : activePage === 'minebet' ? (
+        <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 flex-col p-2 sm:p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/20 bg-[#0b1020] px-4 py-3 text-xs text-slate-300">
+            <div><strong className="text-white">Mine$Bet</strong><span className="ml-2 text-cyan-300">Multiplayer · 5 ASE per round</span><p className="mt-1 text-slate-400">Connect using the Asentum extension or Telegram wallet. Supports desktop and mobile controls.</p></div>
+            <a href="https://t.me/AseBetAndMineBet" target="_blank" rel="noopener noreferrer" className="rounded-lg border border-slate-700 px-3 py-2 font-bold text-cyan-200 hover:border-cyan-400">Mine$Bet Telegram ↗</a>
+          </div>
+          <div className="min-h-[70vh] flex-1 overflow-hidden rounded-2xl border border-slate-800 bg-black">
+            <iframe src="https://minebet.asebet.uk" title="Mine$Bet multiplayer game" className="h-[70vh] min-h-[560px] w-full" allow="fullscreen; pointer-lock; autoplay; microphone" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+          </div>
+        </main>
       ) : (activePage === 'lobby' || activePage === 'casino') ? (
         <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} />
       ) : (
-        <>
       <nav className="relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
         <div role="tablist" aria-label="AseFlip games" className="inline-flex max-w-full flex-wrap gap-2 rounded-2xl border border-slate-800 bg-[#090b18] p-1.5 shadow-lg">
           <button
