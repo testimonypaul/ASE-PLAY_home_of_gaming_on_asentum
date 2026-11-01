@@ -59,3 +59,7 @@ backend/data/
 *.log
 .DS_Store
 Thumbs.db
+
+# ASEFlip keeper signing material and local state
+keeper/data/
+.keeper-state/
