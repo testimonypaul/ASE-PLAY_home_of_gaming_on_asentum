@@ -2709,7 +2709,7 @@ export default function WormholeCity({
   };
 
   const infoContent = {
-    lobby: { title: 'Arena instructions', body: 'Arena entry is 10 ASE per player. At least 3 players are needed. The lobby countdown lasts ${formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} and each match lasts 2 minutes. The match winner can claim 50% of the entry pool.' },
+    lobby: { title: 'Arena instructions', body: `Arena entry is 10 ASE per player. At least 3 players are needed. The lobby countdown lasts ${formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} and each match lasts 2 minutes. The match winner can claim 50% of the entry pool.` },
     about: { title: 'About Wormhole City', body: 'Explore Cartoon Town, swallow city objects to grow, and beat your best score. Practice costs 5 ASE for a 2-minute round. Arena entry costs 10 ASE per player.' },
     privacy: { title: 'Privacy', body: 'Your player name, graphics quality and practice best are saved in this browser. Wallet actions require your approval.' },
     contact: { title: 'Contact', body: 'Community contact details will be added here soon.' },
@@ -2907,7 +2907,7 @@ export default function WormholeCity({
 
       {infoPanel && infoContent[infoPanel] && <div className="wormhole-info-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setInfoPanel(''); }}><section className="wh-info-card" role="dialog" aria-modal="true" aria-label={infoContent[infoPanel].title}><h2>{infoContent[infoPanel].title}</h2><p>{infoContent[infoPanel].body}</p><button type="button" onClick={() => setInfoPanel('')}>GOT IT</button></section></div>}
 
-      <footer className="wormhole-footnote">Cartoon Town · Practice {PRACTICE_ENTRY_ASE} ASE · Arena {LOBBY_ENTRY_ASE} ASE · minimum {MIN_LOBBY_PLAYERS} players · {chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS}-second lobby · 2-minute match · winner 50% / house 50%.</footer>
+      <footer className="wormhole-footnote">Cartoon Town · Practice {PRACTICE_ENTRY_ASE} ASE · Arena {LOBBY_ENTRY_ASE} ASE · minimum {MIN_LOBBY_PLAYERS} players · lobby {formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} · 2-minute match · winner 50% / house 50%.</footer>
     </div>
   );
 }
