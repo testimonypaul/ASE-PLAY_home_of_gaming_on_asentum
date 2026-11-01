@@ -2013,11 +2013,8 @@ export default function WormholeCity({
   }, [activeChainMatchId, readChain]);
 
   const startPractice = useCallback(async () => {
-    if (pendingPracticePayment) {
-      setChainError('');
-      setMessage('Your practice payment is being checked. Keep this page open; Cartoon Town will start automatically when it is ready. No new payment is needed.');
-      return;
-    }
+    // A saved payment must never block a manual retry. We first read the on-chain credit
+    // and only send startPractice when that credit is confirmed.
     if (currentMatchNeedsResolution) {
       const text = 'Finish your current match or claim any available prize/refund before starting another paid session.';
       setChainError(text); setMessage(text); return;
@@ -2041,19 +2038,27 @@ export default function WormholeCity({
     try {
       // v8 keeps paid practice as a recoverable credit. Read it first; never charge while its state is unknown.
       let practice = chainPractice;
-      if (recoveryVersion >= 1) {
-        // Always refresh before deciding to charge: cached active-session data expires after two minutes.
+      const mustUseCreditFlow = recoveryVersion >= 1 || Boolean(pendingPracticePayment);
+      if (mustUseCreditFlow) {
+        // Refresh on-chain state before any payment decision. A saved pending payment
+        // forces the credit-safe path even on older policy versions.
         practice = await readChain('getPractice', [liveWalletAddress]);
         setChainPractice(practice);
       }
-      if (recoveryVersion >= 1 && practice?.active === true && Number(practice.remainingSeconds) > 0) {
+      if (practice?.active === true && Number(practice.remainingSeconds) > 0) {
         beginPracticeRound(Number(practice.remainingSeconds), true);
         return;
       }
 
-      if (recoveryVersion >= 1) {
+      if (mustUseCreditFlow) {
         const credits = Number(practice?.availableCredits ?? practice?.credits ?? 0);
         if (credits <= 0) {
+          // A pending transaction may still be indexing. Never issue another payment
+          // until its credit can be checked on-chain.
+          if (pendingPracticePayment) {
+            setMessage('Still checking your previous practice payment. No new payment will be sent. Try Resume Practice again shortly.');
+            return;
+          }
           setMessage(`Approve the ${chainPolicy.practiceFeeASE} ASE practice payment in your wallet…`);
           await sendChainTransaction('payPractice', [], String(chainPolicy.practiceFeeWei || toWei(PRACTICE_ENTRY_ASE)));
           // A successful receipt proves the payment made a credit. Keep that fact in local UI state
@@ -2063,7 +2068,7 @@ export default function WormholeCity({
           setChainPractice(practice);
         }
 
-        setMessage('Payment confirmed. Starting your practice session…');
+        setMessage('Your paid practice credit is ready. Approve the zero-ASE session start in your wallet…');
         const startedAt = Date.now();
         await sendChainTransaction('startPractice', [], '0');
         let remaining = Math.max(1, ROUND_SECONDS - Math.ceil((Date.now() - startedAt) / 1000));
@@ -2147,21 +2152,8 @@ export default function WormholeCity({
       // Existing paid credits can be consumed without charging another 5 ASE. If the saved
       // transaction is itself a session-start, verify it first so we never create a duplicate.
       const credits = Number(practice?.availableCredits ?? practice?.credits ?? 0);
-      if (recoveryVersion >= 1 && credits > 0 && pending.method !== 'startPractice') {
-        setMessage('Payment confirmed. Preparing your practice session…');
-        const startedAt = Date.now();
-        await sendChainTransaction('startPractice', [], '0');
-        let remaining = Math.max(1, ROUND_SECONDS - Math.ceil((Date.now() - startedAt) / 1000));
-        try {
-          const refreshed = await readChain('getPractice', [liveWalletAddress]);
-          setChainPractice(refreshed);
-          if (refreshed?.active && Number(refreshed.remainingSeconds) > 0) remaining = Math.max(1, Math.ceil(Number(refreshed.remainingSeconds)));
-        } catch { /* the confirmed zero-value start can still launch the local round */ }
-        clearPendingPracticePayment();
-        setPendingPracticePayment(null);
-        beginPracticeRound(remaining, false);
-        void refreshChainProfile();
-        setMessage('Cartoon Town is ready. Enjoy your round!');
+      if (credits > 0 && pending.method !== 'startPractice') {
+        setMessage('Your 5 ASE practice credit is confirmed. Select RESUME PRACTICE to approve the session start. No further payment is needed.');
         return;
       }
 
@@ -2220,21 +2212,8 @@ export default function WormholeCity({
       }
 
       const confirmedCredits = Number(confirmedPractice?.availableCredits ?? confirmedPractice?.credits ?? 0);
-      if (recoveryVersion >= 1 && confirmedReadSucceeded && confirmedCredits > 0) {
-        setMessage('Payment confirmed. Preparing your practice session…');
-        const startedAt = Date.now();
-        await sendChainTransaction('startPractice', [], '0');
-        let remaining = Math.max(1, ROUND_SECONDS - Math.ceil((Date.now() - startedAt) / 1000));
-        try {
-          const refreshed = await readChain('getPractice', [liveWalletAddress]);
-          setChainPractice(refreshed);
-          if (refreshed?.active && Number(refreshed.remainingSeconds) > 0) remaining = Math.max(1, Math.ceil(Number(refreshed.remainingSeconds)));
-        } catch { /* the zero-value start receipt is the action confirmation */ }
-        clearPendingPracticePayment();
-        setPendingPracticePayment(null);
-        beginPracticeRound(remaining, false);
-        void refreshChainProfile();
-        setMessage('Cartoon Town is ready. Enjoy your round!');
+      if (confirmedReadSucceeded && confirmedCredits > 0) {
+        setMessage('Your 5 ASE practice credit is confirmed. Select RESUME PRACTICE to approve the session start. No further payment is needed.');
         return;
       }
 
@@ -2850,13 +2829,13 @@ export default function WormholeCity({
             <label className="wh-player-label" htmlFor="wh-player-name">PLAYER NAME</label>
             <input id="wh-player-name" className="wh-player-input" maxLength={18} value={playerName} onChange={(event) => setPlayerName(event.target.value)} placeholder="Enter a name" />
             <div className="wh-menu-actions">
-              <button type="button" className="wh-menu-primary" disabled={!chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment)} onClick={startPractice}>{pendingPracticePayment ? 'CONFIRMING PAYMENT…' : chainBusy ? 'WAITING FOR WALLET…' : (Number(chainPolicy?.practiceRecoveryVersion || 0) >= 1 && (chainPractice?.active === true || Number(chainPractice?.availableCredits ?? chainPractice?.credits ?? 0) > 0) ? 'RESUME PRACTICE' : `PLAY PRACTICE · ${chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE`)} <span aria-hidden="true">→</span></button>
+              <button type="button" className="wh-menu-primary" disabled={!chainReady || chainBusy || currentMatchNeedsResolution} onClick={startPractice}>{chainBusy ? 'WAITING FOR WALLET…' : (pendingPracticePayment || chainPractice?.active === true || Number(chainPractice?.availableCredits ?? chainPractice?.credits ?? 0) > 0) ? 'RESUME PRACTICE' : `PLAY PRACTICE · ${chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE`} <span aria-hidden="true">→</span></button>
               <button type="button" className="wh-menu-secondary" disabled={!chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment)} onClick={joinLobby}>JOIN LOBBY · {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE</button>
               <button type="button" className="wh-menu-secondary" onClick={() => setShopOpen(true)}>SHOP &amp; INVENTORY</button>
               {activeChainMatchId && ['lobby', 'playing', 'submitting', 'refunding', 'settled'].includes(chainPhase) && <button type="button" className="wh-menu-secondary" onClick={resumeActiveChainMatch}>RESUME MATCH #{activeChainMatchId}</button>}
               {!contractConfigured && <button type="button" className="wh-menu-secondary" onClick={beginLocalPreviewOnly}>FREE LOCAL MOVEMENT TEST · NO ASE</button>}
             </div>
-            {pendingPracticePayment && <p className="wh-payment-status" role="status">{walletConnected && liveWalletAddress && sameAddress(pendingPracticePayment.address, liveWalletAddress) ? 'Confirming your practice payment… Cartoon Town will start automatically when ready.' : `Reconnect ${shortAddress(pendingPracticePayment.address)} to resume your practice. No new payment is needed.`}</p>}
+            {pendingPracticePayment && <p className="wh-payment-status" role="status">{walletConnected && liveWalletAddress && sameAddress(pendingPracticePayment.address, liveWalletAddress) ? 'Your previous practice payment is being checked. If its credit is available, select RESUME PRACTICE to approve the zero-ASE session start. No new payment will be taken.' : `Reconnect ${shortAddress(pendingPracticePayment.address)} to resume your practice. No new payment is needed.`}</p>}
             <div className="wh-entry-notice"><strong>HOW TO PLAY</strong><span>Practice: {chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE · 2-minute round · no prize. Your best score is saved on this device.</span><span>Arena: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE per player · minimum {chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS} players · {chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS}-second lobby · 2-minute match.</span><span>Prize split: the match winner receives 50% of the entry pool; the remaining 50% is the house share.</span></div>
             <div className="wh-map-card">
               <div className="wh-map-art"><img src="/cartoon-town-map.webp" alt="Cartoon Town map preview" loading="eager" /><span>MAP 01</span></div>
