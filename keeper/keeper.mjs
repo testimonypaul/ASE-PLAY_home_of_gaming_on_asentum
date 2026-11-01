@@ -253,6 +253,3 @@ main().catch((error) => {
   console.error('ASEFlip settlement keeper stopped:', error?.message || error);
   process.exitCode = 1;
 });
-or?.message || error);
-  process.exitCode = 1;
-});
