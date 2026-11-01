@@ -1,0 +1,14 @@
+{
+  "name": "aseflip-settlement-keeper",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "create-wallet": "node create-wallet.mjs",
+    "run": "node keeper.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@asentum/sdk": "0.2.0"
+  }
+}
