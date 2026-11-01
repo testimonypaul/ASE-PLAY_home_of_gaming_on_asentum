@@ -5,7 +5,7 @@ import './WormholeCity.css';
 
 // Cartoon Town frontend connected to the deployed Wormhole City testnet contract when VITE_WORMHOLE_CITY_CONTRACT_ADDRESS is configured.
 const ROUND_SECONDS = 2 * 60;
-const LOBBY_COUNTDOWN_SECONDS = 180;
+const LOBBY_COUNTDOWN_SECONDS = 60;
 const PRACTICE_ENTRY_ASE = 5;
 const LOBBY_ENTRY_ASE = 10;
 const MIN_LOBBY_PLAYERS = 3;
@@ -1491,11 +1491,6 @@ const SHOP_STYLES = `
 .wh-entry-notice{display:grid;gap:5px;margin:12px 0;padding:12px 13px;border:1px solid rgba(85,218,245,.2);border-radius:12px;background:linear-gradient(135deg,rgba(24,61,82,.55),rgba(11,22,37,.78));font-size:11px;color:#c7e8f3}.wh-entry-notice>strong{font-size:10px;letter-spacing:.12em;color:#66e0f4}.wh-entry-notice>span{line-height:1.45}.wh-entry-notice>small{margin-top:3px;color:#ffcf7b}.wh-player-slots{margin:12px 0;padding:12px;border:1px solid rgba(101,211,237,.18);border-radius:12px;background:rgba(5,17,29,.55)}.wh-player-slots-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}.wh-player-slots-head strong{font-size:10px;letter-spacing:.12em;color:#d8f5fb}.wh-player-slots-head span{font-size:10px;font-weight:800;color:#6be2f4}.wh-player-slot-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.wh-player-slot{min-width:0;padding:9px 8px;border-radius:9px;background:rgba(24,40,55,.7);border:1px solid rgba(143,174,198,.15);font-size:10px;line-height:1.35;color:#a4b8c7}.wh-player-slot.is-local{border-color:rgba(82,221,177,.4);background:rgba(24,95,82,.18);color:#d5fff1}.wh-player-slot b{display:block;margin:5px 0 0;font-size:8px;letter-spacing:.06em;color:#70e9c3}.wh-slot-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;background:#53687a}.is-local .wh-slot-dot{background:#65e2b0;box-shadow:0 0 9px #65e2b0}.wh-player-slots>p{font-size:10px;line-height:1.5;color:#9fb9c9;margin:10px 0 0}.wh-pool-example{margin:12px 0;padding:12px 13px;border:1px solid rgba(255,199,104,.24);border-radius:12px;background:rgba(78,53,17,.13)}.wh-pool-example>strong{font-size:10px;letter-spacing:.12em;color:#ffd17f}.wh-pool-example>div{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:11px;color:#bfd0de}.wh-pool-example b{font-variant-numeric:tabular-nums;color:#fff;font-weight:900}.wh-weekly-panel{margin-top:13px;padding:13px;border:1px solid rgba(150,140,255,.24);border-radius:14px;background:linear-gradient(135deg,rgba(31,34,68,.72),rgba(8,18,30,.88));}.wh-weekly-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}.wh-weekly-panel-head small{display:block;color:#9d9cff;font-size:9px;font-weight:900;letter-spacing:.14em}.wh-weekly-panel-head h3{margin:3px 0 0;font-size:13px;font-weight:1000;letter-spacing:.04em;color:#f3f6ff}.wh-weekly-panel-head>span{flex:0 0 auto;padding:4px 7px;border-radius:6px;background:rgba(120,111,255,.16);font-size:8px;font-weight:900;letter-spacing:.1em;color:#c6c0ff}.wh-weekly-entries{display:grid;gap:5px}.wh-weekly-entry{display:grid;grid-template-columns:25px minmax(0,1fr) auto;align-items:center;gap:9px;padding:8px 9px;border-radius:8px;background:rgba(5,11,24,.66);border:1px solid rgba(180,190,230,.09)}.wh-weekly-rank{display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#24264d;color:#c8c6ff;font-size:11px;font-weight:1000}.wh-weekly-entry:nth-child(1) .wh-weekly-rank{background:#775c20;color:#ffe19a}.wh-weekly-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:800;color:#e4f2ff}.wh-weekly-entry>strong{font-size:13px;font-weight:1000;color:#79f0d5;font-variant-numeric:tabular-nums}.wh-weekly-empty{margin:0;padding:9px;border-radius:8px;background:rgba(7,13,26,.65);color:#aab9cf;font-size:11px;line-height:1.5}.wh-weekly-disclaimer{margin:8px 0 0;color:#8ea4ba;font-size:9px;line-height:1.45}.wh-personal-best{display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:center;margin-top:10px;padding:12px;border:1px solid rgba(71,222,186,.19);border-radius:11px;background:rgba(9,59,54,.22)}.wh-personal-best>span{font-size:9px;font-weight:900;letter-spacing:.1em;color:#73ddbd}.wh-personal-best>strong{grid-row:span 2;font-size:23px;font-weight:1000;color:#c5ffeb;font-variant-numeric:tabular-nums}.wh-personal-best>small{font-size:9px;color:#96b9b1}.wh-result-split{margin:12px 0}.wh-result-leaderboard{margin:12px 0}.wh-claim-prize-disabled{width:100%;margin:8px 0;padding:12px;border:1px solid rgba(255,203,119,.24);border-radius:10px;background:rgba(100,73,24,.2);color:#ffe0a1;font-weight:1000;font-size:11px;letter-spacing:.06em;opacity:.65;cursor:not-allowed}
 `
 
-function formatLobbyDuration(seconds) {
-  const total = Math.max(0, Number(seconds) || 0);
-  return total > 0 && total % 60 === 0 ? `${total / 60}-minute` : `${total}-second`;
-}
-
 function formatTime(seconds) {
   const minutes = Math.floor(seconds / 60);
   const remainder = seconds % 60;
@@ -1554,7 +1549,7 @@ export default function WormholeCity({
   const [roundMode, setRoundMode] = useState('practice');
   const [lobbySeconds, setLobbySeconds] = useState(LOBBY_COUNTDOWN_SECONDS);
   const [lobbyCountdownActive, setLobbyCountdownActive] = useState(false);
-  const [lobbyStatus, setLobbyStatus] = useState('Join the lobby preview to see the 3-minute countdown.');
+  const [lobbyStatus, setLobbyStatus] = useState('Join the lobby preview to see the 60-second countdown.');
   const [weeklyTop3, setWeeklyTop3] = useState(readWeeklyTop3);
   const [practiceBests, setPracticeBests] = useState(readPracticeBests);
   const [chainPolicy, setChainPolicy] = useState(null);
@@ -2714,7 +2709,7 @@ export default function WormholeCity({
   };
 
   const infoContent = {
-    lobby: { title: 'Arena instructions', body: 'Arena entry is 10 ASE per player. At least 3 players are needed. The lobby countdown lasts 3 minutes and each match lasts 2 minutes. The match winner can claim 50% of the entry pool.' },
+    lobby: { title: 'Arena instructions', body: 'Arena entry is 10 ASE per player. At least 3 players are needed. The lobby countdown lasts ${formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} and each match lasts 2 minutes. The match winner can claim 50% of the entry pool.' },
     about: { title: 'About Wormhole City', body: 'Explore Cartoon Town, swallow city objects to grow, and beat your best score. Practice costs 5 ASE for a 2-minute round. Arena entry costs 10 ASE per player.' },
     privacy: { title: 'Privacy', body: 'Your player name, graphics quality and practice best are saved in this browser. Wallet actions require your approval.' },
     contact: { title: 'Contact', body: 'Community contact details will be added here soon.' },
@@ -2765,7 +2760,7 @@ export default function WormholeCity({
           <div className="wh-countdown-panel">
             <small>{chainPhase === 'refunding' ? 'MINIMUM NOT MET · REFUND AVAILABLE' : chainPhase === 'settled' ? 'RESULT READY' : chainPhase === 'playing' ? 'MATCH IN PROGRESS' : chainPhase === 'submitting' ? 'WAITING FOR SCORES' : 'LOBBY COUNTDOWN'}</small>
             <strong>{chainPhase === 'lobby' ? formatTime(chainMatchCountdown) : chainPhase === 'playing' ? formatTime(Math.max(0, Math.ceil(Number(chainMatch?.endsAt || 0) - Date.now() / 1000))) : chainPhase === 'refunding' ? 'REFUND' : chainPhase === 'settled' ? 'RESULT' : '—'}</strong>
-            <span>{formatLobbyDuration(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS)} shared lobby countdown → 2-minute match</span>
+            <span>Shared lobby countdown: {formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} → 2-minute match</span>
           </div>
           <div className="wh-player-slots" aria-label="Arena players">
             <div className="wh-player-slots-head"><strong>PLAYERS IN LOBBY</strong><span>{chainPlayers.length} / {Number(chainPolicy?.maximumPlayers || 16)} joined · {Number(chainMatch?.minP || chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS)} minimum</span></div>
@@ -2841,7 +2836,7 @@ export default function WormholeCity({
               {!contractConfigured && <button type="button" className="wh-menu-secondary" onClick={beginLocalPreviewOnly}>FREE LOCAL MOVEMENT TEST · NO ASE</button>}
             </div>
             {pendingPracticePayment && <p className="wh-payment-status" role="status">{walletConnected && liveWalletAddress && sameAddress(pendingPracticePayment.address, liveWalletAddress) ? 'Your previous practice payment is being checked. If its credit is available, select RESUME PRACTICE to approve the zero-ASE session start. No new payment will be taken.' : `Reconnect ${shortAddress(pendingPracticePayment.address)} to resume your practice. No new payment is needed.`}</p>}
-            <div className="wh-entry-notice"><strong>HOW TO PLAY</strong><span>Practice: {chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE · 2-minute round · no prize. Your best score is saved on this device.</span><span>Arena: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE per player · minimum {chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS} players · {formatLobbyDuration(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS)} lobby · 2-minute match.</span><span>Prize split: the match winner receives 50% of the entry pool; the remaining 50% is the house share.</span></div>
+            <div className="wh-entry-notice"><strong>HOW TO PLAY</strong><span>Practice: {chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE · 2-minute round · no prize. Your best score is saved on this device.</span><span>Arena: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE per player · minimum {chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS} players · lobby {formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} · 2-minute match.</span><span>Prize split: the match winner receives 50% of the entry pool; the remaining 50% is the house share.</span></div>
             <div className="wh-map-card">
               <div className="wh-map-art"><img src="/cartoon-town-map.webp" alt="Cartoon Town map preview" loading="eager" /><span>MAP 01</span></div>
               <div className="wh-map-meta"><strong>Cartoon Town · Tree-Lined Coast</strong><small>Colourful city blocks · tree-lined streets · pocket parks<br />Coastal map · 2-minute rounds · 4 practice rivals</small></div>
