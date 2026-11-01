@@ -212,6 +212,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
     {
       id: 'aseflip',
       title: 'ASE Flip',
+      preview: '/Ase_flip.png',
       status: 'AVAILABLE',
       type: 'ASE-PLAY ORIGINAL',
       description: 'A quick native-ASE flip game. Choose your stake and target multiplier, then follow the on-chain round flow.',
@@ -221,6 +222,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
     {
       id: 'wormhole',
       title: 'Wormhole City',
+      preview: '/wormhole-city.png',
       status: 'TESTNET BUILD',
       type: 'ASE-PLAY ORIGINAL',
       description: 'Play Cartoon Town. Practice costs 5 ASE; arena entries cost 10 ASE and require at least three players. Guide your wormhole, build your score, and compete for the winner’s share.',
@@ -230,6 +232,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
     {
       id: 'minebet',
       title: 'Mine$Bet',
+      preview: '/Minebet.png',
       status: 'THIRD-PARTY GAME',
       type: 'COMMUNITY GAME',
       description: 'A multiplayer game by the Mine$Bet team. Entry is 5 ASE per round. Supports desktop and mobile controls.',
@@ -364,14 +367,14 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
           <div className="asecasino-game-grid">
             {filteredGames.map((game) => (
               <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : 'flip-card'}`} onClick={() => onNavigate(game.id)}>
-                <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : 'flip-art'}`} aria-hidden="true">
-                  {game.id === 'aseflip' ? (
-                    <><div className="asecasino-card-coin"><span>A</span></div><div className="asecasino-card-orbit" /><div className="asecasino-card-spark">✦</div><div className="asecasino-card-spark second">✧</div></>
-                  ) : game.id === 'wormhole' ? (
-                    <><div className="asecasino-city-grid" /><div className="asecasino-city-block block-a" /><div className="asecasino-city-block block-b" /><div className="asecasino-city-block block-c" /><div className="asecasino-mini-wormhole"><span /></div></>
-                  ) : (
-                    <><div className="asecasino-city-grid" /><div className="asecasino-mini-wormhole"><span /></div><div className="asecasino-card-spark">✦</div></>
-                  )}
+                <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : game.id === 'minebet' ? 'minebet-art' : 'flip-art'}`}>
+                  <img
+                    className="asecasino-game-preview"
+                    src={game.preview}
+                    alt={`${game.title} gameplay preview`}
+                    loading="lazy"
+                    decoding="async"
+                  />
                   <span className={`asecasino-status-badge ${game.id === 'aseflip' || game.id === 'wormhole' ? 'badge-live' : 'badge-soon'}`}>{game.status}</span>
                 </div>
                 <div className="asecasino-game-info">
