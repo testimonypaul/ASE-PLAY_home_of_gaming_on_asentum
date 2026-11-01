@@ -128,6 +128,10 @@ async function main() {
     const eligibleAt = big(play.autoSettleAtBlock || item.autoSettleAtBlock, 'autoSettleAtBlock');
     if (eligibleAt <= 0n || BigInt(finalized) < eligibleAt) continue;
 
+    if (process.env.ASEFLIP_KEEPER_DRY_RUN !== 'false') {
+      console.info(JSON.stringify({ event: 'dry_run_eligible', key, autoSettleAtBlock: String(eligibleAt) }));
+      continue;
+    }
     if (item.txHash) {
       const receipt = await client.getReceipt(item.txHash, { finalizedOnly: true });
       if (!receipt) continue;
