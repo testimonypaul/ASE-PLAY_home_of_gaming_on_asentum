@@ -212,7 +212,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
     {
       id: 'aseflip',
       title: 'ASE Flip',
-      preview: '/aseflip-preview.webp',
+      preview: '/aseflip-preview.svg',
       status: 'AVAILABLE',
       type: 'ASE-PLAY ORIGINAL',
       description: 'A quick native-ASE flip game. Choose your stake and target multiplier, then follow the on-chain round flow.',
@@ -222,7 +222,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
     {
       id: 'wormhole',
       title: 'Wormhole City',
-      preview: '/wormhole-city-preview.webp',
+      preview: '/wormhole-city-preview.svg',
       status: 'AVAILABLE',
       type: 'ASE-PLAY ORIGINAL',
       description: 'Play Cartoon Town. Practice costs 5 ASE; arena entries cost 10 ASE and require at least three players. Guide your wormhole, build your score, and compete for the winner’s share.',
