@@ -1083,7 +1083,7 @@ function RendererQuality({ quality }) {
   return null;
 }
 
-const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ, playing, onStats, onMessage, onNetworkState, onSwallow, remoteSwallowEventsRef, livePlayers, livePlayersRef, localWalletAddress, touchInputRef, mouseInputRef, customization, speedBoostActive, showBots, graphicsQuality }) {
+const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ, playing, onStats, onMessage, onNetworkState, onSwallow, remoteSwallowEventsRef, localSwallowAcksRef, livePlayers, livePlayersRef, localWalletAddress, touchInputRef, mouseInputRef, customization, speedBoostActive, showBots, graphicsQuality }) {
   const citySeed = Number.isFinite(Number(worldSeed)) ? Number(worldSeed) : resetToken;
   const items = useMemo(() => buildCity(citySeed + 2026), [citySeed]);
   const playerGroupRef = useRef(null);
@@ -1093,6 +1093,8 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
   const remoteGroupRefs = useRef({});
   const remoteRingRefs = useRef({});
   const remoteSwallowCursorRef = useRef(0);
+  const localSwallowAckCursorRef = useRef(0);
+  const localSwallowLedgerRef = useRef({});
   const networkSendElapsedRef = useRef(0);
   const bots = useMemo(() => PRACTICE_BOT_DEFS.map((bot, index) => ({ ...bot, active: true, radius: START_RADIUS, score: 0, swallowed: 0, targetX: bot.x, targetZ: bot.z, targetItemId: null, think: 0.2 + index * 0.17, isEating: false })), [resetToken]);
   const keysRef = useRef(new Set());
@@ -1135,6 +1137,39 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
     const delta = Math.min(rawDelta, 0.035);
     timeRef.current += delta;
     const data = player.current;
+    const localAcks = localSwallowAcksRef?.current || [];
+    while (localSwallowAckCursorRef.current < localAcks.length) {
+      const ack = localAcks[localSwallowAckCursorRef.current++];
+      const item = items.find((entry) => entry.id === ack.itemId);
+      const ledger = localSwallowLedgerRef.current[ack.itemId];
+      if (!item || !ledger) continue;
+      if (ack.accepted === true) {
+        ledger.state = 'accepted';
+        if (ledger.completed) delete localSwallowLedgerRef.current[ack.itemId];
+      } else if (ack.accepted === false) {
+        ledger.state = 'rejected';
+        if (ledger.completed) {
+          data.radius = Math.max(START_RADIUS, data.radius - Number(ledger.radiusDelta || 0));
+          data.score = Math.max(0, data.score - Number(ledger.scoreDelta || 0));
+          data.swallowed = Math.max(0, data.swallowed - 1);
+          onStats({ radius: data.radius, score: data.score, swallowed: data.swallowed, bots: [] });
+          delete localSwallowLedgerRef.current[ack.itemId];
+        }
+        item.active = true;
+        item.sinking = false;
+        item.sinkingBy = null;
+        item.sinkElapsed = 0;
+        if (item.group) {
+          item.group.visible = true;
+          item.group.position.x = item.x;
+          item.group.position.z = item.z;
+          item.group.position.y = 0;
+          item.group.rotation.set(0, 0, 0);
+          item.group.scale.setScalar(1);
+        }
+      }
+    }
+
     const remoteEvents = remoteSwallowEventsRef?.current || [];
     while (remoteSwallowCursorRef.current < remoteEvents.length) {
       const event = remoteEvents[remoteSwallowCursorRef.current++];
@@ -1406,14 +1441,37 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
           item.group.rotation.x = ease * 0.3;
           item.group.scale.setScalar(Math.max(0.001, 1 - ease * 0.98));
           if (t >= 1) {
+            const wasLocalPlayer = item.sinkingBy === 'player';
+            const localLedger = wasLocalPlayer ? localSwallowLedgerRef.current[item.id] : null;
+            if (localLedger?.state === 'rejected') {
+              item.active = true;
+              item.sinking = false;
+              item.sinkingBy = null;
+              item.sinkElapsed = 0;
+              item.group.visible = true;
+              item.group.position.x = item.x;
+              item.group.position.z = item.z;
+              item.group.position.y = 0;
+              item.group.rotation.set(0, 0, 0);
+              item.group.scale.setScalar(1);
+              delete localSwallowLedgerRef.current[item.id];
+              continue;
+            }
             item.active = false;
             item.sinking = false;
             item.sinkingBy = null;
             item.group.visible = false;
             // All consumed objects still reward growth, but progression is paced slightly slower.
+            const radiusBefore = sinkTarget.radius;
             sinkTarget.radius = Math.min(4.8, sinkTarget.radius + item.gain * 0.85);
             sinkTarget.score += item.points;
             sinkTarget.swallowed += 1;
+            if (wasLocalPlayer && localLedger) {
+              localLedger.completed = true;
+              localLedger.radiusDelta = sinkTarget.radius - radiusBefore;
+              localLedger.scoreDelta = item.points;
+              if (localLedger.state === 'accepted') delete localSwallowLedgerRef.current[item.id];
+            }
             if (ownerBot) {
               ownerBot.isEating = false;
               ownerBot.targetItemId = null;
@@ -1439,6 +1497,7 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
         if (distance <= captureDistance) {
           item.sinking = true;
           item.sinkingBy = 'player';
+          localSwallowLedgerRef.current[item.id] = { state: 'pending', completed: false, radiusDelta: 0, scoreDelta: 0 };
           onSwallow?.(item.id);
           item.sinkElapsed = 0;
           item.sinkStartX = item.x;
@@ -1605,6 +1664,7 @@ export default function WormholeCity({
   const [allTimeTop3, setAllTimeTop3] = useState([]);
   const [liveCompetitors, setLiveCompetitors] = useState([]);
   const [realtimeStatus, setRealtimeStatus] = useState('not-configured');
+  const localSwallowAcksRef = useRef([]);
   const liveSocketRef = useRef(null);
   const livePlayersRef = useRef({});
   const remoteSwallowEventsRef = useRef([]);
@@ -1876,6 +1936,7 @@ export default function WormholeCity({
       }
       livePlayersRef.current = {};
       remoteSwallowEventsRef.current = [];
+      localSwallowAcksRef.current = [];
       setLiveCompetitors([]);
       setRealtimeStatus(WORMHOLE_REALTIME_URL ? 'waiting' : 'not-configured');
       return undefined;
@@ -1920,8 +1981,8 @@ export default function WormholeCity({
         publishPlayers();
       } else if (message.type === 'swallow' && message.wallet && !sameAddress(message.wallet, liveWalletAddress)) {
         remoteSwallowEventsRef.current.push({ itemId: String(message.itemId), wallet: String(message.wallet).toLowerCase() });
-      } else if (message.type === 'swallow_result' && message.accepted === false) {
-        remoteSwallowEventsRef.current.push({ itemId: String(message.itemId), rejected: true });
+      } else if (message.type === 'swallow_result') {
+        localSwallowAcksRef.current.push({ itemId: String(message.itemId), accepted: message.accepted === true });
       }
     };
     socket.onerror = () => { if (!cancelled) setRealtimeStatus('error'); };
@@ -3096,6 +3157,7 @@ export default function WormholeCity({
               onNetworkState={sendArenaState}
               onSwallow={sendArenaSwallow}
               remoteSwallowEventsRef={remoteSwallowEventsRef}
+              localSwallowAcksRef={localSwallowAcksRef}
               livePlayers={liveCompetitors}
               livePlayersRef={livePlayersRef}
               localWalletAddress={liveWalletAddress}
