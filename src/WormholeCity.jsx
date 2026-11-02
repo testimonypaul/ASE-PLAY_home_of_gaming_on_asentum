@@ -1805,9 +1805,9 @@ export default function WormholeCity({
 
       if (!profileSyncFailed) setChainError('');
       if (!policy?.initialized) setChainStatus('not-initialized');
-      else if (Number(policy.entryFeeASE) !== LOBBY_ENTRY_ASE || Number(policy.practiceFeeASE) !== PRACTICE_ENTRY_ASE || Number(policy.minimumPlayers) !== MIN_LOBBY_PLAYERS || Number(policy.lobbySeconds) !== LOBBY_COUNTDOWN_SECONDS || Number(policy.roundSeconds) !== ROUND_SECONDS) {
+      else if (Number(policy.entryFeeASE) !== LOBBY_ENTRY_ASE || Number(policy.practiceFeeASE) !== PRACTICE_ENTRY_ASE || Number(policy.minimumPlayers) !== MIN_LOBBY_PLAYERS || Number(policy.lobbySeconds) !== LOBBY_COUNTDOWN_SECONDS || Number(policy.roundSeconds) !== ROUND_SECONDS || String(policy.leaderboardVersion) !== '2') {
         setChainStatus('policy-mismatch');
-        setChainError('Contract settings must be 10 ASE entry, 5 ASE practice, 3 minimum players, a 2-minute lobby and a 2-minute match. The contract owner can update the lobby timer below.');
+        setChainError('This frontend requires Wormhole City V12: 10 ASE entry, 5 ASE practice, 3 minimum players, a 2-minute lobby, a 2-minute match and on-chain competitive leaderboards. Deploy V12 and use its new contract address.');
       } else if (policy.paused) setChainStatus('paused');
       else setChainStatus('ready');
       return policy;
