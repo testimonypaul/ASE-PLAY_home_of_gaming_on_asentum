@@ -9,7 +9,6 @@ const LOBBY_COUNTDOWN_SECONDS = 120;
 const PRACTICE_ENTRY_ASE = 5;
 const LOBBY_ENTRY_ASE = 10;
 const MIN_LOBBY_PLAYERS = 3;
-const WEEKLY_LEADERBOARD_KEY = 'wormhole-city-weekly-top3-v1';
 const PRACTICE_BEST_KEY = 'wormhole-city-practice-best-v1';
 const WORLD_EDGE = 65;
 const START_RADIUS = 0.72;
@@ -27,7 +26,6 @@ const payoutWeiForAddress = (match, address) => {
   const entry = Object.entries(match?.payouts || {}).find(([player]) => sameAddress(player, address));
   try { return BigInt(String(entry?.[1] || '0')); } catch { return 0n; }
 };
-const weekStartEpochSeconds = () => { const now = new Date(); const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()); start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); return Math.floor(start.getTime() / 1000); };
 const normalizeViewValue = (value) => { if (typeof value === 'string' && /^[\[{]/.test(value.trim())) { try { return JSON.parse(value); } catch { return value; } } return value; };
 const readPendingPracticePayment = () => { try { const value = JSON.parse(window.localStorage.getItem(PENDING_PRACTICE_STORAGE_KEY) || 'null'); return value && typeof value.txHash === 'string' ? value : null; } catch { return null; } };
 const clearPendingPracticePayment = () => { try { window.localStorage.removeItem(PENDING_PRACTICE_STORAGE_KEY); } catch { /* browser storage is optional */ } };
@@ -1497,20 +1495,6 @@ function formatTime(seconds) {
   return `${minutes}:${String(remainder).padStart(2, '0')}`;
 }
 
-function getWeekKey(date = new Date()) {
-  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const daysSinceMonday = (monday.getDay() + 6) % 7;
-  monday.setDate(monday.getDate() - daysSinceMonday);
-  return `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
-}
-
-function readWeeklyTop3() {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(WEEKLY_LEADERBOARD_KEY) || 'null');
-    return saved?.weekKey === getWeekKey() && Array.isArray(saved.entries) ? saved.entries.slice(0, 3) : [];
-  } catch { return []; }
-}
-
 function readPracticeBests() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(PRACTICE_BEST_KEY) || '{}');
@@ -1550,7 +1534,8 @@ export default function WormholeCity({
   const [lobbySeconds, setLobbySeconds] = useState(LOBBY_COUNTDOWN_SECONDS);
   const [lobbyCountdownActive, setLobbyCountdownActive] = useState(false);
   const [lobbyStatus, setLobbyStatus] = useState('Join the lobby preview to see the 2-minute countdown.');
-  const [weeklyTop3, setWeeklyTop3] = useState(readWeeklyTop3);
+  const [weeklyTop3, setWeeklyTop3] = useState([]);
+  const [allTimeTop3, setAllTimeTop3] = useState([]);
   const [practiceBests, setPracticeBests] = useState(readPracticeBests);
   const [chainPolicy, setChainPolicy] = useState(null);
   const [chainStatus, setChainStatus] = useState('checking');
@@ -1621,7 +1606,7 @@ export default function WormholeCity({
     try { if (!id || window.sessionStorage.getItem(dismissedMatchStorageKey) === id) window.sessionStorage.removeItem(dismissedMatchStorageKey); } catch { /* session storage is optional */ }
   };
   const contractConfigured = Boolean(String(contractAddress || '').trim() && contract && typeof contract.view === 'function' && typeof contract.call === 'function');
-  const policyMatchesRequestedRules = Boolean(chainPolicy && chainPolicy.initialized === true && Number(chainPolicy.entryFeeASE) === LOBBY_ENTRY_ASE && Number(chainPolicy.practiceFeeASE) === PRACTICE_ENTRY_ASE && Number(chainPolicy.minimumPlayers) === MIN_LOBBY_PLAYERS && Number(chainPolicy.lobbySeconds) === LOBBY_COUNTDOWN_SECONDS && Number(chainPolicy.roundSeconds) === ROUND_SECONDS);
+  const policyMatchesRequestedRules = Boolean(chainPolicy && chainPolicy.initialized === true && Number(chainPolicy.entryFeeASE) === LOBBY_ENTRY_ASE && Number(chainPolicy.practiceFeeASE) === PRACTICE_ENTRY_ASE && Number(chainPolicy.minimumPlayers) === MIN_LOBBY_PLAYERS && Number(chainPolicy.lobbySeconds) === LOBBY_COUNTDOWN_SECONDS && Number(chainPolicy.roundSeconds) === ROUND_SECONDS && String(chainPolicy.leaderboardVersion) === '2');
   const chainContractReady = contractConfigured && chainPolicy?.initialized === true;
   const chainBoostSupported = chainPolicy?.boostActivationMethod === 'activateBoost' && Number(chainPolicy?.boostDurationSeconds) === 30 && Number(chainPolicy?.boostSpeedMultiplier) === 2;
   // New entries are gated on policy + pause state; existing score/refund/prize actions must remain available if paused.
@@ -1776,43 +1761,22 @@ export default function WormholeCity({
   const refreshOnchainLeaderboard = useCallback(async () => {
     if (!contractConfigured) return;
     try {
-      const latestValue = await readChain('getLatestMatchId');
-      const latest = Number(latestValue || 0);
-      if (!Number.isFinite(latest) || latest < 1) { setWeeklyTop3([]); return; }
-      const weekStart = weekStartEpochSeconds();
-      const bestByWallet = new Map();
-      let cursor = latest;
-      let scanned = 0;
-      let reachedPreviousWeek = false;
-      // Contract has no indexer/listMatches method. Scan recent match IDs in small batches and stop at the week boundary.
-      while (cursor >= 1 && scanned < 250 && !reachedPreviousWeek) {
-        const ids = [];
-        for (let i = 0; i < 10 && cursor >= 1 && scanned + ids.length < 250; i += 1, cursor -= 1) ids.push(cursor);
-        const matches = await Promise.all(ids.map((id) => readChain('getMatchResult', [String(id)]).catch(() => null)));
-        scanned += ids.length;
-        for (const match of matches) {
-          if (!match) continue;
-          const createdAt = Number(match.createdAt || 0);
-          if (createdAt && createdAt < weekStart) { reachedPreviousWeek = true; continue; }
-          if (!createdAt || createdAt < weekStart || String(match.phase || match.status) !== 'settled') continue;
-          for (const [wallet, record] of Object.entries(match.runs || {})) {
-            const score = Number(record?.s ?? record?.score ?? -1);
-            if (!Number.isFinite(score) || score < 0) continue;
-            const key = String(wallet).toLowerCase();
-            const previous = bestByWallet.get(key);
-            if (!previous || score > previous.score) {
-              bestByWallet.set(key, { playerKey: key, wallet, name: sameAddress(wallet, liveWalletAddress) ? (playerName.trim() || 'You') : shortAddress(wallet), score, updatedAt: new Date(createdAt * 1000).toISOString() });
-            }
-          }
-        }
-      }
-      const entries = [...bestByWallet.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, 3);
-      setWeeklyTop3(entries);
+      const result = await readChain('getLeaderboards');
+      const toEntries = (rows) => (Array.isArray(rows) ? rows : []).slice(0, 3).map((entry) => ({
+        playerKey: String(entry.wallet || '').toLowerCase(),
+        wallet: String(entry.wallet || ''),
+        name: String(entry.name || shortAddress(entry.wallet)),
+        score: Math.max(0, Number(entry.score) || 0),
+        matchId: String(entry.matchId || ''),
+        achievedAt: String(entry.achievedAt || ''),
+      }));
+      setWeeklyTop3(toEntries(result?.weeklyTop3));
+      setAllTimeTop3(toEntries(result?.allTimeTop3));
     } catch (error) {
-      // Keep any last-known leaderboard if the public RPC is temporarily unavailable.
-      console.warn('Could not refresh Wormhole City on-chain leaderboard:', error);
+      // The V12 contract is authoritative. Never substitute practice or browser-local scores.
+      console.warn('Could not read Wormhole City V12 leaderboards:', error);
     }
-  }, [contractConfigured, readChain, liveWalletAddress, playerName]);
+  }, [contractConfigured, readChain]);
 
   useEffect(() => {
     try { window.localStorage.setItem(SHOP_STORAGE_KEY, JSON.stringify(customization)); } catch (error) {
@@ -1825,11 +1789,6 @@ export default function WormholeCity({
   useEffect(() => {
     try { window.localStorage.setItem(GRAPHICS_KEY, graphicsQuality); } catch { /* local storage is optional */ }
   }, [graphicsQuality]);
-
-  useEffect(() => {
-    // On-chain records are authoritative for competitive scores; local preview rows are only used before the contract is configured.
-    if (!chainContractReady) setWeeklyTop3(readWeeklyTop3());
-  }, [chainContractReady]);
 
   useEffect(() => {
     if (!isPlaying) return undefined;
@@ -1892,26 +1851,8 @@ export default function WormholeCity({
       setMessage(`Match ${activeChainMatchId || ''} finished. Submitting your score…`);
       void submitOnchainScoreRef.current?.();
     } else {
-      const name = String(playerName.trim() || 'Player').slice(0, 18);
-      const playerKey = normalizePlayerKey(name);
-      setWeeklyTop3((previous) => {
-        const currentWeek = getWeekKey();
-        let currentEntries = previous;
-        try {
-          const stored = JSON.parse(window.localStorage.getItem(WEEKLY_LEADERBOARD_KEY) || 'null');
-          if (stored?.weekKey !== currentWeek) currentEntries = [];
-          else if (Array.isArray(stored.entries)) currentEntries = stored.entries;
-        } catch { /* keep in-memory entries if storage is unavailable */ }
-        let entries = currentEntries.filter((entry) => entry.playerKey !== playerKey);
-        const previousBest = currentEntries.find((entry) => entry.playerKey === playerKey);
-        if (!previousBest || Number(hud.score || 0) > Number(previousBest.score || 0)) entries.push({ playerKey, name, score: Number(hud.score || 0), updatedAt: new Date().toISOString() });
-        else entries.push(previousBest);
-        entries.sort((a, b) => Number(b.score) - Number(a.score) || String(a.name).localeCompare(String(b.name)));
-        entries = entries.slice(0, 3);
-        try { window.localStorage.setItem(WEEKLY_LEADERBOARD_KEY, JSON.stringify({ weekKey: currentWeek, entries })); } catch { /* browser storage is optional */ }
-        return entries;
-      });
-      setMessage('Local arena preview complete. No payment was taken.');
+      // Local arena previews are not competitive lobby matches and never enter either leaderboard.
+      setMessage('Local arena preview complete. No payment was taken and no leaderboard record was created.');
     }
   }, [timeLeft, screen, roundMode, resetToken, playerName, hud.score, activeChainMatchId]);
 
@@ -2433,7 +2374,7 @@ export default function WormholeCity({
     setChainError('');
     try {
       // v7 is explicitly claimed-score/testnet mode: proof is accepted but not validated by this contract.
-      await sendChainTransaction('submitScore', [id, String(Math.max(0, Math.min(1000000, Math.trunc(Number(hud.score) || 0)))), ''], '0');
+      await sendChainTransaction('submitScore', [id, String(Math.max(0, Math.min(1000000, Math.trunc(Number(hud.score) || 0)))), String(playerName.trim() || 'Player').slice(0, 18)], '0');
       setScoreSubmitStatus('submitted');
       setMessage(`Score ${Math.max(0, Math.trunc(Number(hud.score) || 0)).toLocaleString()} submitted for match #${id}. Waiting for the result.`);
       try { window.localStorage.removeItem(`${MATCH_SCORE_STORAGE_PREFIX}${id}:${String(liveWalletAddress).toLowerCase()}`); } catch { /* storage is optional */ }
@@ -3060,7 +3001,20 @@ export default function WormholeCity({
               <div className="wh-map-art"><img src="/cartoon-town-map.webp" alt="Cartoon Town map preview" loading="eager" /><span>MAP 01</span></div>
               <div className="wh-map-meta"><strong>Cartoon Town · Tree-Lined Coast</strong><small>Colourful city blocks · tree-lined streets · pocket parks<br />Coastal map · 2-minute rounds · 4 practice rivals</small></div>
             </div>
-            <section className="wh-weekly-panel" aria-label="Weekly top three high scores"><div className="wh-weekly-panel-head"><div><small>THIS WEEK</small><h3>TOP 3 HIGH SCORES</h3></div><span>{chainContractReady ? 'ARENA SCORES' : 'PRACTICE PREVIEW'}</span></div>{weeklyTop3.length ? <div className="wh-weekly-entries">{weeklyTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? 'No scores for this week yet.' : 'No practice scores yet.'}</p>}<p className="wh-weekly-disclaimer">The Top 3 players share 10% of the Treasury Pool contributions added during that week: 1st place receives 60%, 2nd place 25%, and 3rd place 15%. Scores reset at the start of each new week. Weekly payouts will begin once the on-chain reward system is enabled.</p></section>
+            <section className="wh-weekly-panel" aria-label="Competitive lobby leaderboards">
+              <div className="wh-weekly-panel-head"><div><small>COMPETITIVE ARENA ONLY</small><h3>WORMHOLE CITY RECORDS</h3></div><span>ON-CHAIN V12</span></div>
+              <div className="wh-record-boards">
+                <div className="wh-record-board">
+                  <strong>THIS WEEK · TOP 3</strong>
+                  {weeklyTop3.length ? <div className="wh-weekly-entries">{weeklyTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? 'No competitive scores recorded this week yet.' : 'Connect to the V12 contract to load official records.'}</p>}
+                </div>
+                <div className="wh-record-board">
+                  <strong>ALL-TIME · TOP 3</strong>
+                  {allTimeTop3.length ? <div className="wh-weekly-entries">{allTimeTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? 'No all-time records yet.' : 'Available after V12 is deployed.'}</p>}
+                </div>
+              </div>
+              <p className="wh-weekly-disclaimer">Only completed paid competitive lobby matches qualify. Practice and free local previews are excluded. Weekly records are grouped by UTC week; all-time records stay until a higher qualifying score replaces them. Names and scores are stored on-chain with the match ID and record time.</p>
+            </section>
             <div className="wh-personal-best"><span>YOUR PRACTICE PERSONAL BEST</span><strong>{currentPracticeBest.toLocaleString()}</strong><small>Saved on this device · keep playing to beat your best.</small></div>
             <div className="wh-menu-utility">
               <div><label htmlFor="wh-graphics">GRAPHICS QUALITY</label><select id="wh-graphics" className="wh-quality-select" value={graphicsQuality} onChange={(event) => setGraphicsQuality(event.target.value)}><option>High</option><option>Medium</option><option>Low</option></select></div>
