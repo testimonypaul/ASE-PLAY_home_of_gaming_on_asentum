@@ -10,7 +10,7 @@ const RPC = process.env.ASENTUM_RPC_URL || 'https://testnet.asentum.com';
 const ADDRESS = String(process.env.ASEFLIP_CONTRACT_ADDRESS || '').trim();
 const KEY_JSON = String(process.env.ASEFLIP_KEEPER_KEYSTORE_JSON || '').trim();
 const FROM_BLOCK = Number(process.env.ASEFLIP_KEEPER_FROM_BLOCK || '0');
-const RANGE = Math.min(10000, Math.max(100, Number(process.env.ASEFLIP_KEEPER_LOG_RANGE || '9000')));
+const RANGE = Math.min(2000, Math.max(100, Number(process.env.ASEFLIP_KEEPER_LOG_RANGE || '1000')));
 const CHECK_LIMIT = Math.max(1, Number(process.env.ASEFLIP_KEEPER_MAX_CHECKS || '250'));
 const SETTLE_LIMIT = Math.max(1, Number(process.env.ASEFLIP_KEEPER_MAX_SETTLES || '20'));
 const STATE_FILE = path.resolve(ROOT, process.env.ASEFLIP_KEEPER_STATE_FILE || '.keeper-state/keeper-state.json');
@@ -39,13 +39,25 @@ async function saveState(state) {
   await rename(temp, STATE_FILE);
 }
 async function scanRange(contract, fromBlock, toBlock) {
-  const groups = await Promise.all(EVENTS.map(async (name) => {
-    const result = await contract.getEvents(name, { fromBlock, toBlock });
-    const logs = Array.isArray(result) ? result : result && Array.isArray(result.logs) ? result.logs : null;
-    assert(logs, 'SDK did not return an event array for ' + name);
-    return logs.map((log) => ({ eventName: name, log }));
-  }));
-  return groups.flat();
+  const events = [];
+  // Query one event type at a time and keep ranges small to avoid gateway timeouts.
+  for (const name of EVENTS) {
+    console.info(JSON.stringify({ event: 'event_scan_start', name, fromBlock, toBlock }));
+    try {
+      const result = await contract.getEvents(name, { fromBlock, toBlock });
+      const logs = Array.isArray(result) ? result : result && Array.isArray(result.logs) ? result.logs : null;
+      assert(logs, 'SDK did not return an event array for ' + name);
+      events.push(...logs.map((log) => ({ eventName: name, log })));
+      console.info(JSON.stringify({ event: 'event_scan_ok', name, fromBlock, toBlock, count: logs.length }));
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: 'event_scan_failed', name, fromBlock, toBlock,
+        message: String(error?.message || error).slice(0, 300),
+      }));
+      throw error;
+    }
+  }
+  return events;
 }
 async function scanHistory(contract, state, finalized) {
   let from = Number(state.lastScannedBlock) + 1;
