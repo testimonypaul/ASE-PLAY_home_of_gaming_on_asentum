@@ -1562,6 +1562,9 @@ export default function WormholeCity({
   const [chainPractice, setChainPractice] = useState(null);
   const [activeChainMatchId, setActiveChainMatchId] = useState('');
   const [chainMatch, setChainMatch] = useState(null);
+  const [arenaRooms, setArenaRooms] = useState([]);
+  const [arenaRoomsStatus, setArenaRoomsStatus] = useState('checking');
+  const arenaRoomsRefreshBusyRef = useRef(false);
   const [scoreSubmitStatus, setScoreSubmitStatus] = useState('idle');
   const [claimStatus, setClaimStatus] = useState('idle');
   const chainRoundStartedRef = useRef('');
@@ -2012,6 +2015,76 @@ export default function WormholeCity({
     return match;
   }, [activeChainMatchId, readChain]);
 
+  const refreshArenaRooms = useCallback(async () => {
+    if (!contractConfigured || arenaRoomsRefreshBusyRef.current) return;
+    arenaRoomsRefreshBusyRef.current = true;
+    setArenaRoomsStatus((current) => current === 'ready' ? 'ready' : 'checking');
+    try {
+      // Discover the shared waiting lobby and recent matches through existing public views.
+      const [latestValue, openLobby] = await Promise.all([
+        readChain('getLatestMatchId').catch(() => null),
+        readChain('getOpenLobby').catch(() => null),
+      ]);
+      const latest = Number(latestValue || 0);
+      const openLobbyId = String(openLobby?.id ?? '').trim();
+      const ids = [];
+      if (Number.isSafeInteger(latest) && latest > 0) {
+        for (let id = latest; id >= Math.max(1, latest - 23); id -= 1) ids.push(String(id));
+      }
+      if (/^[1-9][0-9]*$/.test(openLobbyId) && !ids.includes(openLobbyId)) ids.unshift(openLobbyId);
+
+      const found = [];
+      for (let offset = 0; offset < ids.length; offset += 6) {
+        const batch = await Promise.all(ids.slice(offset, offset + 6).map(async (id) => {
+          try { return { id, match: await readChain('getMatchResult', [id]) }; }
+          catch { return { id, match: null }; }
+        }));
+        found.push(...batch);
+      }
+
+      const roomsById = new Map();
+      for (const item of found) {
+        if (!item.match || typeof item.match !== 'object') continue;
+        const phase = String(item.match.phase || item.match.status || '').toLowerCase();
+        if (!['lobby', 'playing', 'submitting'].includes(phase)) continue;
+        roomsById.set(item.id, {
+          id: item.id,
+          phase,
+          players: Array.isArray(item.match.players) ? item.match.players : [],
+          minPlayers: Math.max(1, Number(item.match.minP || MIN_LOBBY_PLAYERS)),
+          lobbyEndsAt: Number(item.match.lobbyEndsAt || 0),
+          endsAt: Number(item.match.endsAt || 0),
+          isOpenLobby: item.id === openLobbyId && phase === 'lobby',
+        });
+      }
+
+      // Preserve the current open room if its detailed result is briefly behind the RPC node.
+      if (/^[1-9][0-9]*$/.test(openLobbyId) && !roomsById.has(openLobbyId) && openLobby && typeof openLobby === 'object') {
+        roomsById.set(openLobbyId, {
+          id: openLobbyId,
+          phase: 'lobby',
+          players: Array.isArray(openLobby.players) ? openLobby.players : [],
+          minPlayers: Math.max(1, Number(openLobby.minP || MIN_LOBBY_PLAYERS)),
+          lobbyEndsAt: Number(openLobby.lobbyEndsAt || 0),
+          endsAt: Number(openLobby.endsAt || 0),
+          isOpenLobby: true,
+        });
+      }
+
+      const rooms = [...roomsById.values()].sort((a, b) => {
+        if (a.isOpenLobby !== b.isOpenLobby) return a.isOpenLobby ? -1 : 1;
+        return Number(b.id) - Number(a.id);
+      });
+      setArenaRooms(rooms.slice(0, 8));
+      setArenaRoomsStatus('ready');
+    } catch (error) {
+      console.warn('Could not refresh Wormhole City arena rooms:', error);
+      setArenaRoomsStatus('error');
+    } finally {
+      arenaRoomsRefreshBusyRef.current = false;
+    }
+  }, [contractConfigured, readChain]);
+
   const startPractice = useCallback(async () => {
     // A saved payment must never block a manual retry. We first read the on-chain credit
     // and only send startPractice when that credit is confirmed.
@@ -2443,6 +2516,15 @@ export default function WormholeCity({
   }, [chainContractReady, screen, refreshOnchainLeaderboard]);
 
   useEffect(() => {
+    if (!chainContractReady || screen !== 'menu') return undefined;
+    let cancelled = false;
+    const loadRooms = () => { if (!cancelled) void refreshArenaRooms(); };
+    loadRooms();
+    const timer = window.setInterval(loadRooms, 20000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [chainContractReady, screen, refreshArenaRooms]);
+
+  useEffect(() => {
     if (!chainContractReady || !walletConnected || !liveWalletAddress) return undefined;
     let cancelled = false;
     const restore = async () => {
@@ -2836,6 +2918,62 @@ export default function WormholeCity({
               {!contractConfigured && <button type="button" className="wh-menu-secondary" onClick={beginLocalPreviewOnly}>FREE LOCAL MOVEMENT TEST · NO ASE</button>}
             </div>
             {pendingPracticePayment && <p className="wh-payment-status" role="status">{walletConnected && liveWalletAddress && sameAddress(pendingPracticePayment.address, liveWalletAddress) ? 'Your previous practice payment is being checked. If its credit is available, select RESUME PRACTICE to approve the zero-ASE session start. No new payment will be taken.' : `Reconnect ${shortAddress(pendingPracticePayment.address)} to resume your practice. No new payment is needed.`}</p>}
+            <section className="wh-room-browser" aria-label="Live Wormhole City arena rooms">
+              <div className="wh-room-browser-head">
+                <div>
+                  <small>LIVE MATCHMAKING</small>
+                  <h3>ARENA ROOM BROWSER</h3>
+                  <p>See who is waiting and which arenas are already underway.</p>
+                </div>
+                <button type="button" onClick={() => void refreshArenaRooms()} disabled={!chainContractReady || arenaRoomsStatus === 'checking'}>↻ REFRESH</button>
+              </div>
+              {arenaRoomsStatus === 'checking' && arenaRooms.length === 0 ? (
+                <p className="wh-room-browser-empty">Checking live rooms on Asentum…</p>
+              ) : arenaRoomsStatus === 'error' && arenaRooms.length === 0 ? (
+                <p className="wh-room-browser-empty">Live rooms could not be loaded. Check your connection and refresh.</p>
+              ) : arenaRooms.length === 0 ? (
+                <p className="wh-room-browser-empty">No active arenas yet. Join the lobby above to open or join the shared waiting room.</p>
+              ) : (
+                <div className="wh-room-list">
+                  {arenaRooms.map((room) => {
+                    const isWaiting = room.phase === 'lobby';
+                    const isJoinable = room.isOpenLobby && isWaiting && room.players.length < Number(chainPolicy?.maximumPlayers || 16);
+                    const seconds = isWaiting
+                      ? Math.max(0, Math.ceil(room.lobbyEndsAt - Date.now() / 1000))
+                      : Math.max(0, Math.ceil(room.endsAt - Date.now() / 1000));
+                    const stateLabel = isWaiting ? 'WAITING FOR PLAYERS' : room.phase === 'playing' ? 'MATCH IN PROGRESS' : 'SCORES SUBMITTING';
+                    return (
+                      <article className={`wh-room-card${isJoinable ? ' is-open' : ''}`} key={room.id}>
+                        <div className="wh-room-card-top">
+                          <div><strong>ARENA #{room.id}</strong><span className={`wh-room-state${isWaiting ? ' is-waiting' : ''}`}>{stateLabel}</span></div>
+                          <b>{isWaiting ? `STARTS IN ${formatTime(seconds)}` : seconds > 0 ? `${formatTime(seconds)} LEFT` : 'ENDING'}</b>
+                        </div>
+                        <div className="wh-room-facts">
+                          <div><small>PLAYERS</small><strong>{room.players.length}/{Number(chainPolicy?.maximumPlayers || 16)}</strong></div>
+                          <div><small>ENTRY</small><strong>{chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE</strong></div>
+                          <div><small>MINIMUM</small><strong>{room.minPlayers} players</strong></div>
+                        </div>
+                        <div className="wh-room-players">
+                          {room.players.slice(0, 4).map((address) => (
+                            <span key={address}>{sameAddress(address, liveWalletAddress) ? `${playerName.trim() || 'You'} · YOU` : shortAddress(address)}</span>
+                          ))}
+                          {room.players.length > 4 && <span>+{room.players.length - 4} more</span>}
+                          {room.players.length === 0 && <span>Waiting for the first player</span>}
+                        </div>
+                        {isJoinable ? (
+                          <button type="button" className="wh-room-join" disabled={!chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment)} onClick={joinLobby}>
+                            {walletConnected ? `JOIN OPEN ROOM · ${chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE` : 'CONNECT TO JOIN OPEN ROOM'}
+                          </button>
+                        ) : (
+                          <div className="wh-room-closed">{isWaiting ? 'OPEN ROOM FULL · JOINING CLOSED' : 'THIS MATCH HAS ALREADY STARTED · JOINING CLOSED'}</div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+              <p className="wh-room-browser-note">The current contract has one shared waiting lobby. Matches already in progress are shown for visibility; new players join the open lobby, not a running match.</p>
+            </section>
             <div className="wh-entry-notice"><strong>HOW TO PLAY</strong><span>Practice: {chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE · 2-minute round · no prize. Your best score is saved on this device.</span><span>Arena: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE per player · minimum {chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS} players · lobby {formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} · 2-minute match.</span><span>Prize split: the match winner receives 50% of the entry pool; the remaining 50% is the house share.</span></div>
             <div className="wh-map-card">
               <div className="wh-map-art"><img src="/cartoon-town-map.webp" alt="Cartoon Town map preview" loading="eager" /><span>MAP 01</span></div>
