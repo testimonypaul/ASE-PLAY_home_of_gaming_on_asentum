@@ -409,3 +409,114 @@
 .wh-room-closed{padding:8px;border:1px solid rgba(125,177,194,.12);border-radius:7px;color:#7f9eaa;background:rgba(8,22,32,.45);font-size:8px;font-weight:950;text-align:center;letter-spacing:.06em}
 .wh-room-browser-note{color:#6f929f;font-size:8px;line-height:1.5}
 @media(max-width:640px){.wh-room-browser{padding:11px}.wh-room-browser-head h3{font-size:12px}.wh-room-card-top{align-items:flex-start}.wh-room-facts strong{font-size:10px}}
+
+
+/* On-chain competitive participant strip shown throughout each paid arena match. */
+.wh-arena-live-roster {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 9px 12px;
+  color: #e7f8fb;
+  background: linear-gradient(90deg, #081923, #102b39);
+  border-bottom: 1px solid rgba(91, 219, 244, 0.22);
+}
+.wh-arena-live-roster-head {
+  display: grid;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+.wh-arena-live-roster-head strong {
+  color: #dff9ff;
+  font-size: 9px;
+  font-weight: 1000;
+  letter-spacing: 0.12em;
+}
+.wh-arena-live-roster-head span {
+  color: #72d9ed;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+.wh-arena-live-roster-list {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 1px 0 3px;
+  scrollbar-width: thin;
+}
+.wh-arena-live-player {
+  display: grid;
+  grid-template-columns: 7px minmax(0, auto) auto;
+  align-items: center;
+  gap: 3px 6px;
+  flex: 0 0 auto;
+  min-width: 112px;
+  padding: 6px 8px;
+  border: 1px solid rgba(153, 190, 207, 0.16);
+  border-radius: 9px;
+  background: rgba(5, 14, 25, 0.68);
+}
+.wh-arena-live-player.is-local {
+  border-color: rgba(83, 225, 180, 0.44);
+  background: rgba(17, 80, 69, 0.32);
+}
+.wh-arena-live-player-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7e9bad;
+}
+.wh-arena-live-player.is-local .wh-arena-live-player-dot {
+  background: #67efc0;
+  box-shadow: 0 0 8px rgba(103, 239, 192, 0.72);
+}
+.wh-arena-live-player-name {
+  overflow: hidden;
+  color: #e7f8fb;
+  font-size: 9px;
+  font-weight: 850;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wh-arena-live-player code {
+  grid-column: 2 / 4;
+  color: #8ca9b7;
+  font-size: 8px;
+  white-space: nowrap;
+}
+.wh-arena-live-player b {
+  grid-column: 3;
+  grid-row: 1;
+  color: #91c6d3;
+  font-size: 7px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.wh-arena-live-player.is-local b { color: #78edc6; }
+.wh-arena-roster-empty {
+  color: #93aeb9;
+  font-size: 9px;
+}
+.wh-arena-live-roster > small {
+  flex: 0 0 auto;
+  max-width: 160px;
+  color: #7e9aa8;
+  font-size: 8px;
+  line-height: 1.35;
+}
+@media (max-width: 800px) {
+  .wh-arena-live-roster { flex-wrap: wrap; gap: 7px 10px; }
+  .wh-arena-live-roster-list { flex-basis: 100%; order: 2; }
+  .wh-arena-live-roster > small { margin-left: auto; max-width: 125px; text-align: right; }
+}
+@media (max-width: 480px) {
+  .wh-arena-live-roster { padding: 8px; }
+  .wh-arena-live-roster-head strong { font-size: 8px; }
+  .wh-arena-live-player { min-width: 104px; }
+  .wh-arena-live-roster > small { flex-basis: 100%; max-width: none; margin: 0; text-align: left; }
+}
