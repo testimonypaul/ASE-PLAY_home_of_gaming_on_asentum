@@ -2635,7 +2635,7 @@ export default function WormholeCity({
   }, [contractConfigured, refreshChainProfile]);
 
   useEffect(() => {
-    if (!chainContractReady || screen !== 'menu') return undefined;
+    if (!chainContractReady || screen !== 'lobby') return undefined;
     void refreshOnchainLeaderboard();
     const timer = window.setInterval(() => { void refreshOnchainLeaderboard(); }, 90000);
     return () => window.clearInterval(timer);
@@ -3036,6 +3036,20 @@ export default function WormholeCity({
             <div><small>TREASURY SHARE</small><strong>50% of pool</strong><span>Retained by the house</span></div>
           </div>
           <div className="wh-pool-example"><strong>THIS MATCH POOL</strong><div><span>Total entry pool</span><b>{chainMatch?.totalPotASE || '0'} ASE</b></div><div><span>Winner's 50% share</span><b>{chainMatch?.prizeASE || (Number(chainMatch?.totalPotASE || 0) / 2).toString()} ASE</b></div><div><span>Treasury's 50% share</span><b>{chainMatch?.houseASE || (Number(chainMatch?.totalPotASE || 0) / 2).toString()} ASE</b></div></div>
+            <section className="wh-weekly-panel" aria-label="Competitive lobby leaderboards">
+              <div className="wh-weekly-panel-head"><div><small>COMPETITIVE ARENA ONLY</small><h3>WORMHOLE CITY RECORDS</h3></div><span>ON-CHAIN V12</span></div>
+              <div className="wh-record-boards">
+                <div className="wh-record-board">
+                  <strong>THIS WEEK · TOP 3</strong>
+                  {weeklyTop3.length ? <div className="wh-weekly-entries">{weeklyTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? 'No competitive scores recorded this week yet.' : 'Connect to the V12 contract to load official records.'}</p>}
+                </div>
+                <div className="wh-record-board">
+                  <strong>ALL-TIME · TOP 3</strong>
+                  {allTimeTop3.length ? <div className="wh-weekly-entries">{allTimeTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? 'No all-time records yet.' : 'Available after V12 is deployed.'}</p>}
+                </div>
+              </div>
+              <p className="wh-weekly-disclaimer">Only completed paid competitive lobby matches qualify. Practice and free local previews are excluded. Weekly records are grouped by UTC week; all-time records stay until a higher qualifying score replaces them. Names and scores are stored on-chain with the match ID and record time.</p>
+            </section>
           
           {chainError && !pendingPracticePayment && <div className="wh-chain-error" role="alert">{playerFacingError(chainError)}</div>}
           <div className="wh-menu-actions">
@@ -3168,20 +3182,7 @@ export default function WormholeCity({
               <div className="wh-map-art"><img src="/cartoon-town-map.webp" alt="Cartoon Town map preview" loading="eager" /><span>MAP 01</span></div>
               <div className="wh-map-meta"><strong>Cartoon Town · Tree-Lined Coast</strong><small>Colourful city blocks · tree-lined streets · pocket parks<br />Coastal map · 2-minute rounds · 4 practice rivals</small></div>
             </div>
-            <section className="wh-weekly-panel" aria-label="Competitive lobby leaderboards">
-              <div className="wh-weekly-panel-head"><div><small>COMPETITIVE ARENA ONLY</small><h3>WORMHOLE CITY RECORDS</h3></div><span>ON-CHAIN V12</span></div>
-              <div className="wh-record-boards">
-                <div className="wh-record-board">
-                  <strong>THIS WEEK · TOP 3</strong>
-                  {weeklyTop3.length ? <div className="wh-weekly-entries">{weeklyTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? 'No competitive scores recorded this week yet.' : 'Connect to the V12 contract to load official records.'}</p>}
-                </div>
-                <div className="wh-record-board">
-                  <strong>ALL-TIME · TOP 3</strong>
-                  {allTimeTop3.length ? <div className="wh-weekly-entries">{allTimeTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? 'No all-time records yet.' : 'Available after V12 is deployed.'}</p>}
-                </div>
-              </div>
-              <p className="wh-weekly-disclaimer">Only completed paid competitive lobby matches qualify. Practice and free local previews are excluded. Weekly records are grouped by UTC week; all-time records stay until a higher qualifying score replaces them. Names and scores are stored on-chain with the match ID and record time.</p>
-            </section>
+
             <div className="wh-personal-best"><span>YOUR PRACTICE PERSONAL BEST</span><strong>{currentPracticeBest.toLocaleString()}</strong><small>Saved on this device · keep playing to beat your best.</small></div>
             <div className="wh-menu-utility">
               <div><label htmlFor="wh-graphics">GRAPHICS QUALITY</label><select id="wh-graphics" className="wh-quality-select" value={graphicsQuality} onChange={(event) => setGraphicsQuality(event.target.value)}><option>High</option><option>Medium</option><option>Low</option></select></div>
