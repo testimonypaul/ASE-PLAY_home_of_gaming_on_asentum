@@ -17,6 +17,30 @@ const STATE_FILE = path.resolve(ROOT, process.env.ASEFLIP_KEEPER_STATE_FILE || '
 const EVENTS = ['FlipPlayed', 'FlipSettled', 'FlipAutoSettled', 'FlipRefunded'];
 
 function assert(ok, message) { if (!ok) throw new Error(message); }
+
+const RETRYABLE = /\\b(429|500|502|503|504)\\b|ECONNRESET|ETIMEDOUT|ECONNREFUSED|fetch failed|network|operation was aborted/i;
+const MIN_EVENT_RANGE = 100;
+
+function isRetryableRpcError(error) {
+  return RETRYABLE.test(String(error?.message || error));
+}
+
+async function withRetry(fn, { stage = 'rpc', tries = 6, baseMs = 1000 } = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (attempt >= tries || !isRetryableRpcError(error)) throw error;
+      const wait = baseMs * (2 ** (attempt - 1)) + Math.floor(Math.random() * 500);
+      console.warn(JSON.stringify({
+        event: 'rpc_retry', stage, attempt, wait,
+        message: String(error?.message || error).slice(0, 160),
+      }));
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+}
+
 function big(value, label) {
   try { return BigInt(String(value)); }
   catch { throw new Error('Invalid ' + label + ' returned by chain'); }
@@ -40,11 +64,15 @@ async function saveState(state) {
 }
 async function scanRange(contract, fromBlock, toBlock) {
   const events = [];
-  // Query one event type at a time and keep ranges small to avoid gateway timeouts.
+  // Query one event type at a time. If a gateway repeatedly rejects a range,
+  // split it and retry the smaller ranges without advancing the checkpoint.
   for (const name of EVENTS) {
     console.info(JSON.stringify({ event: 'event_scan_start', name, fromBlock, toBlock }));
     try {
-      const result = await contract.getEvents(name, { fromBlock, toBlock });
+      const result = await withRetry(
+        () => contract.getEvents(name, { fromBlock, toBlock }),
+        { stage: 'getEvents:' + name },
+      );
       const logs = Array.isArray(result) ? result : result && Array.isArray(result.logs) ? result.logs : null;
       assert(logs, 'SDK did not return an event array for ' + name);
       events.push(...logs.map((log) => ({ eventName: name, log })));
@@ -54,23 +82,67 @@ async function scanRange(contract, fromBlock, toBlock) {
         event: 'event_scan_failed', name, fromBlock, toBlock,
         message: String(error?.message || error).slice(0, 300),
       }));
+      if (isRetryableRpcError(error) && toBlock - fromBlock + 1 > MIN_EVENT_RANGE) {
+        const mid = Math.floor((fromBlock + toBlock) / 2);
+        console.warn(JSON.stringify({ event: 'event_scan_split', name, fromBlock, toBlock, mid }));
+        const left = await scanSingleEventRange(contract, name, fromBlock, mid);
+        const right = await scanSingleEventRange(contract, name, mid + 1, toBlock);
+        events.push(...left, ...right);
+        continue;
+      }
       throw error;
     }
   }
   return events;
+}
+
+async function scanSingleEventRange(contract, name, fromBlock, toBlock) {
+  try {
+    const result = await withRetry(
+      () => contract.getEvents(name, { fromBlock, toBlock }),
+      { stage: 'getEvents:' + name },
+    );
+    const logs = Array.isArray(result) ? result : result && Array.isArray(result.logs) ? result.logs : null;
+    assert(logs, 'SDK did not return an event array for ' + name);
+    console.info(JSON.stringify({ event: 'event_scan_ok', name, fromBlock, toBlock, count: logs.length }));
+    return logs.map((log) => ({ eventName: name, log }));
+  } catch (error) {
+    if (isRetryableRpcError(error) && toBlock - fromBlock + 1 > MIN_EVENT_RANGE) {
+      const mid = Math.floor((fromBlock + toBlock) / 2);
+      console.warn(JSON.stringify({ event: 'event_scan_split', name, fromBlock, toBlock, mid }));
+      return [
+        ...await scanSingleEventRange(contract, name, fromBlock, mid),
+        ...await scanSingleEventRange(contract, name, mid + 1, toBlock),
+      ];
+    }
+    throw error;
+  }
 }
 async function scanHistory(contract, state, finalized) {
   let from = Number(state.lastScannedBlock) + 1;
   if (!Number.isSafeInteger(from) || from < FROM_BLOCK) from = FROM_BLOCK;
   while (from <= finalized) {
     const to = Math.min(finalized, from + RANGE - 1);
-    const events = await scanRange(contract, from, to);
+    let events;
+    try {
+      events = await scanRange(contract, from, to);
+    } catch (error) {
+      if (!isRetryableRpcError(error)) throw error;
+      await saveState(state);
+      console.warn(JSON.stringify({
+        event: 'temporary_rpc_outage_deferred',
+        from, to, lastScannedBlock: state.lastScannedBlock,
+        message: String(error?.message || error).slice(0, 200),
+      }));
+      return false;
+    }
     applyContractEvents(state, events);
     state.lastScannedBlock = to;
     await saveState(state);
     console.info(JSON.stringify({ event: 'scan', from, to, eventCount: events.length, pending: Object.keys(state.pending).length }));
     from = to + 1;
   }
+  return true;
 }
 async function main() {
   assert(ADDRESS, 'Missing ASEFLIP_CONTRACT_ADDRESS repository variable.');
@@ -111,7 +183,7 @@ async function main() {
   async function readRpcStage(stage, request) {
     console.info(JSON.stringify({ event: 'rpc_read_start', stage }));
     try {
-      const value = await request();
+      const value = await withRetry(request, { stage });
       console.info(JSON.stringify({ event: 'rpc_read_ok', stage }));
       return value;
     } catch (error) {
@@ -137,7 +209,11 @@ async function main() {
   const finalized = Number(heads.finalized);
   assert(Number.isSafeInteger(finalized), 'Invalid finalized block height.');
   const state = await readState();
-  await scanHistory(contract, state, finalized);
+  const historyComplete = await scanHistory(contract, state, finalized);
+  if (!historyComplete) {
+    console.warn(JSON.stringify({ event: 'keeper_deferred', reason: 'temporary_rpc_outage', dryRun: process.env.ASEFLIP_KEEPER_DRY_RUN !== 'false' }));
+    return;
+  }
 
   const chainPending = flips.reduce((sum, flip) => sum + big(flip.pendingCount || 0, 'pendingCount'), 0n);
   const eventPending = BigInt(Object.keys(state.pending).length);
@@ -165,7 +241,7 @@ async function main() {
     checked += 1;
     state.cursor = key;
     await saveState(state);
-    const play = await contract.view('getPlay', [item.flipId, item.playId]);
+    const play = await withRetry(() => contract.view('getPlay', [item.flipId, item.playId]), { stage: 'getPlay:' + key });
     if (!play || play.status === 'settled' || play.status === 'refunded') {
       delete state.pending[key];
       await saveState(state);
@@ -180,7 +256,7 @@ async function main() {
       continue;
     }
     if (item.txHash) {
-      const receipt = await client.getReceipt(item.txHash, { finalizedOnly: true });
+      const receipt = await withRetry(() => client.getReceipt(item.txHash, { finalizedOnly: true }), { stage: 'getReceipt:' + key });
       if (!receipt) continue;
       if (receipt.success !== true) {
         console.warn(JSON.stringify({ event: 'prior_settlement_failed', key, txHash: item.txHash }));
@@ -189,7 +265,7 @@ async function main() {
         await saveState(state);
         continue;
       }
-      const after = await contract.view('getPlay', [item.flipId, item.playId]);
+      const after = await withRetry(() => contract.view('getPlay', [item.flipId, item.playId]), { stage: 'getPlayAfter:' + key });
       if (after && (after.status === 'settled' || after.status === 'refunded')) {
         delete state.pending[key];
         confirmed += 1;
