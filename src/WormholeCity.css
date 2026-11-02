@@ -520,3 +520,15 @@
   .wh-arena-live-player { min-width: 104px; }
   .wh-arena-live-roster > small { flex-basis: 100%; max-width: none; margin: 0; text-align: left; }
 }
+
+
+/* Separate lobby-only record boards; practice scores never render here. */
+.wh-record-boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:8px}
+.wh-record-board{min-width:0;padding:10px;border:1px solid rgba(151,165,255,.14);border-radius:11px;background:rgba(5,12,26,.4)}
+.wh-record-board>strong{display:block;margin:0 0 8px;color:#b8c1ff;font-size:9px;font-weight:1000;letter-spacing:.1em}
+.wh-record-board .wh-weekly-entries{gap:5px}
+.wh-record-board .wh-weekly-entry{grid-template-columns:22px minmax(0,1fr) auto;padding:7px}
+.wh-record-board .wh-weekly-rank{width:20px;height:20px}
+.wh-record-board .wh-weekly-name{overflow-wrap:anywhere}
+@media(max-width:640px){.wh-record-boards{grid-template-columns:1fr}}
+
