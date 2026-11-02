@@ -128,7 +128,7 @@ function InfoModal({ onClose }) {
           <li><span className="font-bold text-white">Choose your stake and target multiplier.</span> The higher the target, the lower your win chance. Your ASE goes straight to the smart contract; the website does not need a game server.</li>
           <li><span className="font-bold text-white">Wait a few blocks.</span> The contract only allows the result to be drawn after a short delay.</li>
           <li><span className="font-bold text-white">Reveal the result.</span> You submit a second transaction to request settlement. Anyone can also call the permissionless settlement method once it is available.</li>
-          <li><span className="font-bold text-white">Fee on each completed play.</span> The fee is 1% of your stake on both wins and losses. Unresolved plays that are refunded do not pay a fee.</li>
+          <li><span className="font-bold text-white">Fee on each completed play.</span> The fee is 10% of your stake on both wins and losses. Unresolved plays that are refunded do not pay a fee.</li>
         </ol>
 
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-[11px] text-amber-200/90 leading-relaxed">
@@ -1372,7 +1372,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                     <span className="text-slate-400">Return to player:</span>
                     <span className="font-mono text-slate-200 font-bold">{shownMath.rtp.toFixed(2)}%</span>
                   </div>
-                  <p className="text-[10px] text-slate-500">The fee is 1% of your stake on both wins and losses. A full refund has no fee. You confirm two wallet transactions per round: stake, then settlement.</p>
+                  <p className="text-[10px] text-slate-500">The fee is 10% of your stake on both wins and losses. A full refund has no fee. You confirm two wallet transactions per round: stake, then settlement.</p>
                 </div>
               )}
             </div>
