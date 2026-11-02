@@ -355,7 +355,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
           </section>
 
           <section className="asecasino-overview" aria-label="Platform overview">
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon">▦</span><div><small>AVAILABLE NOW</small><strong>02 <span>games</span></strong></div></div>
+            <div className="asecasino-overview-item"><span className="asecasino-overview-icon">▦</span><div><small>AVAILABLE NOW</small><strong>03 <span>games</span></strong></div></div>
             <div className="asecasino-overview-item"><span className="asecasino-overview-icon violet">✧</span><div><small>IN DEVELOPMENT</small><strong>00 <span>games</span></strong></div></div>
             <div className="asecasino-overview-item"><span className="asecasino-overview-icon green">⌁</span><div><small>NETWORK</small><strong>Asentum <span>Testnet</span></strong></div></div>
           </section>
