@@ -5,7 +5,7 @@ import './WormholeCity.css';
 
 // Cartoon Town frontend connected to the deployed Wormhole City testnet contract when VITE_WORMHOLE_CITY_CONTRACT_ADDRESS is configured.
 const ROUND_SECONDS = 2 * 60;
-const LOBBY_COUNTDOWN_SECONDS = 60;
+const LOBBY_COUNTDOWN_SECONDS = 120;
 const PRACTICE_ENTRY_ASE = 5;
 const LOBBY_ENTRY_ASE = 10;
 const MIN_LOBBY_PLAYERS = 3;
@@ -1549,7 +1549,7 @@ export default function WormholeCity({
   const [roundMode, setRoundMode] = useState('practice');
   const [lobbySeconds, setLobbySeconds] = useState(LOBBY_COUNTDOWN_SECONDS);
   const [lobbyCountdownActive, setLobbyCountdownActive] = useState(false);
-  const [lobbyStatus, setLobbyStatus] = useState('Join the lobby preview to see the 60-second countdown.');
+  const [lobbyStatus, setLobbyStatus] = useState('Join the lobby preview to see the 2-minute countdown.');
   const [weeklyTop3, setWeeklyTop3] = useState(readWeeklyTop3);
   const [practiceBests, setPracticeBests] = useState(readPracticeBests);
   const [chainPolicy, setChainPolicy] = useState(null);
@@ -1621,7 +1621,7 @@ export default function WormholeCity({
     try { if (!id || window.sessionStorage.getItem(dismissedMatchStorageKey) === id) window.sessionStorage.removeItem(dismissedMatchStorageKey); } catch { /* session storage is optional */ }
   };
   const contractConfigured = Boolean(String(contractAddress || '').trim() && contract && typeof contract.view === 'function' && typeof contract.call === 'function');
-  const policyMatchesRequestedRules = Boolean(chainPolicy && chainPolicy.initialized === true && Number(chainPolicy.entryFeeASE) === LOBBY_ENTRY_ASE && Number(chainPolicy.practiceFeeASE) === PRACTICE_ENTRY_ASE && Number(chainPolicy.minimumPlayers) === MIN_LOBBY_PLAYERS);
+  const policyMatchesRequestedRules = Boolean(chainPolicy && chainPolicy.initialized === true && Number(chainPolicy.entryFeeASE) === LOBBY_ENTRY_ASE && Number(chainPolicy.practiceFeeASE) === PRACTICE_ENTRY_ASE && Number(chainPolicy.minimumPlayers) === MIN_LOBBY_PLAYERS && Number(chainPolicy.lobbySeconds) === LOBBY_COUNTDOWN_SECONDS && Number(chainPolicy.roundSeconds) === ROUND_SECONDS);
   const chainContractReady = contractConfigured && chainPolicy?.initialized === true;
   const chainBoostSupported = chainPolicy?.boostActivationMethod === 'activateBoost' && Number(chainPolicy?.boostDurationSeconds) === 30 && Number(chainPolicy?.boostSpeedMultiplier) === 2;
   // New entries are gated on policy + pause state; existing score/refund/prize actions must remain available if paused.
@@ -1760,8 +1760,10 @@ export default function WormholeCity({
 
       if (!profileSyncFailed) setChainError('');
       if (!policy?.initialized) setChainStatus('not-initialized');
-      else if (Number(policy.entryFeeASE) !== LOBBY_ENTRY_ASE || Number(policy.practiceFeeASE) !== PRACTICE_ENTRY_ASE || Number(policy.minimumPlayers) !== MIN_LOBBY_PLAYERS) setChainStatus('policy-mismatch');
-      else if (policy.paused) setChainStatus('paused');
+      else if (Number(policy.entryFeeASE) !== LOBBY_ENTRY_ASE || Number(policy.practiceFeeASE) !== PRACTICE_ENTRY_ASE || Number(policy.minimumPlayers) !== MIN_LOBBY_PLAYERS || Number(policy.lobbySeconds) !== LOBBY_COUNTDOWN_SECONDS || Number(policy.roundSeconds) !== ROUND_SECONDS) {
+        setChainStatus('policy-mismatch');
+        setChainError('Contract settings must be 10 ASE entry, 5 ASE practice, 3 minimum players, a 2-minute lobby and a 2-minute match. The contract owner can update the lobby timer below.');
+      } else if (policy.paused) setChainStatus('paused');
       else setChainStatus('ready');
       return policy;
     } catch (error) {
@@ -2098,6 +2100,7 @@ export default function WormholeCity({
         ? 'Wormhole City is not available right now. Please try again later.'
         : chainStatus === 'policy-mismatch'
           ? 'Game settings are being updated. No payment was taken.'
+          : chainStatus === 'policy-mismatch' ? 'Contract settings need to be updated before joining. No payment was taken.'
           : chainStatus === 'paused' ? 'The game is temporarily paused. No payment was taken.' : 'Preparing your game. No payment was taken.';
       setChainError(text); setMessage(text); return;
     }
@@ -2352,6 +2355,29 @@ export default function WormholeCity({
     const timer = window.setTimeout(() => { void recoverPaidPractice(); }, 250);
     return () => window.clearTimeout(timer);
   }, [pendingPracticePayment, walletConnected, liveWalletAddress, chainContractReady, chainBusy, contractAddress, recoverPaidPractice, practiceRecoveryTick]);
+
+  const setTwoMinuteLobby = useCallback(async () => {
+    if (!walletConnected) { openConnect(); setMessage('Connect the contract owner wallet to update the lobby timer.'); return; }
+    if (!chainContractReady) { setChainError('The Wormhole City contract is not ready for an admin update.'); return; }
+    if (!sameAddress(chainPolicy?.owner, liveWalletAddress)) {
+      setChainError('Only the Wormhole City contract owner can update the lobby timer.');
+      return;
+    }
+    try {
+      setMessage('Approve the zero-ASE admin update to set the lobby timer to 2 minutes…');
+      await sendChainTransaction('setLobbySeconds', ['120'], '0');
+      const updatedPolicy = await refreshChainProfile();
+      if (Number(updatedPolicy?.lobbySeconds) !== LOBBY_COUNTDOWN_SECONDS) {
+        throw new Error('The transaction completed, but the contract still does not report a 120-second lobby. Refresh the game status before joining.');
+      }
+      setMessage('Lobby timer updated to 2 minutes. Competitive match duration remains 2 minutes.');
+      setChainError('');
+    } catch (error) {
+      const text = String(error?.message || error);
+      setChainError(`Could not update the lobby timer: ${text}`);
+      setMessage('Lobby timer update was not confirmed. Check the wallet transaction before retrying.');
+    }
+  }, [walletConnected, openConnect, chainContractReady, chainPolicy?.owner, liveWalletAddress, sendChainTransaction, refreshChainProfile]);
 
   const joinLobby = useCallback(async () => {
     if (pendingPracticePayment) {
@@ -2832,7 +2858,7 @@ export default function WormholeCity({
       <style>{SHOP_STYLES}</style>
       <div className={`wh-chain-state ${chainStatus === 'ready' ? 'is-ready' : chainStatus === 'paused' ? 'is-warning' : 'is-error'}`}>
         <strong>{chainStatus === 'ready' ? 'WORMHOLE CITY READY' : chainStatus === 'paused' ? 'GAME TEMPORARILY PAUSED' : chainStatus === 'checking' ? 'PREPARING YOUR GAME…' : 'RECONNECTING TO WORMHOLE CITY…'}</strong>
-        <span>{chainStatus === 'ready' ? `Practice ${chainPolicy?.practiceFeeASE} ASE · arena ${chainPolicy?.entryFeeASE} ASE · minimum ${chainPolicy?.minimumPlayers} players` : chainStatus === 'paused' ? 'New entries are unavailable right now.' : 'Checking game status…'}</span>
+        <span>{chainStatus === 'ready' ? `Practice ${chainPolicy?.practiceFeeASE} ASE · arena ${chainPolicy?.entryFeeASE} ASE · minimum ${chainPolicy?.minimumPlayers} players` : chainStatus === 'paused' ? 'New entries are unavailable right now.' : chainStatus === 'policy-mismatch' ? 'Contract settings need the 2-minute lobby configuration.' : 'Checking game status…'}</span>
         <span>{walletConnected && liveWalletAddress ? `Wallet connected · ${shortAddress(liveWalletAddress)}` : 'Connect your wallet to play'}</span>
       </div>
       {chainError && !pendingPracticePayment && <div className="wh-chain-error wh-global-chain-error" role="alert"><span>{playerFacingError(chainError)}</span><button type="button" onClick={() => setChainError('')}>DISMISS</button></div>}
@@ -2853,6 +2879,28 @@ export default function WormholeCity({
         <div className="wormhole-stat"><span>SWALLOWED</span><strong>{hud.swallowed}</strong></div>
         <div className="wormhole-stat"><span>SIZE</span><strong>{hud.radius.toFixed(2)}x</strong></div>
       </div>}
+
+      {screen === 'game' && roundMode === 'lobby-chain' && <section className="wh-arena-live-roster" aria-label="Competitors in this match">
+        <div className="wh-arena-live-roster-head">
+          <strong>COMPETITORS IN THIS MATCH</strong>
+          <span>{chainPlayers.length} / {Number(chainPolicy?.maximumPlayers || 16)} CONFIRMED</span>
+        </div>
+        <div className="wh-arena-live-roster-list">
+          {chainPlayers.map((address, index) => {
+            const isLocal = sameAddress(address, liveWalletAddress);
+            return (
+              <div className={`wh-arena-live-player${isLocal ? ' is-local' : ''}`} key={address}>
+                <span className="wh-arena-live-player-dot" />
+                <span className="wh-arena-live-player-name">{isLocal ? (playerName.trim() || 'You') : `Opponent ${index + 1}`}</span>
+                <code>{shortAddress(address)}</code>
+                <b>{isLocal ? 'YOU' : 'IN MATCH'}</b>
+              </div>
+            );
+          })}
+          {chainPlayers.length === 0 && <span className="wh-arena-roster-empty">Waiting for the on-chain player list…</span>}
+        </div>
+        <small>Confirmed match participants. Live 3D movement sharing is not enabled yet.</small>
+      </section>}
 
       {screen === 'game' && roundMode === 'practice' && <div className="wh-practice-board" aria-label="Practice standings">
         <div className="wh-practice-board-title">PRACTICE STANDINGS <span>LOCAL TRAINING BOTS</span></div>
@@ -2942,7 +2990,8 @@ export default function WormholeCity({
             <input id="wh-player-name" className="wh-player-input" maxLength={18} value={playerName} onChange={(event) => setPlayerName(event.target.value)} placeholder="Enter a name" />
             <div className="wh-menu-actions">
               <button type="button" className="wh-menu-primary" disabled={!chainReady || chainBusy || currentMatchNeedsResolution} onClick={startPractice}>{chainBusy ? 'WAITING FOR WALLET…' : (pendingPracticePayment || chainPractice?.active === true || Number(chainPractice?.availableCredits ?? chainPractice?.credits ?? 0) > 0) ? 'RESUME PRACTICE' : `PLAY PRACTICE · ${chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE`} <span aria-hidden="true">→</span></button>
-              <button type="button" className="wh-menu-secondary" disabled={!chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment)} onClick={joinLobby}>JOIN LOBBY · {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE</button>
+              {chainContractReady && Number(chainPolicy?.lobbySeconds) !== LOBBY_COUNTDOWN_SECONDS && sameAddress(chainPolicy?.owner, liveWalletAddress) && <button type="button" className="wh-menu-secondary" disabled={chainBusy} onClick={setTwoMinuteLobby}>SET LOBBY TIMER TO 2 MINUTES · ADMIN</button>}
+            <button type="button" className="wh-menu-secondary" disabled={!chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment)} onClick={joinLobby}>JOIN LOBBY · {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE</button>
               <button type="button" className="wh-menu-secondary" onClick={() => setShopOpen(true)}>SHOP &amp; INVENTORY</button>
               {activeChainMatchId && ['lobby', 'playing', 'submitting', 'refunding', 'settled'].includes(chainPhase) && <button type="button" className="wh-menu-secondary" onClick={resumeActiveChainMatch}>RESUME MATCH #{activeChainMatchId}</button>}
               {!contractConfigured && <button type="button" className="wh-menu-secondary" onClick={beginLocalPreviewOnly}>FREE LOCAL MOVEMENT TEST · NO ASE</button>}
