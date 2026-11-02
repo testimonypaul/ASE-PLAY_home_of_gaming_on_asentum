@@ -18,7 +18,7 @@ const EVENTS = ['FlipPlayed', 'FlipSettled', 'FlipAutoSettled', 'FlipRefunded'];
 
 function assert(ok, message) { if (!ok) throw new Error(message); }
 
-const RETRYABLE = /\\b(429|500|502|503|504)\\b|ECONNRESET|ETIMEDOUT|ECONNREFUSED|fetch failed|network|operation was aborted/i;
+const RETRYABLE = /\b(429|500|502|503|504)\b|ECONNRESET|ETIMEDOUT|ECONNREFUSED|fetch failed|network|operation was aborted/i;
 const MIN_EVENT_RANGE = 100;
 
 function isRetryableRpcError(error) {
