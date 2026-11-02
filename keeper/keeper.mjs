@@ -68,8 +68,24 @@ async function main() {
   try { keys = JSON.parse(KEY_JSON); } catch { throw new Error('Keeper keystore secret is not valid JSON.'); }
   assert(typeof keys.secretKeyHex === 'string' && typeof keys.publicKeyHex === 'string', 'Keeper keystore needs secretKeyHex and publicKeyHex.');
 
-  const client = new AsentumClient(RPC);
-  const chainId = await client.getChainId();
+  // GitHub-hosted runners can see transient RPC/network blips. The SDK supports
+  // built-in retries for network errors, 429s and 5xx responses.
+  const client = new AsentumClient(RPC, { retries: 5, requestTimeoutMs: 60000 });
+  console.info(JSON.stringify({ event: 'rpc_connect_start', rpc: RPC, requestTimeoutMs: 60000, retries: 5 }));
+  let chainId;
+  try {
+    chainId = await client.getChainId();
+    console.info(JSON.stringify({ event: 'rpc_chain_connected', chainId: String(chainId) }));
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: 'rpc_connection_failed',
+      stage: 'getChainId',
+      name: error?.name || 'Error',
+      code: error?.code || null,
+      message: String(error?.message || error).slice(0, 300),
+    }));
+    throw error;
+  }
   assert(BigInt(chainId) === 1423n, 'Wrong network: expected Asentum testnet chain 1423; no transactions sent.');
   const wallet = AsentumWallet.fromSecretKey(
     client,
