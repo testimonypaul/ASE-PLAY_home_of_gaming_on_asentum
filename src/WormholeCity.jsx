@@ -1092,8 +1092,6 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
   const botRingRefs = useRef([]);
   const remoteGroupRefs = useRef({});
   const remoteRingRefs = useRef({});
-  const remoteSwallowCursorRef = useRef(0);
-  const localSwallowAckCursorRef = useRef(0);
   const localSwallowLedgerRef = useRef({});
   const networkSendElapsedRef = useRef(0);
   const bots = useMemo(() => PRACTICE_BOT_DEFS.map((bot, index) => ({ ...bot, active: true, radius: START_RADIUS, score: 0, swallowed: 0, targetX: bot.x, targetZ: bot.z, targetItemId: null, think: 0.2 + index * 0.17, isEating: false })), [resetToken]);
@@ -1138,8 +1136,8 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
     timeRef.current += delta;
     const data = player.current;
     const localAcks = localSwallowAcksRef?.current || [];
-    while (localSwallowAckCursorRef.current < localAcks.length) {
-      const ack = localAcks[localSwallowAckCursorRef.current++];
+    while (localAcks.length) {
+      const ack = localAcks.shift();
       const item = items.find((entry) => entry.id === ack.itemId);
       const ledger = localSwallowLedgerRef.current[ack.itemId];
       if (!item || !ledger) continue;
@@ -1171,8 +1169,8 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
     }
 
     const remoteEvents = remoteSwallowEventsRef?.current || [];
-    while (remoteSwallowCursorRef.current < remoteEvents.length) {
-      const event = remoteEvents[remoteSwallowCursorRef.current++];
+    while (remoteEvents.length) {
+      const event = remoteEvents.shift();
       const target = items.find((item) => item.id === event.itemId);
       if (!target) continue;
       if (event.rejected) {
@@ -1664,6 +1662,7 @@ export default function WormholeCity({
   const [allTimeTop3, setAllTimeTop3] = useState([]);
   const [liveCompetitors, setLiveCompetitors] = useState([]);
   const [realtimeStatus, setRealtimeStatus] = useState('not-configured');
+  const [realtimeReconnectTick, setRealtimeReconnectTick] = useState(0);
   const localSwallowAcksRef = useRef([]);
   const liveSocketRef = useRef(null);
   const livePlayersRef = useRef({});
@@ -1943,6 +1942,7 @@ export default function WormholeCity({
     }
 
     let cancelled = false;
+    let reconnectTimer = null;
     const endpoint = new URL(WORMHOLE_REALTIME_URL);
     if (endpoint.protocol === 'https:') endpoint.protocol = 'wss:';
     if (endpoint.protocol === 'http:') endpoint.protocol = 'ws:';
@@ -1987,15 +1987,19 @@ export default function WormholeCity({
     };
     socket.onerror = () => { if (!cancelled) setRealtimeStatus('error'); };
     socket.onclose = () => {
-      if (!cancelled) setRealtimeStatus('disconnected');
+      if (!cancelled) {
+        setRealtimeStatus('disconnected');
+        reconnectTimer = window.setTimeout(() => setRealtimeReconnectTick((tick) => tick + 1), 2000);
+      }
       if (liveSocketRef.current === socket) liveSocketRef.current = null;
     };
     return () => {
       cancelled = true;
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       try { socket.close(1000, 'Match view changed'); } catch { /* already closed */ }
       if (liveSocketRef.current === socket) liveSocketRef.current = null;
     };
-  }, [screen, roundMode, chainPhase, playing, isChainParticipant, liveWalletAddress, activeChainMatchId]);
+  }, [screen, roundMode, chainPhase, playing, isChainParticipant, liveWalletAddress, activeChainMatchId, realtimeReconnectTick]);
 
   useEffect(() => {
     try { window.localStorage.setItem(SHOP_STORAGE_KEY, JSON.stringify(customization)); } catch (error) {
