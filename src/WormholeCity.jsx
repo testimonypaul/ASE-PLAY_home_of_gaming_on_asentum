@@ -1943,9 +1943,17 @@ export default function WormholeCity({
 
     let cancelled = false;
     let reconnectTimer = null;
-    const endpoint = new URL(WORMHOLE_REALTIME_URL);
-    if (endpoint.protocol === 'https:') endpoint.protocol = 'wss:';
-    if (endpoint.protocol === 'http:') endpoint.protocol = 'ws:';
+    let endpoint;
+    try {
+      endpoint = new URL(WORMHOLE_REALTIME_URL);
+      if (endpoint.protocol === 'https:') endpoint.protocol = 'wss:';
+      if (endpoint.protocol === 'http:') endpoint.protocol = 'ws:';
+      if (!['wss:', 'ws:'].includes(endpoint.protocol)) throw new Error('Use a ws:// or wss:// realtime URL.');
+    } catch (error) {
+      setRealtimeStatus('error');
+      setChainError(`Invalid Wormhole real-time URL: ${String(error?.message || error)}`);
+      return undefined;
+    }
     endpoint.searchParams.set('matchId', String(activeChainMatchId));
     endpoint.searchParams.set('wallet', String(liveWalletAddress));
     const socket = new WebSocket(endpoint.toString());
