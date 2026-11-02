@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540">
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#020617"/><stop offset=".55" stop-color="#11113a"/><stop offset="1" stop-color="#090719"/></linearGradient>
+ <radialGradient id="blue"><stop stop-color="#67e8f9"/><stop offset=".55" stop-color="#0284c7"/><stop offset="1" stop-color="#082f49"/></radialGradient>
+ <radialGradient id="red"><stop stop-color="#fecaca"/><stop offset=".55" stop-color="#ef4444"/><stop offset="1" stop-color="#450a0a"/></radialGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="15" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <linearGradient id="edge" x2="1" y2="1"><stop stop-color="#38bdf8"/><stop offset=".5" stop-color="#a855f7"/><stop offset="1" stop-color="#fb7185"/></linearGradient>
+</defs>
+<rect width="960" height="540" fill="url(#bg)"/>
+<circle cx="490" cy="270" r="210" fill="#312e81" opacity=".16"/>
+<path d="M0 420Q250 320 480 460T960 370" fill="none" stroke="#38bdf8" opacity=".18" stroke-width="3"/>
+<g filter="url(#glow)" stroke="url(#edge)" stroke-width="8" stroke-linejoin="round">
+ <g transform="translate(95 220) rotate(-15 170 140)">
+  <path d="M35 65 185 5 320 78 170 145Z" fill="url(#blue)"/>
+  <path d="M35 65 170 145 170 290 35 210Z" fill="#061a3c"/>
+  <path d="M170 145 320 78 320 225 170 290Z" fill="#0b102e"/>
+  <g fill="#f8fafc" stroke="none"><ellipse cx="95" cy="55" rx="20" ry="11" transform="rotate(-25 95 55)"/><ellipse cx="160" cy="28" rx="20" ry="11" transform="rotate(-25 160 28)"/><ellipse cx="225" cy="58" rx="20" ry="11" transform="rotate(25 225 58)"/><ellipse cx="95" cy="128" rx="20" ry="11" transform="rotate(28 95 128)"/><ellipse cx="95" cy="185" rx="20" ry="11" transform="rotate(28 95 185)"/><ellipse cx="95" cy="240" rx="20" ry="11" transform="rotate(28 95 240)"/></g>
+ </g>
+ <g transform="translate(410 65) rotate(13 190 190)">
+  <path d="M40 95 205 12 365 100 200 185Z" fill="url(#red)"/>
+  <path d="M40 95 200 185 200 370 40 280Z" fill="url(#blue)"/>
+  <path d="M200 185 365 100 365 285 200 370Z" fill="#130d2d"/>
+  <g fill="#fff" stroke="none"><ellipse cx="110" cy="65" rx="23" ry="14" transform="rotate(-27 110 65)"/><ellipse cx="205" cy="28" rx="23" ry="14" transform="rotate(27 205 28)"/><ellipse cx="290" cy="73" rx="23" ry="14" transform="rotate(27 290 73)"/><ellipse cx="100" cy="153" rx="23" ry="14" transform="rotate(27 100 153)"/><ellipse cx="100" cy="225" rx="23" ry="14" transform="rotate(27 100 225)"/><ellipse cx="100" cy="295" rx="23" ry="14" transform="rotate(27 100 295)"/><ellipse cx="280" cy="165" rx="23" ry="14" transform="rotate(-27 280 165)"/><ellipse cx="280" cy="240" rx="23" ry="14" transform="rotate(-27 280 240)"/></g>
+ </g>
+</g>
+</svg>
