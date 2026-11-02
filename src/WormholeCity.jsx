@@ -1139,7 +1139,23 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
     while (remoteSwallowCursorRef.current < remoteEvents.length) {
       const event = remoteEvents[remoteSwallowCursorRef.current++];
       const target = items.find((item) => item.id === event.itemId);
-      if (!target || !target.active) continue;
+      if (!target) continue;
+      if (event.rejected) {
+        target.active = true;
+        target.sinking = false;
+        target.sinkingBy = null;
+        target.sinkElapsed = 0;
+        if (target.group) {
+          target.group.visible = true;
+          target.group.position.x = target.x;
+          target.group.position.z = target.z;
+          target.group.position.y = 0;
+          target.group.rotation.set(0, 0, 0);
+          target.group.scale.setScalar(1);
+        }
+        continue;
+      }
+      if (!target.active) continue;
       if (event.silent) {
         target.active = false;
         target.sinking = false;
@@ -1904,6 +1920,8 @@ export default function WormholeCity({
         publishPlayers();
       } else if (message.type === 'swallow' && message.wallet && !sameAddress(message.wallet, liveWalletAddress)) {
         remoteSwallowEventsRef.current.push({ itemId: String(message.itemId), wallet: String(message.wallet).toLowerCase() });
+      } else if (message.type === 'swallow_result' && message.accepted === false) {
+        remoteSwallowEventsRef.current.push({ itemId: String(message.itemId), rejected: true });
       }
     };
     socket.onerror = () => { if (!cancelled) setRealtimeStatus('error'); };
