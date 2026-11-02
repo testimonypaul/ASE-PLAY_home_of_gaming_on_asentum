@@ -2516,13 +2516,18 @@ export default function WormholeCity({
   }, [chainContractReady, screen, refreshOnchainLeaderboard]);
 
   useEffect(() => {
-    if (!chainContractReady || screen !== 'menu') return undefined;
+    if (screen !== 'menu') return undefined;
+    if (!contractConfigured) {
+      setArenaRooms([]);
+      setArenaRoomsStatus('unavailable');
+      return undefined;
+    }
     let cancelled = false;
     const loadRooms = () => { if (!cancelled) void refreshArenaRooms(); };
     loadRooms();
     const timer = window.setInterval(loadRooms, 20000);
     return () => { cancelled = true; window.clearInterval(timer); };
-  }, [chainContractReady, screen, refreshArenaRooms]);
+  }, [contractConfigured, screen, refreshArenaRooms]);
 
   useEffect(() => {
     if (!chainContractReady || !walletConnected || !liveWalletAddress) return undefined;
@@ -2925,9 +2930,11 @@ export default function WormholeCity({
                   <h3>ARENA ROOM BROWSER</h3>
                   <p>See who is waiting and which arenas are already underway.</p>
                 </div>
-                <button type="button" onClick={() => void refreshArenaRooms()} disabled={!chainContractReady || arenaRoomsStatus === 'checking'}>↻ REFRESH</button>
+                <button type="button" onClick={() => void refreshArenaRooms()} disabled={!contractConfigured || arenaRoomsStatus === 'checking'}>↻ REFRESH</button>
               </div>
-              {arenaRoomsStatus === 'checking' && arenaRooms.length === 0 ? (
+              {arenaRoomsStatus === 'unavailable' ? (
+                <p className="wh-room-browser-empty">Live room discovery will appear when the Wormhole City contract is connected.</p>
+              ) : arenaRoomsStatus === 'checking' && arenaRooms.length === 0 ? (
                 <p className="wh-room-browser-empty">Checking live rooms on Asentum…</p>
               ) : arenaRoomsStatus === 'error' && arenaRooms.length === 0 ? (
                 <p className="wh-room-browser-empty">Live rooms could not be loaded. Check your connection and refresh.</p>
