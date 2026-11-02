@@ -212,7 +212,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
     {
       id: 'aseflip',
       title: 'ASE Flip',
-      preview: '/Ase_flip.png',
+      preview: '/aseflip-preview.webp',
       status: 'AVAILABLE',
       type: 'ASE-PLAY ORIGINAL',
       description: 'A quick native-ASE flip game. Choose your stake and target multiplier, then follow the on-chain round flow.',
@@ -222,8 +222,8 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
     {
       id: 'wormhole',
       title: 'Wormhole City',
-      preview: '/wormhole-city.png',
-      status: 'TESTNET BUILD',
+      preview: '/wormhole-city-preview.webp',
+      status: 'AVAILABLE',
       type: 'ASE-PLAY ORIGINAL',
       description: 'Play Cartoon Town. Practice costs 5 ASE; arena entries cost 10 ASE and require at least three players. Guide your wormhole, build your score, and compete for the winner’s share.',
       action: 'Open game',
@@ -233,7 +233,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
       id: 'minebet',
       title: 'Mine$Bet',
       preview: '/Minebet.png',
-      status: 'THIRD-PARTY GAME',
+      status: 'AVAILABLE',
       type: 'COMMUNITY GAME',
       description: 'A multiplayer game by the Mine$Bet team. Entry is 5 ASE per round. Supports desktop and mobile controls.',
       action: 'Play multiplayer',
@@ -366,7 +366,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
           <div className="asecasino-section-heading"><div><div className="asecasino-eyebrow">{page === 'casino' ? 'GAME CATALOGUE' : 'PICK YOUR GAME'}</div><h3 id="asecasino-games-title">{page === 'casino' ? 'All Games' : 'ASE-PLAY Originals'}</h3></div><span>{filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}</span></div>
           <div className="asecasino-game-grid">
             {filteredGames.map((game) => (
-              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : 'flip-card'}`} onClick={() => onNavigate(game.id)}>
+              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : game.id === 'minebet' ? 'minebet-card' : 'flip-card'}`} onClick={() => onNavigate(game.id)}>
                 <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : game.id === 'minebet' ? 'minebet-art' : 'flip-art'}`}>
                   <img
                     className="asecasino-game-preview"
@@ -375,7 +375,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
                     loading="lazy"
                     decoding="async"
                   />
-                  <span className={`asecasino-status-badge ${game.id === 'aseflip' || game.id === 'wormhole' ? 'badge-live' : 'badge-soon'}`}>{game.status}</span>
+                  <span className={`asecasino-status-badge ${game.status === 'AVAILABLE' ? 'badge-live' : 'badge-soon'}`}>{game.status}</span>
                 </div>
                 <div className="asecasino-game-info">
                   <div className="asecasino-game-title-row"><div><small>{game.type}</small><h4>{game.title}</h4></div><span className="asecasino-card-arrow">↗</span></div>
