@@ -155,7 +155,10 @@
 .asecasino-game-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .asecasino-game-card { overflow: hidden; min-width: 0; border: 1px solid #263146; border-radius: 17px; background: linear-gradient(180deg, #11192a, #0b1120); text-align: left; cursor: pointer; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
 .asecasino-game-card:hover { transform: translateY(-3px); border-color: #3d5978; box-shadow: 0 16px 40px rgba(0,0,0,.22); }
-.asecasino-game-art { position: relative; height: 154px; overflow: hidden; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid rgba(148,163,184,.09); }
+.asecasino-game-art { position: relative; height: auto; aspect-ratio: 16 / 9; overflow: hidden; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid rgba(148,163,184,.09); background: #080b17; }
+.asecasino-game-preview { object-fit: cover; object-position: center; }
+.minebet-art { background: radial-gradient(ellipse at 50% 35%, rgba(245,158,11,.18), transparent 58%), #130d08; }
+.asecasino-game-preview { position: absolute; inset: 0; z-index: 1; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .flip-art { background: radial-gradient(ellipse at 50% 50%, rgba(8,145,178,.22), transparent 40%), linear-gradient(135deg, #14213a, #0b1223 58%, #191633); }
 .flip-art::before { content: ''; position: absolute; inset: 0; opacity: .23; background-image: linear-gradient(rgba(125,211,252,.15) 1px, transparent 1px), linear-gradient(90deg, rgba(125,211,252,.15) 1px, transparent 1px); background-size: 24px 24px; transform: perspective(240px) rotateX(28deg) scale(1.3); }
 .asecasino-card-coin { z-index: 1; display: flex; justify-content: center; align-items: center; width: 84px; height: 84px; border: 5px solid #9ae7ff; border-radius: 50%; color: #f2ffff; background: radial-gradient(circle at 28% 25%, #9ef6ff, #238ebd 47%, #4b4d9b); box-shadow: 0 0 34px rgba(34,211,238,.25), inset 0 0 18px rgba(255,255,255,.34); transform: rotate(-14deg); }
