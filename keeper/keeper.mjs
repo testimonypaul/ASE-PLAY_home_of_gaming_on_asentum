@@ -94,11 +94,30 @@ async function main() {
   );
   const contract = new AsentumContract(client, ADDRESS);
   const signed = contract.connect(wallet);
-  const [heads, accounting, flips] = await Promise.all([
-    client.getHeads(),
-    contract.view('getAccounting', [], { blockTag: 'finalized' }),
-    contract.view('listFlips', [], { blockTag: 'finalized' }),
-  ]);
+  // Keep finalized-state reads sequential: sending three RPC requests at once
+  // can overload a gateway that is already returning intermittent 502s.
+  async function readRpcStage(stage, request) {
+    console.info(JSON.stringify({ event: 'rpc_read_start', stage }));
+    try {
+      const value = await request();
+      console.info(JSON.stringify({ event: 'rpc_read_ok', stage }));
+      return value;
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: 'rpc_read_failed',
+        stage,
+        name: error?.name || 'Error',
+        code: error?.code || null,
+        message: String(error?.message || error).slice(0, 300),
+      }));
+      throw error;
+    }
+  }
+  const heads = await readRpcStage('getHeads', () => client.getHeads());
+  const accounting = await readRpcStage('getAccounting', () =>
+    contract.view('getAccounting', [], { blockTag: 'finalized' }));
+  const flips = await readRpcStage('listFlips', () =>
+    contract.view('listFlips', [], { blockTag: 'finalized' }));
   assert(accounting && accounting.initialized === true, 'Contract is not initialized.');
   assert(accounting.invariantOk === true, 'Accounting invariant is not OK; keeper stopped without sending.');
   assert(big(accounting.autoSettleBlocks, 'autoSettleBlocks') > 0n, 'Auto-settlement is disabled in the contract.');
