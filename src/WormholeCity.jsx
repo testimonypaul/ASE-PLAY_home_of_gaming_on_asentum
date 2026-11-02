@@ -9,6 +9,7 @@ const LOBBY_COUNTDOWN_SECONDS = 120;
 const PRACTICE_ENTRY_ASE = 5;
 const LOBBY_ENTRY_ASE = 10;
 const MIN_LOBBY_PLAYERS = 3;
+const WORMHOLE_REALTIME_URL = String(import.meta.env.VITE_WORMHOLE_REALTIME_URL || '').trim();
 const PRACTICE_BEST_KEY = 'wormhole-city-practice-best-v1';
 const WORLD_EDGE = 65;
 const START_RADIUS = 0.72;
@@ -1082,12 +1083,17 @@ function RendererQuality({ quality }) {
   return null;
 }
 
-const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessage, touchInputRef, mouseInputRef, customization, speedBoostActive, showBots, graphicsQuality }) {
-  const items = useMemo(() => buildCity(resetToken + 2026), [resetToken]);
+const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ, playing, onStats, onMessage, onNetworkState, onSwallow, remoteSwallowEventsRef, livePlayers, livePlayersRef, localWalletAddress, touchInputRef, mouseInputRef, customization, speedBoostActive, showBots, graphicsQuality }) {
+  const citySeed = Number.isFinite(Number(worldSeed)) ? Number(worldSeed) : resetToken;
+  const items = useMemo(() => buildCity(citySeed + 2026), [citySeed]);
   const playerGroupRef = useRef(null);
   const playerRingRef = useRef(null);
   const botGroupRefs = useRef([]);
   const botRingRefs = useRef([]);
+  const remoteGroupRefs = useRef({});
+  const remoteRingRefs = useRef({});
+  const remoteSwallowCursorRef = useRef(0);
+  const networkSendElapsedRef = useRef(0);
   const bots = useMemo(() => PRACTICE_BOT_DEFS.map((bot, index) => ({ ...bot, active: true, radius: START_RADIUS, score: 0, swallowed: 0, targetX: bot.x, targetZ: bot.z, targetItemId: null, think: 0.2 + index * 0.17, isEating: false })), [resetToken]);
   const keysRef = useRef(new Set());
   const timeRef = useRef(0);
@@ -1097,7 +1103,7 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
   const mouseNdc = useMemo(() => new THREE.Vector2(), []);
   const cameraTarget = useMemo(() => new THREE.Vector3(), []);
   const desiredPosition = useMemo(() => new THREE.Vector3(), []);
-  const player = useRef({ x: -1.4, z: 1.4, radius: START_RADIUS, score: 0, swallowed: 0 });
+  const player = useRef({ x: Number(spawnX) || -1.4, z: Number(spawnZ) || 1.4, radius: START_RADIUS, score: 0, swallowed: 0 });
 
 
   useEffect(() => {
@@ -1129,6 +1135,33 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
     const delta = Math.min(rawDelta, 0.035);
     timeRef.current += delta;
     const data = player.current;
+    const remoteEvents = remoteSwallowEventsRef?.current || [];
+    while (remoteSwallowCursorRef.current < remoteEvents.length) {
+      const event = remoteEvents[remoteSwallowCursorRef.current++];
+      const target = items.find((item) => item.id === event.itemId);
+      if (!target || !target.active) continue;
+      if (event.silent) {
+        target.active = false;
+        target.sinking = false;
+        if (target.group) target.group.visible = false;
+      } else {
+        target.sinking = true;
+        target.sinkingBy = `remote:${String(event.wallet || '').toLowerCase()}`;
+        target.sinkElapsed = 0;
+        target.sinkStartX = target.x;
+        target.sinkStartZ = target.z;
+      }
+    }
+    const remoteStateMap = livePlayersRef?.current || {};
+    for (const [wallet, remote] of Object.entries(remoteStateMap)) {
+      const group = remoteGroupRefs.current[wallet];
+      if (!group || !remote || !Number.isFinite(Number(remote.x)) || !Number.isFinite(Number(remote.z))) continue;
+      group.position.x = Number(remote.x);
+      group.position.z = Number(remote.z);
+      group.scale.setScalar(Math.max(START_RADIUS, Number(remote.radius) || START_RADIUS));
+      const ring = remoteRingRefs.current[wallet];
+      if (ring && playing) ring.rotation.z = Math.sin(timeRef.current * 1.1) * 0.015;
+    }
     const keys = keysRef.current;
     let dx = 0;
     let dz = 0;
@@ -1319,6 +1352,13 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
       playerGroupRef.current.scale.setScalar(data.radius);
       if (playerRingRef.current && playing) playerRingRef.current.rotation.z = Math.sin(timeRef.current * 1.35) * 0.015;
     }
+    if (playing && !showBots && onNetworkState) {
+      networkSendElapsedRef.current += delta;
+      if (networkSendElapsedRef.current >= 0.1) {
+        networkSendElapsedRef.current = 0;
+        onNetworkState({ x: data.x, z: data.z, radius: data.radius, score: data.score, swallowed: data.swallowed, color: customization.color });
+      }
+    }
 
     // Distance culling: keep far-away city props in the world simulation but stop drawing them.
     // The radius is larger in High quality to avoid visible pop-in around the closer camera.
@@ -1336,8 +1376,10 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
       for (const item of items) {
         if (!item.active || !item.group) continue;
         if (item.sinking) {
-          const ownerBot = item.sinkingBy && item.sinkingBy !== 'player' ? bots.find((bot) => bot.id === item.sinkingBy) : null;
-          const sinkTarget = ownerBot || data;
+          const ownerBot = item.sinkingBy && !String(item.sinkingBy).startsWith('remote:') && item.sinkingBy !== 'player' ? bots.find((bot) => bot.id === item.sinkingBy) : null;
+          const remoteWallet = String(item.sinkingBy || '').startsWith('remote:') ? String(item.sinkingBy).slice(7) : '';
+          const ownerRemote = remoteWallet ? remoteStateMap[remoteWallet] : null;
+          const sinkTarget = ownerBot || ownerRemote || data;
           item.sinkElapsed += delta;
           const t = Math.min(1, item.sinkElapsed / 0.52);
           const ease = t * t * (3 - 2 * t);
@@ -1360,9 +1402,13 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
               ownerBot.isEating = false;
               ownerBot.targetItemId = null;
               ownerBot.think = 0;
+            } else if (ownerRemote) {
+              ownerRemote.radius = Math.min(4.8, ownerRemote.radius + item.gain * 0.85);
+              ownerRemote.score = Number(ownerRemote.score || 0) + item.points;
+              ownerRemote.swallowed = Number(ownerRemote.swallowed || 0) + 1;
             }
             onStats({ radius: data.radius, score: data.score, swallowed: data.swallowed, bots: bots.map(({ id, name, color, score, radius, swallowed, active }) => ({ id, name, color, score, radius, swallowed, active })) });
-            if (!ownerBot) onMessage(`${item.kind === 'lamp' ? 'Streetlight' : item.kind === 'car' ? 'Car' : item.kind === 'building' ? 'Building' : item.kind === 'railing' ? 'Iron railing' : item.kind === 'bin' ? 'Waste bin' : item.kind === 'tyre' ? 'Tyre' : item.kind === 'log' ? 'Wood log' : item.kind === 'house' || item.kind === 'bungalow' ? 'House' : item.kind === 'tree' ? 'Tree' : item.kind === 'person' ? 'Pedestrian' : item.kind === 'palm' ? 'Palm tree' : item.kind === 'rock' ? 'Rock' : 'Street prop'} swallowed! Keep growing.`);
+            if (!ownerBot && !ownerRemote) onMessage(`${item.kind === 'lamp' ? 'Streetlight' : item.kind === 'car' ? 'Car' : item.kind === 'building' ? 'Building' : item.kind === 'railing' ? 'Iron railing' : item.kind === 'bin' ? 'Waste bin' : item.kind === 'tyre' ? 'Tyre' : item.kind === 'log' ? 'Wood log' : item.kind === 'house' || item.kind === 'bungalow' ? 'House' : item.kind === 'tree' ? 'Tree' : item.kind === 'person' ? 'Pedestrian' : item.kind === 'palm' ? 'Palm tree' : item.kind === 'rock' ? 'Rock' : 'Street prop'} swallowed! Keep growing.`);
           }
           continue;
         }
@@ -1377,6 +1423,7 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
         if (distance <= captureDistance) {
           item.sinking = true;
           item.sinkingBy = 'player';
+          onSwallow?.(item.id);
           item.sinkElapsed = 0;
           item.sinkStartX = item.x;
           item.sinkStartZ = item.z;
@@ -1404,6 +1451,10 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
       {showBots && bots.map((bot, index) => bot.active ? (
         <Wormhole key={bot.id} color={bot.color} radius={bot.radius} groupRef={(node) => { botGroupRefs.current[index] = node; if (node) { node.position.x = bot.x; node.position.z = bot.z; node.scale.setScalar(bot.radius); } }} ringRef={(node) => { botRingRefs.current[index] = node; }} />
       ) : null)}
+      {!showBots && livePlayers.filter((entry) => !sameAddress(entry.wallet, localWalletAddress)).map((entry) => {
+        const key = String(entry.wallet || '').toLowerCase();
+        return <Wormhole key={key} color={entry.color || '#5bdbf4'} radius={Number(entry.radius) || START_RADIUS} groupRef={(node) => { if (node) remoteGroupRefs.current[key] = node; else delete remoteGroupRefs.current[key]; }} ringRef={(node) => { if (node) remoteRingRefs.current[key] = node; else delete remoteRingRefs.current[key]; }} />;
+      })}
       <Wormhole color={customization.color} radius={player.current.radius} groupRef={playerGroupRef} ringRef={playerRingRef} rimStyle={customization.rimStyle} />
     </>
   );
@@ -1536,6 +1587,11 @@ export default function WormholeCity({
   const [lobbyStatus, setLobbyStatus] = useState('Join the lobby preview to see the 2-minute countdown.');
   const [weeklyTop3, setWeeklyTop3] = useState([]);
   const [allTimeTop3, setAllTimeTop3] = useState([]);
+  const [liveCompetitors, setLiveCompetitors] = useState([]);
+  const [realtimeStatus, setRealtimeStatus] = useState('not-configured');
+  const liveSocketRef = useRef(null);
+  const livePlayersRef = useRef({});
+  const remoteSwallowEventsRef = useRef([]);
   const [practiceBests, setPracticeBests] = useState(readPracticeBests);
   const [chainPolicy, setChainPolicy] = useState(null);
   const [chainStatus, setChainStatus] = useState('checking');
@@ -1613,6 +1669,10 @@ export default function WormholeCity({
   const chainReady = chainStatus === 'ready' && chainContractReady && policyMatchesRequestedRules && chainPolicy?.paused !== true;
   const chainPhase = String(chainMatch?.phase || chainMatch?.status || '');
   const chainPlayers = Array.isArray(chainMatch?.players) ? chainMatch.players : [];
+  const localPlayerIndex = Math.max(0, chainPlayers.findIndex((address) => sameAddress(address, liveWalletAddress)));
+  const spawnAngle = (localPlayerIndex / Math.max(chainPlayers.length, MIN_LOBBY_PLAYERS)) * Math.PI * 2;
+  const competitiveSpawnX = roundMode === 'lobby-chain' ? Math.cos(spawnAngle) * 9 : -1.4;
+  const competitiveSpawnZ = roundMode === 'lobby-chain' ? Math.sin(spawnAngle) * 9 : 1.4;
   const walletHasSubmittedScore = Boolean(liveWalletAddress && Object.keys(chainMatch?.runs || {}).some((address) => sameAddress(address, liveWalletAddress)));
   const isChainParticipant = Boolean(liveWalletAddress && chainPlayers.some((address) => sameAddress(address, liveWalletAddress)));
   const isChainWinner = Boolean(chainMatch?.winner && liveWalletAddress && sameAddress(chainMatch.winner, liveWalletAddress));
@@ -1777,6 +1837,86 @@ export default function WormholeCity({
       console.warn('Could not read Wormhole City V12 leaderboards:', error);
     }
   }, [contractConfigured, readChain]);
+
+  const sendArenaState = useCallback((state) => {
+    const socket = liveSocketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    try { socket.send(JSON.stringify({ type: 'state', ...state, name: String(playerName.trim() || 'Player').slice(0, 18) })); } catch { /* transient network failures are handled by reconnect */ }
+  }, [playerName]);
+
+  const sendArenaSwallow = useCallback((itemId) => {
+    const socket = liveSocketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    try { socket.send(JSON.stringify({ type: 'swallow', itemId: String(itemId) })); } catch { /* visual event is best-effort */ }
+  }, []);
+
+  useEffect(() => {
+    const canConnect = Boolean(WORMHOLE_REALTIME_URL && screen === 'game' && roundMode === 'lobby-chain'
+      && chainPhase === 'playing' && playing && isChainParticipant && liveWalletAddress && activeChainMatchId);
+    if (!canConnect) {
+      if (liveSocketRef.current) {
+        try { liveSocketRef.current.close(1000, 'Match not active'); } catch { /* already closed */ }
+        liveSocketRef.current = null;
+      }
+      livePlayersRef.current = {};
+      remoteSwallowEventsRef.current = [];
+      setLiveCompetitors([]);
+      setRealtimeStatus(WORMHOLE_REALTIME_URL ? 'waiting' : 'not-configured');
+      return undefined;
+    }
+
+    let cancelled = false;
+    const endpoint = new URL(WORMHOLE_REALTIME_URL);
+    if (endpoint.protocol === 'https:') endpoint.protocol = 'wss:';
+    if (endpoint.protocol === 'http:') endpoint.protocol = 'ws:';
+    endpoint.searchParams.set('matchId', String(activeChainMatchId));
+    endpoint.searchParams.set('wallet', String(liveWalletAddress));
+    const socket = new WebSocket(endpoint.toString());
+    liveSocketRef.current = socket;
+    setRealtimeStatus('connecting');
+
+    const publishPlayers = () => setLiveCompetitors(Object.values(livePlayersRef.current));
+    socket.onopen = () => { if (!cancelled) setRealtimeStatus('connected'); };
+    socket.onmessage = (event) => {
+      if (cancelled) return;
+      let message;
+      try { message = JSON.parse(event.data); } catch { return; }
+      if (message.type === 'snapshot') {
+        const map = {};
+        for (const player of Array.isArray(message.players) ? message.players : []) {
+          if (!player?.wallet || sameAddress(player.wallet, liveWalletAddress)) continue;
+          map[String(player.wallet).toLowerCase()] = player;
+        }
+        livePlayersRef.current = map;
+        for (const itemId of Array.isArray(message.swallowedItemIds) ? message.swallowedItemIds : []) {
+          remoteSwallowEventsRef.current.push({ itemId: String(itemId), wallet: '', silent: true });
+        }
+        publishPlayers();
+      } else if (message.type === 'state' && message.player?.wallet) {
+        const wallet = String(message.player.wallet).toLowerCase();
+        if (wallet !== String(liveWalletAddress).toLowerCase()) {
+          const wasKnown = Boolean(livePlayersRef.current[wallet]);
+          livePlayersRef.current[wallet] = message.player;
+          if (!wasKnown) publishPlayers();
+        }
+      } else if (message.type === 'presence' && message.action === 'left' && message.wallet) {
+        delete livePlayersRef.current[String(message.wallet).toLowerCase()];
+        publishPlayers();
+      } else if (message.type === 'swallow' && message.wallet && !sameAddress(message.wallet, liveWalletAddress)) {
+        remoteSwallowEventsRef.current.push({ itemId: String(message.itemId), wallet: String(message.wallet).toLowerCase() });
+      }
+    };
+    socket.onerror = () => { if (!cancelled) setRealtimeStatus('error'); };
+    socket.onclose = () => {
+      if (!cancelled) setRealtimeStatus('disconnected');
+      if (liveSocketRef.current === socket) liveSocketRef.current = null;
+    };
+    return () => {
+      cancelled = true;
+      try { socket.close(1000, 'Match view changed'); } catch { /* already closed */ }
+      if (liveSocketRef.current === socket) liveSocketRef.current = null;
+    };
+  }, [screen, roundMode, chainPhase, playing, isChainParticipant, liveWalletAddress, activeChainMatchId]);
 
   useEffect(() => {
     try { window.localStorage.setItem(SHOP_STORAGE_KEY, JSON.stringify(customization)); } catch (error) {
@@ -2840,7 +2980,7 @@ export default function WormholeCity({
           })}
           {chainPlayers.length === 0 && <span className="wh-arena-roster-empty">Waiting for the on-chain player list…</span>}
         </div>
-        <small>Confirmed match participants. Live 3D movement sharing is not enabled yet.</small>
+        <small>{realtimeStatus === 'connected' ? `REAL-TIME SYNC · ${liveCompetitors.length + 1} PLAYERS IN CITY` : realtimeStatus === 'not-configured' ? '3D opponent sync needs the Wormhole realtime service URL.' : realtimeStatus === 'connecting' ? 'Connecting competitors to the same live city…' : realtimeStatus === 'error' ? 'Live opponent connection failed. The contract match remains active.' : 'Waiting for the real-time match connection…'}</small>
       </section>}
 
       {screen === 'game' && roundMode === 'practice' && <div className="wh-practice-board" aria-label="Practice standings">
@@ -2918,6 +3058,15 @@ export default function WormholeCity({
               speedBoostActive={speedBoostActive}
               showBots={roundMode === 'practice'}
               graphicsQuality={graphicsQuality}
+              worldSeed={roundMode === 'lobby-chain' ? (Number(activeChainMatchId) || 1) : resetToken}
+              spawnX={competitiveSpawnX}
+              spawnZ={competitiveSpawnZ}
+              onNetworkState={sendArenaState}
+              onSwallow={sendArenaSwallow}
+              remoteSwallowEventsRef={remoteSwallowEventsRef}
+              livePlayers={liveCompetitors}
+              livePlayersRef={livePlayersRef}
+              localWalletAddress={liveWalletAddress}
             />
           </Suspense>
         </Canvas>
