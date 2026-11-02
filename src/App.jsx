@@ -1107,13 +1107,18 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       />
 
       <header className="asecasino-header relative z-30 border-b border-slate-900/80 bg-[#070914] px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
-        <div className="flex items-center space-x-3">
+        <button
+          type="button"
+          onClick={() => navigateTo('lobby')}
+          aria-label="Go to ASE-PLAY home"
+          className="flex items-center space-x-3 text-left"
+        >
           <img src="/ase-play-logo-icon.png" alt="ASE-PLAY logo" width="44" height="47" style={{ height: 44, width: 'auto', flexShrink: 0 }} />
-          <div>
-            <h1 className="font-black tracking-[0.08em] text-lg text-white leading-none">ASE-PLAY</h1>
-            <p className="text-[10px] text-indigo-400 font-semibold tracking-widest uppercase mt-1">The Home of Gaming on Asentum</p>
-          </div>
-        </div>
+          <span>
+            <span className="block font-black tracking-[0.08em] text-lg text-white leading-none">ASE-PLAY</span>
+            <span className="block text-[10px] text-indigo-400 font-semibold tracking-widest uppercase mt-1">The Home of Gaming on Asentum</span>
+          </span>
+        </button>
         <div className="flex items-center space-x-2 sm:space-x-3">
           {(activePage !== 'lobby' && activePage !== 'casino') && <button type="button" onClick={() => navigateTo('lobby')} className="rounded-xl border border-slate-700 px-3 py-2 text-[10px] font-extrabold text-slate-200 transition hover:border-cyan-400 hover:text-cyan-200">← Lobby</button>}
           <div className="bg-[#0e1024] border border-slate-800/80 px-3 sm:px-4 py-2 rounded-xl flex items-center space-x-2 text-xs shadow-inner">
