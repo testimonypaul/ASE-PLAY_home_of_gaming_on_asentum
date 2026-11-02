@@ -1563,6 +1563,7 @@ export default function WormholeCity({
   const [activeChainMatchId, setActiveChainMatchId] = useState('');
   const [chainMatch, setChainMatch] = useState(null);
   const [arenaRooms, setArenaRooms] = useState([]);
+  const [roomClockNowMs, setRoomClockNowMs] = useState(() => Date.now());
   const [arenaRoomsStatus, setArenaRoomsStatus] = useState('checking');
   const arenaRoomsRefreshBusyRef = useRef(false);
   const [scoreSubmitStatus, setScoreSubmitStatus] = useState('idle');
@@ -2529,6 +2530,30 @@ export default function WormholeCity({
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [contractConfigured, screen, refreshArenaRooms]);
 
+  // Drive room countdown labels from the absolute on-chain deadline, not by decrementing
+  // a counter. Align updates to the next wall-clock second and resync when the tab returns.
+  useEffect(() => {
+    if (screen !== 'menu') return undefined;
+    let timer = null;
+    const tick = () => {
+      const now = Date.now();
+      setRoomClockNowMs(now);
+      timer = window.setTimeout(tick, 1000 - (now % 1000) + 5);
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        if (timer !== null) window.clearTimeout(timer);
+        tick();
+      }
+    };
+    tick();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [screen]);
+
   useEffect(() => {
     if (!chainContractReady || !walletConnected || !liveWalletAddress) return undefined;
     let cancelled = false;
@@ -2946,8 +2971,8 @@ export default function WormholeCity({
                     const isWaiting = room.phase === 'lobby';
                     const isJoinable = room.isOpenLobby && isWaiting && room.players.length < Number(chainPolicy?.maximumPlayers || 16);
                     const seconds = isWaiting
-                      ? Math.max(0, Math.ceil(room.lobbyEndsAt - Date.now() / 1000))
-                      : Math.max(0, Math.ceil(room.endsAt - Date.now() / 1000));
+                      ? Math.max(0, Math.ceil(room.lobbyEndsAt - roomClockNowMs / 1000))
+                      : Math.max(0, Math.ceil(room.endsAt - roomClockNowMs / 1000));
                     const stateLabel = isWaiting ? 'WAITING FOR PLAYERS' : room.phase === 'playing' ? 'MATCH IN PROGRESS' : 'SCORES SUBMITTING';
                     return (
                       <article className={`wh-room-card${isJoinable ? ' is-open' : ''}`} key={room.id}>
