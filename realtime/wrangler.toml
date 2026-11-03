@@ -1,0 +1,15 @@
+name = "wormhole-city-realtime"
+main = "worker.js"
+compatibility_date = "2026-11-02"
+
+[[durable_objects.bindings]]
+name = "MATCH_ROOMS"
+class_name = "MatchRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MatchRoom"]
+
+[vars]
+# Preview-only origin. Add production domains only after security hardening.
+ALLOWED_ORIGINS = "https://feature-wormhole-city-rebuil.aseflipgame.pages.dev"
