@@ -2784,12 +2784,12 @@ export default function WormholeCity({
       let storedId = '';
       try { storedId = window.localStorage.getItem(walletMatchStorageKey) || ''; } catch { /* storage is optional */ }
       if (!storedId || !/^[1-9][0-9]*$/.test(storedId)) return;
-      // The player deliberately chose Main Menu for this match in this tab/session.
-      if (isMatchDismissed(storedId)) return;
       try {
         const match = await readChain('getMatchResult', [storedId]);
         if (cancelled || !Array.isArray(match?.players) || !match.players.some((address) => sameAddress(address, liveWalletAddress))) return;
         const phase = String(match.phase || match.status || '');
+        // Hiding an active lobby must never hide a later on-chain refund or unclaimed prize.
+        if (isMatchDismissed(storedId) && !['refunding', 'settled'].includes(phase)) return;
         setActiveChainMatchId(storedId);
         setChainMatch(match);
         setRoundMode('lobby-chain');
@@ -2872,9 +2872,8 @@ export default function WormholeCity({
           setScoreSubmitStatus((current) => current === 'idle' ? 'submitted' : current);
           if (chainLastLeaderboardRefreshRef.current !== String(activeChainMatchId)) { chainLastLeaderboardRefreshRef.current = String(activeChainMatchId); void refreshOnchainLeaderboard(); }
         } else if (phase === 'refunding') {
-          // A claimed refund is final for this browser session. Do not let the poller
-          // force the user back into the refund screen after they navigate to the menu.
-          if (claimStatus !== 'claimed' && !playerDismissedMatch) {
+          // Main Menu only hides an active lobby. An available on-chain refund must always be recoverable.
+          if (claimStatus !== 'claimed') {
             setPlaying(false); setLobbyCountdownActive(false); setRoundMode('lobby-chain');
             setLobbyStatus(`Match #${activeChainMatchId} did not reach ${MIN_LOBBY_PLAYERS} players or did not produce a score. Each entrant can claim their entry refund.`);
             if (screen !== 'lobby') setScreen('lobby');
