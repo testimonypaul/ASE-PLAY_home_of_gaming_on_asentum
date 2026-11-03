@@ -1632,7 +1632,7 @@ export default function WormholeCity({
   const chainContractReady = contractConfigured && chainPolicy?.initialized === true;
   const chainBoostSupported = chainPolicy?.boostActivationMethod === 'activateBoost' && Number(chainPolicy?.boostDurationSeconds) === 30 && Number(chainPolicy?.boostSpeedMultiplier) === 2;
   const ownedZoomOptics = [2, ...(Array.isArray(chainInventory?.optics) ? chainInventory.optics.map(Number).filter((level) => level === 4 || level === 8) : [])];
-  const chainOpticsSupported = chainPolicy?.opticPurchaseMethod === 'buyOptic' && Array.isArray(chainInventory?.optics);
+  const chainOpticsSupported = chainPolicy?.opticPurchaseMethod === 'buyOptic';
   const ownedZoomOpticsKey = ownedZoomOptics.join(',');
   // New entries are gated on policy + pause state; existing score/refund/prize actions must remain available if paused.
   const chainReady = chainStatus === 'ready' && chainContractReady && policyMatchesRequestedRules && chainPolicy?.paused !== true;
@@ -2666,8 +2666,13 @@ export default function WormholeCity({
       setMessage('4× and 8× optics will unlock when the V12 contract adds optic inventory and purchases. No payment was taken.');
       return;
     }
-    if (!chainReady || !walletConnected || !liveWalletAddress) {
-      setMessage('Connect a ready wallet to purchase this optic. No payment was taken.');
+    if (!walletConnected || !liveWalletAddress) {
+      openConnect();
+      setMessage('Connect your wallet, then select the optic again. No payment was taken.');
+      return;
+    }
+    if (!chainReady) {
+      setMessage('The contract is not ready for optic purchases. No payment was taken.');
       return;
     }
     try {
