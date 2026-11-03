@@ -2086,9 +2086,10 @@ export default function WormholeCity({
     resetInputs();
   }, [resetInputs]);
 
-  const resolveJoinedMatchId = useCallback(async (receipt) => {
+  const resolveJoinedMatchId = useCallback(async (receipt, preferredId = '') => {
     const candidates = [];
     const addCandidate = (value) => { const id = String(value ?? '').trim(); if (/^[1-9][0-9]*$/.test(id) && !candidates.includes(id)) candidates.push(id); };
+    addCandidate(preferredId);
     addCandidate(receipt?.returnValue);
     addCandidate(receipt?.result?.returnValue);
     const events = [...(Array.isArray(receipt?.events) ? receipt.events : []), ...(Array.isArray(receipt?.logs) ? receipt.logs : []), ...(Array.isArray(receipt?.result?.events) ? receipt.result.events : [])];
@@ -2623,8 +2624,14 @@ export default function WormholeCity({
     if (!walletConnected) { openConnect(); setMessage('Connect your wallet and press Join Lobby again.'); return; }
     setMessage(`Approve ${chainPolicy.entryFeeASE} ASE to join the shared lobby…`);
     try {
+      const openLobbyBeforeEntry = await readChain('getOpenLobby').catch(() => null);
+      let anticipatedMatchId = String(openLobbyBeforeEntry?.id || '');
+      if (!/^[1-9][0-9]*$/.test(anticipatedMatchId)) {
+        const latestBeforeEntry = Number(await readChain('getLatestMatchId').catch(() => 0)) || 0;
+        anticipatedMatchId = String(Math.max(0, Math.trunc(latestBeforeEntry)) + 1);
+      }
       const { receipt } = await sendChainTransaction('joinMatch', [], String(chainPolicy.entryFeeWei || toWei(LOBBY_ENTRY_ASE)));
-      const resolved = await resolveJoinedMatchId(receipt);
+      const resolved = await resolveJoinedMatchId(receipt, anticipatedMatchId);
       const id = String(resolved.id);
       const match = resolved.match;
       setActiveChainMatchId(id);
@@ -2656,7 +2663,7 @@ export default function WormholeCity({
     setChainError('');
     try {
       // v7 is explicitly claimed-score/testnet mode: proof is accepted but not validated by this contract.
-      await sendChainTransaction('submitScore', [id, String(Math.max(0, Math.min(1000000, Math.trunc(Number(hud.score) || 0)))), ''], '0');
+      await sendChainTransaction('submitScore', [id, String(Math.max(0, Math.min(1000000, Math.trunc(Number(hud.score) || 0)))), String(playerName.trim() || 'Player').slice(0, 18)], '0');
       setScoreSubmitStatus('submitted');
       setMessage(`Score ${Math.max(0, Math.trunc(Number(hud.score) || 0)).toLocaleString()} submitted for match #${id}. Waiting for the result.`);
       try { window.localStorage.removeItem(`${MATCH_SCORE_STORAGE_PREFIX}${id}:${String(liveWalletAddress).toLowerCase()}`); } catch { /* storage is optional */ }
@@ -3090,6 +3097,25 @@ export default function WormholeCity({
         <div className="wormhole-stat"><span>SIZE</span><strong>{hud.radius.toFixed(2)}x</strong></div>
       </div>}
 
+      {screen === 'game' && roundMode === 'lobby-chain' && <section className="wh-arena-live-roster" aria-label="Competitors in this match">
+        <div className="wh-arena-live-roster-head">
+          <strong>PLAYERS IN THIS ARENA</strong>
+          <span>{chainPlayers.length} / {Number(chainPolicy?.maximumPlayers || 16)}</span>
+        </div>
+        <div className="wh-arena-live-roster-list">
+          {chainPlayers.map((address, index) => {
+            const local = sameAddress(address, liveWalletAddress);
+            const profile = liveCompetitors.find((player) => sameAddress(player.wallet, address));
+            return <div className={`wh-arena-live-player${local ? ' is-local' : profile ? ' is-live' : ''}`} key={address}>
+              <span className="wh-arena-live-player-dot" />
+              <span className="wh-arena-live-player-name">{local ? (playerName.trim() || 'You') : (profile?.name || 'Connecting…')}</span>
+              <b>{local ? 'YOU' : profile ? 'LIVE' : 'JOINED'}</b>
+            </div>;
+          })}
+        </div>
+        <small>{realtimeStatus === 'connected' ? 'LIVE MULTIPLAYER SYNC' : realtimeStatus === 'not-configured' ? 'REAL-TIME SERVICE NOT CONFIGURED' : realtimeStatus === 'error' || realtimeStatus === 'disconnected' ? 'RECONNECTING TO LIVE ARENA…' : 'CONNECTING TO LIVE ARENA…'}</small>
+      </section>}
+
       {screen === 'game' && roundMode === 'practice' && <div className="wh-practice-board" aria-label="Practice standings">
         <div className="wh-practice-board-title">PRACTICE STANDINGS <span>LOCAL TRAINING BOTS</span></div>
         {[{ id: 'player', name: playerName.trim() || 'You', color: customization.color, score: hud.score, player: true }, ...(hud.bots || [])].sort((a, b) => b.score - a.score).map((entry, index) => (
@@ -3113,7 +3139,11 @@ export default function WormholeCity({
           <div className="wh-player-slots" aria-label="Arena players">
             <div className="wh-player-slots-head"><strong>PLAYERS IN LOBBY</strong><span>{chainPlayers.length} / {Number(chainPolicy?.maximumPlayers || 16)} joined · {Number(chainMatch?.minP || chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS)} minimum</span></div>
             <div className="wh-player-slot-list">
-              {chainPlayers.slice(0, 16).map((address, index) => <div className={`wh-player-slot${sameAddress(address, liveWalletAddress) ? ' is-local' : ''}`} key={`${address}-${index}`}><span className="wh-slot-dot" />{sameAddress(address, liveWalletAddress) ? (playerName.trim() || 'You') : shortAddress(address)}<b>{sameAddress(address, liveWalletAddress) ? 'YOU' : 'PLAYER JOINED'}</b></div>)}
+              {chainPlayers.slice(0, 16).map((address, index) => {
+                const local = sameAddress(address, liveWalletAddress);
+                const profile = liveCompetitors.find((player) => sameAddress(player.wallet, address));
+                return <div className={`wh-player-slot${local ? ' is-local' : ''}`} key={`${address}-${index}`}><span className="wh-slot-dot" />{local ? (playerName.trim() || 'You') : (profile?.name || 'Connecting…')}<b>{local ? 'YOU' : profile ? 'JOINED' : 'SYNCING NAME'}</b></div>;
+              })}
               {Array.from({ length: Math.max(0, Number(chainMatch?.minP || chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS) - chainPlayers.length) }, (_, index) => <div className="wh-player-slot is-waiting" key={`waiting-${index}`}><span className="wh-slot-dot" />Waiting for player {chainPlayers.length + index + 1}<b>MINIMUM REQUIRED</b></div>)}
             </div>
             <p>{lobbyStatus}</p>
@@ -3166,6 +3196,9 @@ export default function WormholeCity({
             <Arena
               key={resetToken}
               resetToken={resetToken}
+              worldSeed={roundMode === 'lobby-chain' ? (Number(activeChainMatchId) || 1) : resetToken}
+              spawnX={competitiveSpawnX}
+              spawnZ={competitiveSpawnZ}
               playing={isPlaying}
               onStats={updateStats}
               onMessage={updateMessage}
@@ -3176,6 +3209,13 @@ export default function WormholeCity({
               showBots={roundMode === 'practice'}
               graphicsQuality={graphicsQuality}
               zoomOptic={zoomOptic}
+              onNetworkState={sendArenaState}
+              onSwallow={sendArenaSwallow}
+              remoteSwallowEventsRef={remoteSwallowEventsRef}
+              localSwallowAcksRef={localSwallowAcksRef}
+              livePlayers={liveCompetitors}
+              livePlayersRef={livePlayersRef}
+              localWalletAddress={liveWalletAddress}
             />
           </Suspense>
         </Canvas>
@@ -3195,6 +3235,38 @@ export default function WormholeCity({
               {!contractConfigured && <button type="button" className="wh-menu-secondary" onClick={beginLocalPreviewOnly}>FREE LOCAL MOVEMENT TEST · NO ASE</button>}
             </div>
             {pendingPracticePayment && <p className="wh-payment-status" role="status">{walletConnected && liveWalletAddress && sameAddress(pendingPracticePayment.address, liveWalletAddress) ? 'Your previous practice payment is being checked. If its credit is available, select RESUME PRACTICE to approve the zero-ASE session start. No new payment will be taken.' : `Reconnect ${shortAddress(pendingPracticePayment.address)} to resume your practice. No new payment is needed.`}</p>}
+            <section className="wh-room-browser" aria-label="Live Wormhole City arena rooms">
+              <div className="wh-room-browser-head">
+                <div><small>LIVE MATCHMAKING</small><h3>ARENA ROOM</h3><p>Join the existing shared countdown. Everyone in this room starts together.</p></div>
+                <button type="button" onClick={() => void refreshArenaRooms()} disabled={arenaRoomsStatus === 'checking'}>↻ REFRESH</button>
+              </div>
+              {arenaRoomsStatus === 'error' && arenaRooms.length === 0 ? (
+                <p className="wh-room-browser-empty">Could not load the open arena. Check your connection and refresh.</p>
+              ) : arenaRooms.length === 0 ? (
+                <p className="wh-room-browser-empty">{arenaRoomsStatus === 'checking' ? 'Checking the live arena…' : 'No open arena yet. Join to create the next shared room.'}</p>
+              ) : arenaRooms.map((room) => {
+                const seconds = Math.max(0, Math.ceil(Number(room.lobbyEndsAt || 0) - roomClockNowMs / 1000));
+                return <article className="wh-room-card is-open" key={room.id}>
+                  <div className="wh-room-card-top"><div><strong>OPEN ARENA</strong><span className="wh-room-state is-waiting">WAITING FOR PLAYERS</span></div><b>STARTS IN {formatTime(seconds)}</b></div>
+                  <div className="wh-room-facts">
+                    <div><small>PLAYERS</small><strong>{room.players.length}/16</strong></div>
+                    <div><small>ENTRY</small><strong>{chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE</strong></div>
+                    <div><small>MINIMUM</small><strong>{room.minPlayers} players</strong></div>
+                  </div>
+                  <div className="wh-room-players">
+                    {room.players.map((address) => {
+                      const local = sameAddress(address, liveWalletAddress);
+                      const profile = liveCompetitors.find((player) => sameAddress(player.wallet, address));
+                      return <span key={address}>{local ? (playerName.trim() || 'You') : (profile?.name || 'Connecting…')}</span>;
+                    })}
+                  </div>
+                  <button type="button" className="wh-room-join" disabled={!chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment) || !room.isOpenLobby} onClick={joinLobby}>
+                    {walletConnected ? `JOIN THIS ROOM · ${chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE` : 'CONNECT WALLET TO JOIN'}
+                  </button>
+                </article>;
+              })}
+              <p className="wh-room-browser-note">V12 uses one shared waiting lobby at a time. Joining this room does not create a separate countdown.</p>
+            </section>
             <div className="wh-entry-notice"><strong>PREVIEW TESTING</strong><span>Practice: {chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE · 2-minute round · no prize. Your best score is saved on this device.</span><span>Arena: <strong>PREVIEW LOBBY OPEN</strong> · testnet competitive entries are enabled for this preview only. Entry fee: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE.</span><span>Zoom Optics: 2×, 4× and 8× are unlocked free for preview testing. No optic purchase payment will be taken.</span></div>
             <div className="wh-map-card">
               <div className="wh-map-art"><img src="/cartoon-town-map.webp" alt="Cartoon Town map preview" loading="eager" /><span>MAP 01</span></div>
@@ -3227,9 +3299,9 @@ export default function WormholeCity({
                 <small>When time expires, the highest submitted score wins the 50% prize. Entrants who did not submit are excluded. If nobody submits, the contract makes entry refunds available.</small>
               </div>}
               {chainPhase === 'settled' ? <>
-                <div className="wh-chain-winner"><span>MATCH WINNER</span><strong>{isChainWinner ? `${playerName.trim() || 'You'} (YOU)` : shortAddress(chainMatch?.winner)}</strong></div>
+                <div className="wh-chain-winner"><span>MATCH WINNER</span><strong>{isChainWinner ? `${playerName.trim() || 'You'} (YOU)` : (Object.entries(chainMatch?.runs || {}).find(([wallet]) => sameAddress(wallet, chainMatch?.winner))?.[1]?.n || 'Winner')}</strong></div>
                 <div className="wh-pool-example"><div><span>Total lobby pool</span><b>{chainMatch?.totalPotASE || '0'} ASE</b></div><div><span>Winner prize (50%)</span><b>{chainMatch?.prizeASE || '0'} ASE</b></div><div><span>Treasury share (50%)</span><b>{chainMatch?.houseASE || '0'} ASE</b></div><div><span>Scores submitted</span><b>{Number(chainMatch?.submitted || Object.keys(chainMatch?.runs || {}).length)}/{chainPlayers.length}</b></div></div>
-                <div className="wh-match-score-list"><div className="wh-match-score-heading">MATCH SCORES</div>{Object.entries(chainMatch?.runs || {}).sort((a, b) => Number(b[1]?.s ?? b[1]?.score ?? 0) - Number(a[1]?.s ?? a[1]?.score ?? 0)).map(([address, record], index) => <div className={sameAddress(address, chainMatch?.winner) ? 'is-match-winner' : ''} key={address}><span>{index + 1}. {sameAddress(address, liveWalletAddress) ? `${playerName.trim() || 'You'} (YOU)` : shortAddress(address)}</span><strong>{Number(record?.s ?? record?.score ?? 0).toLocaleString()}</strong></div>)}</div>
+                <div className="wh-match-score-list"><div className="wh-match-score-heading">MATCH SCORES</div>{Object.entries(chainMatch?.runs || {}).sort((a, b) => Number(b[1]?.s ?? b[1]?.score ?? 0) - Number(a[1]?.s ?? a[1]?.score ?? 0)).map(([address, record], index) => <div className={sameAddress(address, chainMatch?.winner) ? 'is-match-winner' : ''} key={address}><span>{index + 1}. {sameAddress(address, liveWalletAddress) ? `${playerName.trim() || 'You'} (YOU)` : (String(record?.n || '').trim() || 'Player')}</span><strong>{Number(record?.s ?? record?.score ?? 0).toLocaleString()}</strong></div>)}</div>
                 {isChainWinner && ownPayoutWei > 0n && claimStatus !== 'claimed' ? <button type="button" className="wh-claim-prize-button" disabled={chainBusy || !chainContractReady} onClick={claimOnchainPrize}>{claimStatus === 'claiming' ? 'CLAIMING PRIZE…' : `CLAIM PRIZE · ${chainMatch?.prizeASE || Number(ownPayoutWei) / Number(WEI_PER_ASE)} ASE`}</button> : isChainWinner ? <p className="wh-lobby-preview-note">Your prize has already been claimed, or no payout is due to this wallet.</p> : walletHasSubmittedScore ? <p className="wh-lobby-preview-note">Your score was submitted, but another entrant recorded the winning score.</p> : <p className="wh-lobby-preview-note">This wallet did not submit a score before the deadline, so it was excluded from the final ranking.</p>}
                 
               </> : chainPhase === 'refunding' ? <>
