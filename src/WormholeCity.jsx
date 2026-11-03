@@ -2676,6 +2676,16 @@ export default function WormholeCity({
       return;
     }
     try {
+      const currentInventory = await readChain('getInventory', [liveWalletAddress]);
+      if (!Array.isArray(currentInventory?.optics)) {
+        setMessage('The connected contract does not expose optic inventory yet. No payment was taken.');
+        return;
+      }
+      if (currentInventory.optics.map(Number).includes(level)) {
+        setChainInventory(currentInventory);
+        setZoomOptic(level);
+        return;
+      }
       await sendChainTransaction('buyOptic', [String(level)], String(toWei(option.price)));
       await refreshChainProfile();
       const inventory = await readChain('getInventory', [liveWalletAddress]);
