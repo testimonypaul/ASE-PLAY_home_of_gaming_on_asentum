@@ -1654,7 +1654,8 @@ export default function WormholeCity({
     : Math.max(0, Number(chainPolicy?.submitSeconds || 120));
   const scoreSubmissionWindowOpen = Boolean(chainMatch?.endsAt && chainMatch?.submitEndsAt
     && submissionClockNow >= Number(chainMatch.endsAt) && submissionSecondsRemaining > 0);
-  const showScoreSubmissionPanel = chainPhase === 'submitting' || (scoreSubmissionWindowOpen && !playing);
+  const showScoreSubmissionPanel = chainPhase === 'submitting'
+    || (!['settled', 'refunding'].includes(chainPhase) && scoreSubmissionWindowOpen && !playing);
 
   useEffect(() => {
     if (roundMode !== 'lobby-chain' || !activeChainMatchId) return undefined;
