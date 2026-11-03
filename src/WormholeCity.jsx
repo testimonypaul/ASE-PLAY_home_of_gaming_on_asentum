@@ -2603,7 +2603,12 @@ export default function WormholeCity({
   }, [roundMode, activeChainMatchId, liveWalletAddress, hud.score, hud.swallowed, hud.radius]);
 
   const returnToMenu = useCallback(() => {
-    if (roundMode === 'lobby-chain' && activeChainMatchId && chainPhase === 'lobby') {
+    if (roundMode === 'lobby-chain' && activeChainMatchId
+      && (chainPhase === 'lobby'
+        || (chainPhase === 'settled' && (claimStatus === 'claimed' || ownPayoutWei <= 0n))
+        || (chainPhase === 'refunding' && claimStatus === 'claimed'))) {
+      // Keep the result/refund poller from reopening a match after the player
+      // explicitly returns to the menu. A claimed payout is final for this session.
       dismissedChainMatchRef.current = String(activeChainMatchId);
       try { window.sessionStorage.setItem(dismissedMatchStorageKey, String(activeChainMatchId)); } catch { /* session storage is optional */ }
     }
@@ -2635,7 +2640,7 @@ export default function WormholeCity({
     setInfoPanel('');
     setSpeedBoostActive(false);
     resetInputs();
-  }, [resetInputs, roundMode, playing, chainPhase, claimStatus, walletMatchStorageKey, activeChainMatchId, liveWalletAddress, dismissedMatchStorageKey, walletHasSubmittedScore, scoreSubmitStatus, submissionSecondsRemaining, showScoreSubmissionPanel]);
+  }, [resetInputs, roundMode, playing, chainPhase, claimStatus, ownPayoutWei, walletMatchStorageKey, activeChainMatchId, liveWalletAddress, dismissedMatchStorageKey, walletHasSubmittedScore, scoreSubmitStatus, submissionSecondsRemaining, showScoreSubmissionPanel]);
 
   const exitCompetitiveMatch = useCallback(() => {
     if (roundMode === 'lobby-chain' && chainPhase === 'submitting'
