@@ -27,6 +27,12 @@ const payoutWeiForAddress = (match, address) => {
   const entry = Object.entries(match?.payouts || {}).find(([player]) => sameAddress(player, address));
   try { return BigInt(String(entry?.[1] || '0')); } catch { return 0n; }
 };
+const withWalletPayout = (match, address, payout) => {
+  let amount = 0n;
+  try { amount = BigInt(String(payout || '0')); } catch { return match; }
+  if (!match || !address || amount <= 0n || payoutWeiForAddress(match, address) > 0n) return match;
+  return { ...match, payouts: { ...(match.payouts || {}), [address]: amount.toString() } };
+};
 const weekStartEpochSeconds = () => { const now = new Date(); const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()); start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); return Math.floor(start.getTime() / 1000); };
 const normalizeViewValue = (value) => { if (typeof value === 'string' && /^[\[{]/.test(value.trim())) { try { return JSON.parse(value); } catch { return value; } } return value; };
 const readPendingPracticePayment = () => { try { const value = JSON.parse(window.localStorage.getItem(PENDING_PRACTICE_STORAGE_KEY) || 'null'); return value && typeof value.txHash === 'string' ? value : null; } catch { return null; } };
@@ -1561,6 +1567,7 @@ export default function WormholeCity({
   const [chainInventory, setChainInventory] = useState(null);
   const [chainPractice, setChainPractice] = useState(null);
   const [activeChainMatchId, setActiveChainMatchId] = useState('');
+  const [matchRecoveryKey, setMatchRecoveryKey] = useState('');
   const [chainMatch, setChainMatch] = useState(null);
   const [scoreSubmitStatus, setScoreSubmitStatus] = useState('idle');
   const [claimStatus, setClaimStatus] = useState('idle');
@@ -1629,10 +1636,11 @@ export default function WormholeCity({
   const isChainWinner = Boolean(chainMatch?.winner && liveWalletAddress && sameAddress(chainMatch.winner, liveWalletAddress));
   const ownPayoutWei = payoutWeiForAddress(chainMatch, liveWalletAddress);
   const ownPayoutASE = Number(chainMatch?.payoutsASE?.[liveWalletAddress] ?? 0);
-  const currentMatchNeedsResolution = Boolean(activeChainMatchId && (!chainMatch ||
+  const matchRecoveryPending = Boolean(chainContractReady && walletConnected && liveWalletAddress && matchRecoveryKey !== walletMatchStorageKey);
+  const currentMatchNeedsResolution = Boolean(matchRecoveryPending || (activeChainMatchId && (!chainMatch ||
     ['lobby', 'playing', 'submitting'].includes(chainPhase) ||
     ((chainPhase === 'refunding' || chainPhase === 'settled') && ownPayoutWei > 0n && claimStatus !== 'claimed')
-  ));
+  )));
   const chainMatchCountdown = chainMatch?.lobbyEndsAt ? Math.max(0, Math.ceil(Number(chainMatch.lobbyEndsAt) - Date.now() / 1000)) : lobbySeconds;
 
   const readChain = useCallback(async (method, args = []) => {
@@ -2448,54 +2456,95 @@ export default function WormholeCity({
     const restore = async () => {
       let storedId = '';
       try { storedId = window.localStorage.getItem(walletMatchStorageKey) || ''; } catch { /* storage is optional */ }
-      if (!storedId || !/^[1-9][0-9]*$/.test(storedId)) return;
-      // The player deliberately chose Main Menu for this match in this tab/session.
-      if (isMatchDismissed(storedId)) return;
-      try {
-        const match = await readChain('getMatchResult', [storedId]);
-        if (cancelled || !Array.isArray(match?.players) || !match.players.some((address) => sameAddress(address, liveWalletAddress))) return;
-        const phase = String(match.phase || match.status || '');
-        setActiveChainMatchId(storedId);
-        setChainMatch(match);
-        setRoundMode('lobby-chain');
-        if (phase === 'lobby') {
-          setLobbySeconds(Math.max(0, Math.ceil(Number(match.lobbyEndsAt || 0) - Date.now() / 1000)));
-          setLobbyCountdownActive(true);
-          setLobbyStatus(`Resumed match #${storedId}: ${(match.players || []).length}/${Number(match.minP || MIN_LOBBY_PLAYERS)} players.`);
-          setScreen('lobby');
-        } else if (phase === 'playing') {
-          startChainMatchGame(match);
-        } else if (phase === 'submitting') {
-          let savedScore = { score: 0, swallowed: 0, radius: START_RADIUS };
-          try {
-            const raw = JSON.parse(window.localStorage.getItem(`${MATCH_SCORE_STORAGE_PREFIX}${storedId}:${String(liveWalletAddress).toLowerCase()}`) || 'null');
-            if (raw && String(raw.matchId) === storedId) savedScore = { ...savedScore, ...raw };
-          } catch { /* score save is optional */ }
-          setHud({ radius: Number(savedScore.radius) || START_RADIUS, score: Number(savedScore.score) || 0, swallowed: Number(savedScore.swallowed) || 0, bots: [] });
-          const alreadySubmitted = Object.keys(match.runs || {}).some((address) => sameAddress(address, liveWalletAddress));
-          setPlaying(false); setTimeLeft(0); setScoreSubmitStatus(alreadySubmitted ? 'submitted' : 'needs-submit'); setScreen('game');
-          recordedRoundRef.current = `${resetToken}:lobby-chain`;
-          setMessage('This match ended while you were away. Your saved score is ready to submit.');
-        } else if (phase === 'settled') {
-          const payout = await readChain('getPayout', [storedId, liveWalletAddress]).catch(() => '0');
-          if (cancelled) return;
-          const viewPayout = payoutWeiForAddress(match, liveWalletAddress);
-          if (Number(payout) > 0 || viewPayout > 0n) {
-            setPlaying(false); setTimeLeft(0); setScoreSubmitStatus('submitted'); setScreen('game');
-            setClaimStatus('idle');
-          } else { try { window.localStorage.removeItem(walletMatchStorageKey); } catch { /* storage is optional */ } }
-        } else if (phase === 'refunding') {
-          const payout = await readChain('getPayout', [storedId, liveWalletAddress]).catch(() => '0');
-          if (cancelled) return;
-          const viewPayout = payoutWeiForAddress(match, liveWalletAddress);
-          if (Number(payout) > 0 || viewPayout > 0n) { setPlaying(false); setLobbyCountdownActive(false); setLobbyStatus(`Match #${storedId} did not meet the minimum. Claim your entry refund below.`); setScreen('lobby'); setClaimStatus('idle'); }
-          else { try { window.localStorage.removeItem(walletMatchStorageKey); } catch { /* storage is optional */ } }
+      const isMine = (match) => Boolean(match && Array.isArray(match.players) && match.players.some((address) => sameAddress(address, liveWalletAddress)));
+      const isRecoverable = async (id, candidate) => {
+        if (!isMine(candidate)) return null;
+        const phase = String(candidate.phase || candidate.status || '').toLowerCase();
+        if (['lobby', 'playing', 'submitting'].includes(phase)) return candidate;
+        if (phase === 'refunding' || phase === 'settled') {
+          const payout = await readChain('getPayout', [id, liveWalletAddress]).catch(() => '0');
+          const payoutWei = (() => { try { return BigInt(String(payout || '0')); } catch { return 0n; } })();
+          const visiblePayout = payoutWeiForAddress(candidate, liveWalletAddress);
+          if (payoutWei > 0n || visiblePayout > 0n) return withWalletPayout(candidate, liveWalletAddress, payout);
         }
-      } catch (error) {
-        if (cancelled) return;
-        const text = String(error?.message || error);
-        if (/not found|invalid matchId/i.test(text)) { try { window.localStorage.removeItem(walletMatchStorageKey); } catch { /* storage is optional */ } }
-        else setChainError(`Could not resume saved match #${storedId}: ${text}`);
+        return null;
+      };
+
+      let match = null;
+      if (/^[1-9][0-9]*$/.test(storedId)) {
+        try {
+          const savedMatch = await readChain('getMatchResult', [storedId]);
+          if (!cancelled) match = await isRecoverable(storedId, savedMatch);
+        } catch { /* stale local match IDs fall through to on-chain discovery */ }
+      }
+
+      // Browser storage can be cleared, unavailable, or keyed under an older contract address.
+      // Recover this wallet's latest live match or unpaid refund directly from recent chain state.
+      let discoveryCompleted = false;
+      if (!match) {
+        const latestValue = await readChain('getLatestMatchId').catch(() => null);
+        discoveryCompleted = latestValue !== null && latestValue !== undefined;
+        const latest = Math.max(0, Math.min(1000000000, Math.trunc(Number(latestValue) || 0)));
+        const scanFloor = Math.max(1, latest - 63);
+        for (let id = latest; id >= scanFloor && id > 0; id -= 1) {
+          if (cancelled) return;
+          const candidateId = String(id);
+          try {
+            const candidate = await readChain('getMatchResult', [candidateId]);
+            const recovered = await isRecoverable(candidateId, candidate);
+            if (recovered) {
+              storedId = candidateId;
+              match = recovered;
+              break;
+            }
+          } catch { /* continue through recent match IDs */ }
+        }
+      }
+
+      if (cancelled) return;
+      if (!match || !/^[1-9][0-9]*$/.test(storedId)) {
+        // Do not enable a new paid entry until the chain lookup has completed successfully.
+        if (discoveryCompleted) setMatchRecoveryKey(walletMatchStorageKey);
+        return;
+      }
+      setMatchRecoveryKey(walletMatchStorageKey);
+      try { window.localStorage.setItem(walletMatchStorageKey, storedId); } catch { /* storage is optional */ }
+      const phase = String(match.phase || match.status || '').toLowerCase();
+      const matchWasDismissed = isMatchDismissed(storedId);
+      setActiveChainMatchId(storedId);
+      setChainMatch(match);
+      setRoundMode('lobby-chain');
+      // Keep dismissed active matches available through the menu's RESUME MATCH action.
+      // Refunds and unclaimed prizes must reopen their claim screen automatically.
+      if (matchWasDismissed && !['refunding', 'settled'].includes(phase)) {
+        setMessage(`Match #${storedId} is still active. Choose RESUME MATCH to return to it.`);
+        return;
+      }
+      if (phase === 'lobby') {
+        setLobbySeconds(Math.max(0, Math.ceil(Number(match.lobbyEndsAt || 0) - Date.now() / 1000)));
+        setLobbyCountdownActive(true);
+        setLobbyStatus(`Resumed match #${storedId}: ${(match.players || []).length}/${Number(match.minP || MIN_LOBBY_PLAYERS)} players.`);
+        setScreen('lobby');
+      } else if (phase === 'playing') {
+        startChainMatchGame(match);
+      } else if (phase === 'submitting') {
+        let savedScore = { score: 0, swallowed: 0, radius: START_RADIUS };
+        try {
+          const raw = JSON.parse(window.localStorage.getItem(`${MATCH_SCORE_STORAGE_PREFIX}${storedId}:${String(liveWalletAddress).toLowerCase()}`) || 'null');
+          if (raw && String(raw.matchId) === storedId) savedScore = { ...savedScore, ...raw };
+        } catch { /* score save is optional */ }
+        setHud({ radius: Number(savedScore.radius) || START_RADIUS, score: Number(savedScore.score) || 0, swallowed: Number(savedScore.swallowed) || 0, bots: [] });
+        const alreadySubmitted = Object.keys(match.runs || {}).some((address) => sameAddress(address, liveWalletAddress));
+        setPlaying(false); setTimeLeft(0); setScoreSubmitStatus(alreadySubmitted ? 'submitted' : 'needs-submit'); setScreen('game');
+        recordedRoundRef.current = `${resetToken}:lobby-chain`;
+        setMessage('This match ended while you were away. Your saved score is ready to submit.');
+      } else if (phase === 'settled') {
+        setPlaying(false); setTimeLeft(0); setScoreSubmitStatus('submitted'); setScreen('game');
+        setClaimStatus('idle');
+      } else if (phase === 'refunding') {
+        setPlaying(false); setLobbyCountdownActive(false);
+        setLobbyStatus(`Match #${storedId} did not meet the minimum. Claim your entry refund below.`);
+        setScreen('lobby'); setClaimStatus('idle');
       }
     };
     void restore();
@@ -2510,10 +2559,14 @@ export default function WormholeCity({
       if (cancelled || running) return;
       running = true;
       try {
-        const match = await readChain('getMatchResult', [String(activeChainMatchId)]);
+        let match = await readChain('getMatchResult', [String(activeChainMatchId)]);
         if (cancelled || !match) return;
+        const phase = String(match.phase || match.status || '').toLowerCase();
+        if (phase === 'refunding' || phase === 'settled') {
+          const payout = await readChain('getPayout', [String(activeChainMatchId), liveWalletAddress]).catch(() => '0');
+          match = withWalletPayout(match, liveWalletAddress, payout);
+        }
         setChainMatch(match);
-        const phase = String(match.phase || match.status || '');
         const playerDismissedMatch = isMatchDismissed(activeChainMatchId);
         if (phase === 'lobby') {
           const seconds = Math.max(0, Math.ceil(Number(match.lobbyEndsAt || 0) - Date.now() / 1000));
@@ -2530,16 +2583,16 @@ export default function WormholeCity({
             if (chainRoundStartedRef.current !== String(activeChainMatchId)) recordedRoundRef.current = `${resetToken}:lobby-chain`;
           }
         } else if (phase === 'settled') {
-          if (!playerDismissedMatch) {
+          const matchPayoutWei = payoutWeiForAddress(match, liveWalletAddress);
+          if (!playerDismissedMatch || matchPayoutWei > 0n) {
             setPlaying(false); setLobbyCountdownActive(false); setTimeLeft(0); setRoundMode('lobby-chain');
             if (screen !== 'game') setScreen('game');
           }
           setScoreSubmitStatus((current) => current === 'idle' ? 'submitted' : current);
           if (chainLastLeaderboardRefreshRef.current !== String(activeChainMatchId)) { chainLastLeaderboardRefreshRef.current = String(activeChainMatchId); void refreshOnchainLeaderboard(); }
         } else if (phase === 'refunding') {
-          // A claimed refund is final for this browser session. Do not let the poller
-          // force the user back into the refund screen after they navigate to the menu.
-          if (claimStatus !== 'claimed' && !playerDismissedMatch) {
+          // Main Menu only hides an active lobby. An available on-chain refund must always be recoverable.
+          if (claimStatus !== 'claimed') {
             setPlaying(false); setLobbyCountdownActive(false); setRoundMode('lobby-chain');
             setLobbyStatus(`Match #${activeChainMatchId} did not reach ${MIN_LOBBY_PLAYERS} players or did not produce a score. Each entrant can claim their entry refund.`);
             if (screen !== 'lobby') setScreen('lobby');
