@@ -426,3 +426,91 @@
     animation: none !important;
   }
 }
+
+
+/* Tactical optics: compact, legible controls that stay above the game canvas. */
+.wormhole-game.wh-root .wh-optics-control {
+  position: absolute;
+  z-index: 12;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px;
+  border: 1px solid rgba(117, 218, 238, .28);
+  border-radius: 13px;
+  background: rgba(5, 17, 28, .88);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .28);
+  backdrop-filter: blur(12px);
+}
+.wormhole-game.wh-root .wh-optics-label {
+  padding: 0 6px;
+  color: #9fc4d0;
+  font-size: 9px;
+  font-weight: 950;
+  letter-spacing: .12em;
+}
+.wormhole-game.wh-root .wh-optic-button {
+  display: grid;
+  gap: 1px;
+  min-width: 48px;
+  padding: 7px 8px;
+  border: 1px solid rgba(149, 194, 208, .2);
+  border-radius: 8px;
+  color: #d9f4fb;
+  background: rgba(255, 255, 255, .045);
+  cursor: pointer;
+}
+.wormhole-game.wh-root .wh-optic-button strong {
+  font-size: 13px;
+  line-height: 1;
+}
+.wormhole-game.wh-root .wh-optic-button small {
+  color: #8caeba;
+  font-size: 8px;
+  font-weight: 900;
+}
+.wormhole-game.wh-root .wh-optic-button.is-active {
+  border-color: #5bdbf4;
+  color: #fff;
+  background: linear-gradient(145deg, rgba(33, 133, 158, .55), rgba(16, 64, 82, .78));
+  box-shadow: 0 0 0 1px rgba(91, 219, 244, .16), 0 0 18px rgba(91, 219, 244, .12);
+}
+.wormhole-game.wh-root .wh-optic-button.is-locked { opacity: .62; }
+.wormhole-game.wh-root .wh-optic-button:disabled { cursor: not-allowed; }
+.wormhole-game.wh-root .wh-optic-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.wormhole-game.wh-root .wh-optic-shop-button {
+  min-width: 0;
+  padding: 10px 7px;
+  border: 1px solid rgba(91, 219, 244, .24);
+  border-radius: 9px;
+  color: #dff8ff;
+  background: rgba(91, 219, 244, .075);
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.wormhole-game.wh-root .wh-optic-shop-button.is-active {
+  border-color: #5bdbf4;
+  background: rgba(91, 219, 244, .2);
+}
+.wormhole-game.wh-root .wh-optic-shop-button:disabled {
+  opacity: .52;
+  cursor: not-allowed;
+}
+@media (max-width: 640px) {
+  .wormhole-game.wh-root .wh-optics-control {
+    top: 9px;
+    right: 8px;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 10px;
+  }
+  .wormhole-game.wh-root .wh-optics-label { display: none; }
+  .wormhole-game.wh-root .wh-optic-button { min-width: 43px; padding: 7px 5px; }
+}
