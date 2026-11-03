@@ -2286,8 +2286,10 @@ export default function WormholeCity({
         const wallet = String(message.player.wallet).toLowerCase();
         if (wallet !== String(liveWalletAddress).toLowerCase()) {
           const previous = livePlayersRef.current[wallet];
+          const hadPosition = Number.isFinite(Number(previous?.x)) && Number.isFinite(Number(previous?.z));
           livePlayersRef.current[wallet] = { ...previous, ...message.player };
-          if (!previous || previous.name !== message.player.name || message.type === 'profile') publishPlayers();
+          const hasPosition = Number.isFinite(Number(message.player.x)) && Number.isFinite(Number(message.player.z));
+          if (!previous || previous.name !== message.player.name || (!hadPosition && hasPosition) || message.type === 'profile') publishPlayers();
         }
       } else if (message.type === 'presence' && message.action === 'left' && message.wallet) {
         delete livePlayersRef.current[String(message.wallet).toLowerCase()];
@@ -2316,6 +2318,10 @@ export default function WormholeCity({
       if (liveSocketRef.current === socket) liveSocketRef.current = null;
     };
   }, [screen, realtimeTargetMatchId, walletConnected, liveWalletAddress, realtimeReconnectTick, playerName, customization.color]);
+
+  useEffect(() => {
+    if (realtimeStatus === 'connected') sendArenaProfile();
+  }, [sendArenaProfile, realtimeStatus]);
 
   useEffect(() => {
     if (screen !== 'menu' || !contractConfigured) return undefined;
