@@ -1585,6 +1585,7 @@ export default function WormholeCity({
   const submitOnchainScoreRef = useRef(null);
   const [resetToken, setResetToken] = useState(1);
   const [timeLeft, setTimeLeft] = useState(ROUND_SECONDS);
+  const [submissionClockNow, setSubmissionClockNow] = useState(() => Math.floor(Date.now() / 1000));
   const [playing, setPlaying] = useState(false);
   const [hud, setHud] = useState({ radius: START_RADIUS, score: 0, swallowed: 0, bots: PRACTICE_BOT_DEFS.map((bot) => ({ ...bot, score: 0, radius: START_RADIUS, swallowed: 0 })) });
   const [message, setMessage] = useState('Guide your wormhole across the city and line up objects to swallow them.');
@@ -1648,6 +1649,17 @@ export default function WormholeCity({
     ((chainPhase === 'refunding' || chainPhase === 'settled') && ownPayoutWei > 0n && claimStatus !== 'claimed')
   ));
   const chainMatchCountdown = chainMatch?.lobbyEndsAt ? Math.max(0, Math.ceil(Number(chainMatch.lobbyEndsAt) - Date.now() / 1000)) : lobbySeconds;
+  const submissionSecondsRemaining = chainMatch?.submitEndsAt
+    ? Math.max(0, Math.ceil(Number(chainMatch.submitEndsAt) - submissionClockNow))
+    : Math.max(0, Number(chainPolicy?.submitSeconds || 120));
+
+  useEffect(() => {
+    if (roundMode !== 'lobby-chain' || !activeChainMatchId) return undefined;
+    const tick = () => setSubmissionClockNow(Math.floor(Date.now() / 1000));
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [roundMode, activeChainMatchId]);
 
   useEffect(() => {
     if (!ownedZoomOptics.includes(zoomOptic)) setZoomOptic(2);
@@ -2594,6 +2606,11 @@ export default function WormholeCity({
       setMessage('Your paid competitive match is in progress. Stay in this tab until the shared two-minute timer ends; the lobby cannot be paused.');
       return;
     }
+    if (roundMode === 'lobby-chain' && chainPhase === 'submitting'
+      && !walletHasSubmittedScore && scoreSubmitStatus !== 'submitted' && submissionSecondsRemaining > 0) {
+      setMessage(`FINAL SCORE NOT SUBMITTED. Submit it before the ${formatTime(submissionSecondsRemaining)} deadline. Leaving now would forfeit your score from this match.`);
+      return;
+    }
     // After a refund is claimed, clear the active match state as well as its saved
     // id. Otherwise the polling effect sees phase=refunding and reopens the page.
     if (roundMode === 'lobby-chain' && chainPhase === 'refunding' && claimStatus === 'claimed') {
@@ -2613,7 +2630,16 @@ export default function WormholeCity({
     setInfoPanel('');
     setSpeedBoostActive(false);
     resetInputs();
-  }, [resetInputs, roundMode, playing, chainPhase, claimStatus, walletMatchStorageKey, activeChainMatchId, liveWalletAddress, dismissedMatchStorageKey]);
+  }, [resetInputs, roundMode, playing, chainPhase, claimStatus, walletMatchStorageKey, activeChainMatchId, liveWalletAddress, dismissedMatchStorageKey, walletHasSubmittedScore, scoreSubmitStatus, submissionSecondsRemaining]);
+
+  const exitCompetitiveMatch = useCallback(() => {
+    if (roundMode === 'lobby-chain' && chainPhase === 'submitting'
+      && !walletHasSubmittedScore && scoreSubmitStatus !== 'submitted' && submissionSecondsRemaining > 0) {
+      setMessage(`Submit your final score first. ${formatTime(submissionSecondsRemaining)} remain; leaving now would exclude your score.`);
+      return;
+    }
+    onExit();
+  }, [roundMode, chainPhase, walletHasSubmittedScore, scoreSubmitStatus, submissionSecondsRemaining, onExit]);
 
   const handleMouseMove = useCallback((event) => {
     if (!isPlaying || (event.pointerType && event.pointerType !== 'mouse')) return;
@@ -2938,24 +2964,34 @@ export default function WormholeCity({
             {roundMode === 'practice' && <div className="wh-end-standings">{[{ id: 'player', name: playerName.trim() || 'You', score: hud.score }, ...(hud.bots || [])].sort((a, b) => b.score - a.score).map((entry, index) => <div key={entry.id}><span>{index + 1}. {entry.name}{entry.id === 'player' ? ' (YOU)' : ''}</span><strong>{entry.score}</strong></div>)}</div>}
             {roundMode === 'lobby-chain' && <div className="wh-onchain-result-panel">
               <div className="wh-weekly-panel-head"><div><small>MATCH RESULT</small><h3>{chainPhase === 'settled' ? 'WINNER DETERMINED' : chainPhase === 'refunding' ? 'ENTRY REFUND AVAILABLE' : chainPhase === 'submitting' ? 'WAITING FOR SCORES' : 'SUBMISSION STATUS'}</h3></div><span>MATCH #{activeChainMatchId || '—'}</span></div>
+              {chainPhase === 'submitting' && <div className="wh-score-deadline" role="status" aria-live="polite">
+                <div className="wh-score-deadline-head"><span>FINAL SCORE DEADLINE</span><strong>{formatTime(submissionSecondsRemaining)}</strong></div>
+                <p>{walletHasSubmittedScore || scoreSubmitStatus === 'submitted'
+                  ? 'Your score is recorded. The result finalizes when every entrant submits or this timer expires.'
+                  : 'Submit your final score now. Your score is only counted after the on-chain submission confirms.'}</p>
+                <small>When time expires, the highest submitted score wins the 50% prize. Entrants who did not submit are excluded. If nobody submits, the contract makes entry refunds available.</small>
+              </div>}
               {chainPhase === 'settled' ? <>
                 <div className="wh-chain-winner"><span>MATCH WINNER</span><strong>{isChainWinner ? `${playerName.trim() || 'You'} (YOU)` : shortAddress(chainMatch?.winner)}</strong></div>
                 <div className="wh-pool-example"><div><span>Total lobby pool</span><b>{chainMatch?.totalPotASE || '0'} ASE</b></div><div><span>Winner prize (50%)</span><b>{chainMatch?.prizeASE || '0'} ASE</b></div><div><span>Treasury share (50%)</span><b>{chainMatch?.houseASE || '0'} ASE</b></div><div><span>Scores submitted</span><b>{Number(chainMatch?.submitted || Object.keys(chainMatch?.runs || {}).length)}/{chainPlayers.length}</b></div></div>
                 <div className="wh-match-score-list"><div className="wh-match-score-heading">MATCH SCORES</div>{Object.entries(chainMatch?.runs || {}).sort((a, b) => Number(b[1]?.s ?? b[1]?.score ?? 0) - Number(a[1]?.s ?? a[1]?.score ?? 0)).map(([address, record], index) => <div className={sameAddress(address, chainMatch?.winner) ? 'is-match-winner' : ''} key={address}><span>{index + 1}. {sameAddress(address, liveWalletAddress) ? `${playerName.trim() || 'You'} (YOU)` : shortAddress(address)}</span><strong>{Number(record?.s ?? record?.score ?? 0).toLocaleString()}</strong></div>)}</div>
-                {isChainWinner && ownPayoutWei > 0n && claimStatus !== 'claimed' ? <button type="button" className="wh-claim-prize-button" disabled={chainBusy || !chainContractReady} onClick={claimOnchainPrize}>{claimStatus === 'claiming' ? 'CLAIMING PRIZE…' : `CLAIM PRIZE · ${chainMatch?.prizeASE || Number(ownPayoutWei) / Number(WEI_PER_ASE)} ASE`}</button> : isChainWinner ? <p className="wh-lobby-preview-note">Your prize has already been claimed, or no payout is due to this wallet.</p> : <p className="wh-lobby-preview-note">This wallet did not win this match.</p>}
+                {isChainWinner && ownPayoutWei > 0n && claimStatus !== 'claimed' ? <button type="button" className="wh-claim-prize-button" disabled={chainBusy || !chainContractReady} onClick={claimOnchainPrize}>{claimStatus === 'claiming' ? 'CLAIMING PRIZE…' : `CLAIM PRIZE · ${chainMatch?.prizeASE || Number(ownPayoutWei) / Number(WEI_PER_ASE)} ASE`}</button> : isChainWinner ? <p className="wh-lobby-preview-note">Your prize has already been claimed, or no payout is due to this wallet.</p> : walletHasSubmittedScore ? <p className="wh-lobby-preview-note">Your score was submitted, but another entrant recorded the winning score.</p> : <p className="wh-lobby-preview-note">This wallet did not submit a score before the deadline, so it was excluded from the final ranking.</p>}
                 
               </> : chainPhase === 'refunding' ? <>
                 <p>There weren’t enough players or the match could not be completed. Eligible players can claim their entry refund below.</p>
                 <button type="button" className="wh-claim-prize-button" disabled={chainBusy || ownPayoutWei <= 0n || !isChainParticipant || !chainContractReady} onClick={claimOnchainPrize}>{claimStatus === 'claiming' ? 'CLAIMING REFUND…' : claimStatus === 'claimed' ? 'REFUND CLAIMED' : ownPayoutWei > 0n ? 'CLAIM ENTRY REFUND' : 'NO REFUND OWED'}</button>
               </> : <>
-                <p>{scoreSubmitStatus === 'submitted' ? 'Your score has been submitted. The result will appear after the players finish submitting their scores.' : 'Your two-minute match has ended. Submit your score before the round closes.'}</p>
-                {scoreSubmitStatus !== 'submitted' && <button type="button" className="wh-claim-prize-button" disabled={chainBusy || !chainContractReady} onClick={submitOnchainScore}>{scoreSubmitStatus === 'submitting' ? 'SUBMITTING SCORE…' : scoreSubmitStatus === 'failed' ? 'RETRY SCORE SUBMISSION' : 'SUBMIT SCORE'}</button>}
+                <p>{walletHasSubmittedScore || scoreSubmitStatus === 'submitted'
+                  ? 'Your score is recorded on-chain. The result will finalize when every entrant submits or the submission timer expires.'
+                  : `Your match has ended. Submit your final score within ${formatTime(submissionSecondsRemaining)}. Do not leave before the transaction confirms.`}</p>
+                {!walletHasSubmittedScore && scoreSubmitStatus !== 'submitted' && submissionSecondsRemaining > 0 && <button type="button" className="wh-claim-prize-button" disabled={chainBusy || !chainContractReady || scoreSubmitStatus === 'submitting'} onClick={submitOnchainScore}>{scoreSubmitStatus === 'submitting' ? 'SUBMITTING SCORE…' : scoreSubmitStatus === 'failed' ? `RETRY SUBMISSION · ${formatTime(submissionSecondsRemaining)}` : `SUBMIT SCORE · ${formatTime(submissionSecondsRemaining)} LEFT`}</button>}
+                {!walletHasSubmittedScore && scoreSubmitStatus !== 'submitted' && submissionSecondsRemaining <= 0 && <p className="wh-lobby-preview-note">The submission deadline has expired. This wallet's score was not recorded and cannot be added to the result.</p>}
                 <div className="wh-weekly-entries"><div className="wh-weekly-entry"><span className="wh-weekly-rank">✓</span><span className="wh-weekly-name">Scores submitted</span><strong>{Number(chainMatch?.submitted || Object.keys(chainMatch?.runs || {}).length)}/{chainPlayers.length}</strong></div></div>
               </>}
             </div>}
             {roundMode === 'lobby-preview' && <div className="wh-lobby-preview-note">Local preview only. No payment was taken.</div>}
             {chainError && !pendingPracticePayment && <div className="wh-chain-error" role="alert">{playerFacingError(chainError)}</div>}
-            <div className="wormhole-end-actions"><button type="button" onClick={roundMode === 'practice' ? startPractice : returnToMenu}>{roundMode === 'practice' ? 'PLAY PRACTICE AGAIN · 5 ASE' : 'MAIN MENU'}</button><button type="button" onClick={returnToMenu}>MAIN MENU</button><button type="button" onClick={onExit}>BACK TO ASE-PLAY</button></div>
+            <div className="wormhole-end-actions">{roundMode === 'practice' && <button type="button" onClick={startPractice}>PLAY PRACTICE AGAIN · 5 ASE</button>}<button type="button" onClick={returnToMenu}>MAIN MENU</button><button type="button" onClick={exitCompetitiveMatch}>BACK TO ASE-PLAY</button></div>
           </div>
         </div>}
       </div>
