@@ -1640,6 +1640,31 @@ function playerFacingError(value) {
   return 'That action could not be completed. Please wait a moment and try again.';
 }
 
+function CompetitiveRecordBoard({ kind, title, subtitle, entries, emptyMessage }) {
+  const champion = entries[0];
+  const runnersUp = entries.slice(1, 3);
+  return (
+    <article className={"wh-record-board wh-record-board-" + kind} aria-label={title + " Wormhole City leaderboard"}>
+      <div className="wh-record-board-heading"><div><strong>{title}</strong><span>{subtitle}</span></div><span className="wh-record-board-badge">TOP 3</span></div>
+      {champion ? (
+        <>
+          <div className="wh-record-champion">
+            <div className="wh-record-champion-mark" aria-label="First place"><span aria-hidden="true">♛</span><small>01</small></div>
+            <div className="wh-record-champion-player"><strong title={champion.name}>{champion.name}</strong><small>{champion.matchId ? "MATCH #" + champion.matchId : "QUALIFYING ARENA RECORD"}</small></div>
+            <div className="wh-record-champion-score"><strong>{Number(champion.score).toLocaleString()}</strong><small>POINTS</small></div>
+          </div>
+          {runnersUp.length > 0 && <ol className="wh-record-runner-ups" start={2}>{runnersUp.map((entry, index) => (
+            <li className="wh-record-runner-up" key={entry.playerKey}>
+              <span className="wh-record-runner-rank">{String(index + 2).padStart(2, "0")}</span>
+              <span className="wh-record-runner-player"><strong title={entry.name}>{entry.name}</strong><small>{entry.matchId ? "MATCH #" + entry.matchId : "ARENA RECORD"}</small></span>
+              <strong className="wh-record-runner-score">{Number(entry.score).toLocaleString()}</strong>
+            </li>
+          ))}</ol>}
+        </>
+      ) : <div className="wh-record-empty"><span aria-hidden="true">✦</span><strong>NO RECORDS YET</strong><p>{emptyMessage}</p></div>}
+    </article>
+  );
+}
 export default function WormholeCity({
   onExit = () => {},
   contract = null,
@@ -3045,11 +3070,11 @@ export default function WormholeCity({
         </header>
       ) : null}
 
-      {screen === 'game' && <div className="wormhole-hud" aria-label="Practice round stats">
-        <div className="wormhole-stat"><span>TIME LEFT</span><strong>{formatTime(timeLeft)}</strong></div>
-        <div className="wormhole-stat"><span>SCORE</span><strong>{hud.score}</strong></div>
-        <div className="wormhole-stat"><span>SWALLOWED</span><strong>{hud.swallowed}</strong></div>
-        <div className="wormhole-stat"><span>SIZE</span><strong>{hud.radius.toFixed(2)}x</strong></div>
+      {screen === 'game' && <div className="wormhole-hud" aria-label={roundMode === 'lobby-chain' ? 'Live arena stats' : 'Practice round stats'}>
+        <div className={"wormhole-stat wormhole-stat-time" + (timeLeft <= 20 ? " is-time-critical" : "")}><span>TIME LEFT</span><strong>{formatTime(timeLeft)}</strong></div>
+        <div className="wormhole-stat wormhole-stat-score"><span>SCORE</span><strong>{Number(hud.score || 0).toLocaleString()}</strong></div>
+        <div className="wormhole-stat"><span>SWALLOWED</span><strong>{Number(hud.swallowed || 0).toLocaleString()}</strong></div>
+        <div className="wormhole-stat"><span>SIZE</span><strong>{Number(hud.radius || START_RADIUS).toFixed(2)}x</strong></div>
       </div>}
 
       {screen === 'game' && roundMode === 'lobby-chain' && <section className="wh-arena-live-roster" aria-label="Competitors in this match">
@@ -3060,12 +3085,13 @@ export default function WormholeCity({
         <div className="wh-arena-live-roster-list">
           {chainPlayers.map((address, index) => {
             const isLocal = sameAddress(address, liveWalletAddress);
+            const liveProfile = liveCompetitors.find((player) => sameAddress(player.wallet, address));
             return (
-              <div className={`wh-arena-live-player${isLocal ? ' is-local' : ''}`} key={address}>
-                <span className="wh-arena-live-player-dot" />
-                <span className="wh-arena-live-player-name">{isLocal ? (playerName.trim() || 'You') : `Opponent ${index + 1}`}</span>
+              <div className={"wh-arena-live-player" + (isLocal ? " is-local" : liveProfile ? " is-live" : "")} key={address}>
+                <span className={"wh-arena-live-player-dot" + (liveProfile ? " is-online" : "")} />
+                <span className="wh-arena-live-player-name">{isLocal ? (playerName.trim() || 'You') : (liveProfile?.name || `Opponent ${index + 1}`)}</span>
                 <code>{shortAddress(address)}</code>
-                <b>{isLocal ? 'YOU' : 'IN MATCH'}</b>
+                <b>{isLocal ? 'YOU' : liveProfile ? 'LIVE' : 'JOINED'}</b>
               </div>
             );
           })}
@@ -3112,14 +3138,8 @@ export default function WormholeCity({
             <section className="wh-weekly-panel" aria-label="Competitive lobby leaderboards">
               <div className="wh-weekly-panel-head"><div><small>COMPETITIVE ARENA ONLY</small><h3>WORMHOLE CITY RECORDS</h3></div><span>ON-CHAIN V12</span></div>
               <div className="wh-record-boards">
-                <div className="wh-record-board">
-                  <strong>THIS WEEK · TOP 3</strong>
-                  {weeklyTop3.length ? <div className="wh-weekly-entries">{weeklyTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? 'No competitive scores recorded this week yet.' : 'Connect to the V12 contract to load official records.'}</p>}
-                </div>
-                <div className="wh-record-board">
-                  <strong>ALL-TIME · TOP 3</strong>
-                  {allTimeTop3.length ? <div className="wh-weekly-entries">{allTimeTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? 'No all-time records yet.' : 'Available after V12 is deployed.'}</p>}
-                </div>
+                <CompetitiveRecordBoard kind="weekly" title="THIS WEEK" subtitle="Weekly competitive leaders · UTC reset" entries={weeklyTop3} emptyMessage={chainContractReady ? "No qualifying paid arena scores have been recorded this week. Be the first to set the pace." : "Connect to the V12 contract to load official weekly records."} />
+                <CompetitiveRecordBoard kind="all-time" title="ALL-TIME" subtitle="Highest verified competitive scores" entries={allTimeTop3} emptyMessage={chainContractReady ? "The all-time board is clear. The first qualifying champion will appear here." : "Connect to the V12 contract to load official all-time records."} />
               </div>
               <p className="wh-weekly-disclaimer">Only completed paid competitive lobby matches qualify. Practice and free local previews are excluded. Weekly records are grouped by UTC week; all-time records stay until a higher qualifying score replaces them. Names and scores are stored on-chain with the match ID and record time.</p>
             </section>
