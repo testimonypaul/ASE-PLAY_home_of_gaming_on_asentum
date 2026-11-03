@@ -2788,11 +2788,16 @@ export default function WormholeCity({
         const match = await readChain('getMatchResult', [storedId]);
         if (cancelled || !Array.isArray(match?.players) || !match.players.some((address) => sameAddress(address, liveWalletAddress))) return;
         const phase = String(match.phase || match.status || '');
-        // Hiding an active lobby must never hide a later on-chain refund or unclaimed prize.
-        if (isMatchDismissed(storedId) && !['refunding', 'settled'].includes(phase)) return;
+        const matchWasDismissed = isMatchDismissed(storedId);
         setActiveChainMatchId(storedId);
         setChainMatch(match);
         setRoundMode('lobby-chain');
+        // Keep dismissed active matches available through the menu's RESUME MATCH action.
+        // Refunds and unclaimed prizes must reopen their claim screen automatically.
+        if (matchWasDismissed && !['refunding', 'settled'].includes(phase)) {
+          setMessage(`Match #${storedId} is still active. Choose RESUME MATCH to return to it.`);
+          return;
+        }
         if (phase === 'lobby') {
           setLobbySeconds(Math.max(0, Math.ceil(Number(match.lobbyEndsAt || 0) - Date.now() / 1000)));
           setLobbyCountdownActive(true);
@@ -2865,7 +2870,8 @@ export default function WormholeCity({
             if (chainRoundStartedRef.current !== String(activeChainMatchId)) recordedRoundRef.current = `${resetToken}:lobby-chain`;
           }
         } else if (phase === 'settled') {
-          if (!playerDismissedMatch) {
+          const matchPayoutWei = payoutWeiForAddress(match, liveWalletAddress);
+          if (!playerDismissedMatch || matchPayoutWei > 0n) {
             setPlaying(false); setLobbyCountdownActive(false); setTimeLeft(0); setRoundMode('lobby-chain');
             if (screen !== 'game') setScreen('game');
           }
