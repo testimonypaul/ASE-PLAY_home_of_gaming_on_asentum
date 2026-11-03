@@ -10,6 +10,7 @@ const PRACTICE_ENTRY_ASE = 5;
 const LOBBY_ENTRY_ASE = 10;
 const LOBBY_MAINTENANCE = false;
 const MIN_LOBBY_PLAYERS = 3;
+const WORMHOLE_REALTIME_URL = String(import.meta.env.VITE_WORMHOLE_REALTIME_URL || '').trim();
 const WEEKLY_LEADERBOARD_KEY = 'wormhole-city-weekly-top3-v1';
 const PRACTICE_BEST_KEY = 'wormhole-city-practice-best-v1';
 const WORLD_EDGE = 65;
@@ -1087,12 +1088,17 @@ function RendererQuality({ quality }) {
   return null;
 }
 
-const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessage, touchInputRef, mouseInputRef, customization, speedBoostActive, showBots, graphicsQuality, zoomOptic }) {
-  const items = useMemo(() => buildCity(resetToken + 2026), [resetToken]);
+const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ, playing, onStats, onMessage, onNetworkState, onSwallow, remoteSwallowEventsRef, localSwallowAcksRef, livePlayers, livePlayersRef, localWalletAddress, touchInputRef, mouseInputRef, customization, speedBoostActive, showBots, graphicsQuality, zoomOptic }) {
+  const citySeed = Number.isFinite(Number(worldSeed)) ? Number(worldSeed) : resetToken;
+  const items = useMemo(() => buildCity(citySeed + 2026), [citySeed]);
   const playerGroupRef = useRef(null);
   const playerRingRef = useRef(null);
   const botGroupRefs = useRef([]);
   const botRingRefs = useRef([]);
+  const remoteGroupRefs = useRef({});
+  const remoteRingRefs = useRef({});
+  const localSwallowLedgerRef = useRef({});
+  const networkSendElapsedRef = useRef(0);
   const bots = useMemo(() => PRACTICE_BOT_DEFS.map((bot, index) => ({ ...bot, active: true, radius: START_RADIUS, score: 0, swallowed: 0, targetX: bot.x, targetZ: bot.z, targetItemId: null, think: 0.2 + index * 0.17, isEating: false })), [resetToken]);
   const keysRef = useRef(new Set());
   const timeRef = useRef(0);
@@ -1103,7 +1109,7 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
   const cameraTarget = useMemo(() => new THREE.Vector3(), []);
   const desiredPosition = useMemo(() => new THREE.Vector3(), []);
   const opticFactor = Math.max(1, Number(zoomOptic) || 2) / 2;
-  const player = useRef({ x: -1.4, z: 1.4, radius: START_RADIUS, score: 0, swallowed: 0 });
+  const player = useRef({ x: Number(spawnX) || -1.4, z: Number(spawnZ) || 1.4, radius: START_RADIUS, score: 0, swallowed: 0 });
 
 
   useEffect(() => {
@@ -1135,6 +1141,62 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
     const delta = Math.min(rawDelta, 0.035);
     timeRef.current += delta;
     const data = player.current;
+    const localAcks = localSwallowAcksRef?.current || [];
+    while (localAcks.length) {
+      const ack = localAcks.shift();
+      const item = items.find((entry) => entry.id === ack.itemId);
+      const ledger = localSwallowLedgerRef.current[ack.itemId];
+      if (!item || !ledger) continue;
+      if (ack.accepted === true) {
+        ledger.state = 'accepted';
+        if (ledger.completed) delete localSwallowLedgerRef.current[ack.itemId];
+      } else if (ack.accepted === false) {
+        ledger.state = 'rejected';
+        if (ledger.completed) {
+          data.radius = Math.max(START_RADIUS, data.radius - Number(ledger.radiusDelta || 0));
+          data.score = Math.max(0, data.score - Number(ledger.scoreDelta || 0));
+          data.swallowed = Math.max(0, data.swallowed - 1);
+          onStats({ radius: data.radius, score: data.score, swallowed: data.swallowed, bots: [] });
+          delete localSwallowLedgerRef.current[ack.itemId];
+        }
+        item.active = true; item.sinking = false; item.sinkingBy = null; item.sinkElapsed = 0;
+        if (item.group) {
+          item.group.visible = true; item.group.position.x = item.x; item.group.position.z = item.z;
+          item.group.position.y = 0; item.group.rotation.set(0, 0, 0); item.group.scale.setScalar(1);
+        }
+      }
+    }
+    const remoteEvents = remoteSwallowEventsRef?.current || [];
+    while (remoteEvents.length) {
+      const event = remoteEvents.shift();
+      const target = items.find((item) => item.id === event.itemId);
+      if (!target) continue;
+      if (event.rejected) {
+        target.active = true; target.sinking = false; target.sinkingBy = null; target.sinkElapsed = 0;
+        if (target.group) {
+          target.group.visible = true; target.group.position.x = target.x; target.group.position.z = target.z;
+          target.group.position.y = 0; target.group.rotation.set(0, 0, 0); target.group.scale.setScalar(1);
+        }
+        continue;
+      }
+      if (!target.active) continue;
+      if (event.silent) {
+        target.active = false; target.sinking = false;
+        if (target.group) target.group.visible = false;
+      } else {
+        target.sinking = true; target.sinkingBy = `remote:${String(event.wallet || '').toLowerCase()}`;
+        target.sinkElapsed = 0; target.sinkStartX = target.x; target.sinkStartZ = target.z;
+      }
+    }
+    const remoteStateMap = livePlayersRef?.current || {};
+    for (const [wallet, remote] of Object.entries(remoteStateMap)) {
+      const group = remoteGroupRefs.current[wallet];
+      if (!group || !remote || !Number.isFinite(Number(remote.x)) || !Number.isFinite(Number(remote.z))) continue;
+      group.position.x = Number(remote.x); group.position.z = Number(remote.z);
+      group.scale.setScalar(Math.max(START_RADIUS, Number(remote.radius) || START_RADIUS));
+      const ring = remoteRingRefs.current[wallet];
+      if (ring && playing) ring.rotation.z = Math.sin(timeRef.current * 1.1) * 0.015;
+    }
     const keys = keysRef.current;
     let dx = 0;
     let dz = 0;
@@ -1325,6 +1387,13 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
       playerGroupRef.current.scale.setScalar(data.radius);
       if (playerRingRef.current && playing) playerRingRef.current.rotation.z = Math.sin(timeRef.current * 1.35) * 0.015;
     }
+    if (playing && !showBots && onNetworkState) {
+      networkSendElapsedRef.current += delta;
+      if (networkSendElapsedRef.current >= 0.1) {
+        networkSendElapsedRef.current = 0;
+        onNetworkState({ x: data.x, z: data.z, radius: data.radius, score: data.score, swallowed: data.swallowed, color: customization.color });
+      }
+    }
 
     // Distance culling: keep far-away city props in the world simulation but stop drawing them.
     // The radius is larger in High quality to avoid visible pop-in around the closer camera.
@@ -1342,8 +1411,10 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
       for (const item of items) {
         if (!item.active || !item.group) continue;
         if (item.sinking) {
-          const ownerBot = item.sinkingBy && item.sinkingBy !== 'player' ? bots.find((bot) => bot.id === item.sinkingBy) : null;
-          const sinkTarget = ownerBot || data;
+          const ownerBot = item.sinkingBy && !String(item.sinkingBy).startsWith('remote:') && item.sinkingBy !== 'player' ? bots.find((bot) => bot.id === item.sinkingBy) : null;
+          const remoteWallet = String(item.sinkingBy || '').startsWith('remote:') ? String(item.sinkingBy).slice(7) : '';
+          const ownerRemote = remoteWallet ? remoteStateMap[remoteWallet] : null;
+          const sinkTarget = ownerBot || ownerRemote || data;
           item.sinkElapsed += delta;
           const t = Math.min(1, item.sinkElapsed / 0.52);
           const ease = t * t * (3 - 2 * t);
@@ -1354,21 +1425,32 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
           item.group.rotation.x = ease * 0.3;
           item.group.scale.setScalar(Math.max(0.001, 1 - ease * 0.98));
           if (t >= 1) {
-            item.active = false;
-            item.sinking = false;
-            item.sinkingBy = null;
-            item.group.visible = false;
-            // All consumed objects still reward growth, but progression is paced slightly slower.
+            const wasLocalPlayer = item.sinkingBy === 'player';
+            const localLedger = wasLocalPlayer ? localSwallowLedgerRef.current[item.id] : null;
+            if (localLedger?.state === 'rejected') {
+              item.active = true; item.sinking = false; item.sinkingBy = null; item.sinkElapsed = 0;
+              item.group.visible = true; item.group.position.x = item.x; item.group.position.z = item.z;
+              item.group.position.y = 0; item.group.rotation.set(0, 0, 0); item.group.scale.setScalar(1);
+              delete localSwallowLedgerRef.current[item.id];
+              continue;
+            }
+            item.active = false; item.sinking = false; item.sinkingBy = null; item.group.visible = false;
+            const radiusBefore = sinkTarget.radius;
             sinkTarget.radius = Math.min(4.8, sinkTarget.radius + item.gain * 0.85);
-            sinkTarget.score += item.points;
-            sinkTarget.swallowed += 1;
+            sinkTarget.score += item.points; sinkTarget.swallowed += 1;
+            if (wasLocalPlayer && localLedger) {
+              localLedger.completed = true; localLedger.radiusDelta = sinkTarget.radius - radiusBefore; localLedger.scoreDelta = item.points;
+              if (localLedger.state === 'accepted') delete localSwallowLedgerRef.current[item.id];
+            }
             if (ownerBot) {
-              ownerBot.isEating = false;
-              ownerBot.targetItemId = null;
-              ownerBot.think = 0;
+              ownerBot.isEating = false; ownerBot.targetItemId = null; ownerBot.think = 0;
+            } else if (ownerRemote) {
+              ownerRemote.radius = Math.min(4.8, ownerRemote.radius + item.gain * 0.85);
+              ownerRemote.score = Number(ownerRemote.score || 0) + item.points;
+              ownerRemote.swallowed = Number(ownerRemote.swallowed || 0) + 1;
             }
             onStats({ radius: data.radius, score: data.score, swallowed: data.swallowed, bots: bots.map(({ id, name, color, score, radius, swallowed, active }) => ({ id, name, color, score, radius, swallowed, active })) });
-            if (!ownerBot) onMessage(`${item.kind === 'lamp' ? 'Streetlight' : item.kind === 'car' ? 'Car' : item.kind === 'building' ? 'Building' : item.kind === 'railing' ? 'Iron railing' : item.kind === 'bin' ? 'Waste bin' : item.kind === 'tyre' ? 'Tyre' : item.kind === 'log' ? 'Wood log' : item.kind === 'house' || item.kind === 'bungalow' ? 'House' : item.kind === 'tree' ? 'Tree' : item.kind === 'person' ? 'Pedestrian' : item.kind === 'palm' ? 'Palm tree' : item.kind === 'rock' ? 'Rock' : 'Street prop'} swallowed! Keep growing.`);
+            if (!ownerBot && !ownerRemote) onMessage(`${item.kind === 'lamp' ? 'Streetlight' : item.kind === 'car' ? 'Car' : item.kind === 'building' ? 'Building' : item.kind === 'railing' ? 'Iron railing' : item.kind === 'bin' ? 'Waste bin' : item.kind === 'tyre' ? 'Tyre' : item.kind === 'log' ? 'Wood log' : item.kind === 'house' || item.kind === 'bungalow' ? 'House' : item.kind === 'tree' ? 'Tree' : item.kind === 'person' ? 'Pedestrian' : item.kind === 'palm' ? 'Palm tree' : item.kind === 'rock' ? 'Rock' : 'Street prop'} swallowed! Keep growing.`);
           }
           continue;
         }
@@ -1383,6 +1465,8 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
         if (distance <= captureDistance) {
           item.sinking = true;
           item.sinkingBy = 'player';
+          localSwallowLedgerRef.current[item.id] = { state: 'pending', completed: false, radiusDelta: 0, scoreDelta: 0 };
+          onSwallow?.(item.id);
           item.sinkElapsed = 0;
           item.sinkStartX = item.x;
           item.sinkStartZ = item.z;
@@ -1415,6 +1499,10 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
         {showBots && bots.map((bot, index) => bot.active ? (
           <Wormhole key={bot.id} color={bot.color} radius={bot.radius} groupRef={(node) => { botGroupRefs.current[index] = node; if (node) { node.position.x = bot.x; node.position.z = bot.z; node.scale.setScalar(bot.radius); } }} ringRef={(node) => { botRingRefs.current[index] = node; }} />
         ) : null)}
+        {!showBots && livePlayers.filter((entry) => !sameAddress(entry.wallet, localWalletAddress) && Number.isFinite(Number(entry.x)) && Number.isFinite(Number(entry.z))).map((entry) => {
+          const key = String(entry.wallet || '').toLowerCase();
+          return <Wormhole key={key} color={entry.color || '#5bdbf4'} radius={Number(entry.radius) || START_RADIUS} groupRef={(node) => { if (node) remoteGroupRefs.current[key] = node; else delete remoteGroupRefs.current[key]; }} ringRef={(node) => { if (node) remoteRingRefs.current[key] = node; else delete remoteRingRefs.current[key]; }} />;
+        })}
         <Wormhole color={customization.color} radius={player.current.radius} groupRef={playerGroupRef} ringRef={playerRingRef} rimStyle={customization.rimStyle} />
       </group>
     </>
