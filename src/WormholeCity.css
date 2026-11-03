@@ -616,3 +616,20 @@
 @media (prefers-reduced-motion: reduce) {
   .wh-record-board *, .wormhole-stat { transition: none !important; animation: none !important; }
 }
+
+
+/* Specificity overrides for the component-local style block in WormholeCity.jsx. */
+.wormhole-game.wh-root .wh-weekly-panel {
+  padding: 16px;
+  border-color: rgba(120, 144, 255, 0.3);
+  background: radial-gradient(ellipse at 0% 0%, rgba(106, 101, 255, 0.13), transparent 48%), linear-gradient(145deg, rgba(20, 25, 52, 0.96), rgba(7, 17, 29, 0.98));
+}
+.wormhole-game.wh-root .wh-weekly-panel-head { margin-bottom: 13px; }
+.wormhole-game.wh-root .wh-weekly-panel-head h3 { font-size: 15px; letter-spacing: 0.06em; }
+.wormhole-game.wh-root .wh-end-screen { z-index: 60; overflow-y: auto; }
+.wormhole-game.wh-root .wh-end-screen .wormhole-end-card { width: min(620px, 100%); max-height: 92%; overflow: auto; text-align: left; }
+@media (max-width: 640px) {
+  .wormhole-game.wh-root .wh-weekly-panel { padding: 11px; }
+  .wormhole-game.wh-root .wh-end-screen { padding: 10px; }
+  .wormhole-game.wh-root .wh-end-screen .wormhole-end-card { max-height: none; padding: 16px; }
+}
