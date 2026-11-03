@@ -1647,7 +1647,18 @@ export default function WormholeCity({
   const [roundMode, setRoundMode] = useState('practice');
   const [lobbySeconds, setLobbySeconds] = useState(LOBBY_COUNTDOWN_SECONDS);
   const [lobbyCountdownActive, setLobbyCountdownActive] = useState(false);
-  const [lobbyStatus, setLobbyStatus] = useState('Join the lobby preview to see the 60-second countdown.');
+  const [lobbyStatus, setLobbyStatus] = useState('Join the lobby preview to see the 2-minute countdown.');
+  const [liveCompetitors, setLiveCompetitors] = useState([]);
+  const [realtimeStatus, setRealtimeStatus] = useState('not-configured');
+  const [realtimeReconnectTick, setRealtimeReconnectTick] = useState(0);
+  const liveSocketRef = useRef(null);
+  const livePlayersRef = useRef({});
+  const remoteSwallowEventsRef = useRef([]);
+  const localSwallowAcksRef = useRef([]);
+  const [arenaRooms, setArenaRooms] = useState([]);
+  const [roomClockNowMs, setRoomClockNowMs] = useState(() => Date.now());
+  const [arenaRoomsStatus, setArenaRoomsStatus] = useState('checking');
+  const arenaRoomsRefreshBusyRef = useRef(false);
   const [weeklyTop3, setWeeklyTop3] = useState(readWeeklyTop3);
   const [practiceBests, setPracticeBests] = useState(readPracticeBests);
   const [chainPolicy, setChainPolicy] = useState(null);
@@ -1728,6 +1739,14 @@ export default function WormholeCity({
   const chainReady = chainStatus === 'ready' && chainContractReady && policyMatchesRequestedRules && chainPolicy?.paused !== true;
   const chainPhase = String(chainMatch?.phase || chainMatch?.status || '');
   const chainPlayers = Array.isArray(chainMatch?.players) ? chainMatch.players : [];
+  const localPlayerIndex = Math.max(0, chainPlayers.findIndex((address) => sameAddress(address, liveWalletAddress)));
+  const spawnAngle = (localPlayerIndex / Math.max(chainPlayers.length, MIN_LOBBY_PLAYERS)) * Math.PI * 2;
+  const competitiveSpawnX = roundMode === 'lobby-chain' ? Math.cos(spawnAngle) * 9 : -1.4;
+  const competitiveSpawnZ = roundMode === 'lobby-chain' ? Math.sin(spawnAngle) * 9 : 1.4;
+  const activeOpenRoom = arenaRooms.find((room) => room.isOpenLobby) || null;
+  const realtimeTargetMatchId = activeChainMatchId && ['lobby', 'playing'].includes(chainPhase)
+    ? String(activeChainMatchId)
+    : (screen === 'menu' ? String(activeOpenRoom?.id || '') : '');
   const walletHasSubmittedScore = Boolean(liveWalletAddress && Object.keys(chainMatch?.runs || {}).some((address) => sameAddress(address, liveWalletAddress)));
   const isChainParticipant = Boolean(liveWalletAddress && chainPlayers.some((address) => sameAddress(address, liveWalletAddress)));
   const isChainWinner = Boolean(chainMatch?.winner && liveWalletAddress && sameAddress(chainMatch.winner, liveWalletAddress));
@@ -2134,6 +2153,183 @@ export default function WormholeCity({
     if (phase === 'lobby') setLobbySeconds(Math.max(0, Math.ceil(Number(match.lobbyEndsAt || 0) - Date.now() / 1000)));
     return match;
   }, [activeChainMatchId, readChain]);
+
+
+  const refreshArenaRooms = useCallback(async () => {
+    if (!contractConfigured || arenaRoomsRefreshBusyRef.current) return;
+    arenaRoomsRefreshBusyRef.current = true;
+    setArenaRoomsStatus((current) => current === 'ready' ? 'ready' : 'checking');
+    try {
+      // V12 exposes one shared open lobby. Read it directly instead of scanning old match IDs.
+      const openLobby = await readChain('getOpenLobby');
+      if (openLobby && typeof openLobby === 'object' && openLobby.id
+        && String(openLobby.phase || openLobby.status || 'lobby').toLowerCase() === 'lobby') {
+        setArenaRooms([{
+          id: String(openLobby.id),
+          phase: 'lobby',
+          players: Array.isArray(openLobby.players) ? openLobby.players : [],
+          minPlayers: Math.max(1, Number(openLobby.minP || MIN_LOBBY_PLAYERS)),
+          lobbyEndsAt: Number(openLobby.lobbyEndsAt || 0),
+          endsAt: Number(openLobby.endsAt || 0),
+          isOpenLobby: true,
+        }]);
+      } else setArenaRooms([]);
+      setArenaRoomsStatus('ready');
+    } catch (error) {
+      console.warn('Could not refresh Wormhole City open lobby:', error);
+      setArenaRoomsStatus('error');
+    } finally {
+      arenaRoomsRefreshBusyRef.current = false;
+    }
+  }, [contractConfigured, readChain]);
+
+  const sendArenaProfile = useCallback(() => {
+    const socket = liveSocketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    try {
+      socket.send(JSON.stringify({
+        type: 'profile',
+        name: String(playerName.trim() || 'Player').slice(0, 18),
+        color: customization.color,
+      }));
+    } catch { /* reconnect lifecycle handles transient failures */ }
+  }, [playerName, customization.color]);
+
+  const sendArenaState = useCallback((state) => {
+    const socket = liveSocketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    try {
+      socket.send(JSON.stringify({ type: 'state', ...state, name: String(playerName.trim() || 'Player').slice(0, 18) }));
+    } catch { /* reconnect lifecycle handles transient failures */ }
+  }, [playerName]);
+
+  const sendArenaSwallow = useCallback((itemId) => {
+    const socket = liveSocketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    try { socket.send(JSON.stringify({ type: 'swallow', itemId: String(itemId) })); } catch { /* best-effort relay */ }
+  }, []);
+
+  useEffect(() => {
+    const shouldConnect = Boolean(
+      WORMHOLE_REALTIME_URL && realtimeTargetMatchId && walletConnected && liveWalletAddress
+      && ['menu', 'lobby', 'game'].includes(screen)
+    );
+    if (!shouldConnect) {
+      if (liveSocketRef.current) {
+        try { liveSocketRef.current.close(1000, 'No active preview room'); } catch { /* already closed */ }
+        liveSocketRef.current = null;
+      }
+      livePlayersRef.current = {};
+      remoteSwallowEventsRef.current = [];
+      localSwallowAcksRef.current = [];
+      setLiveCompetitors([]);
+      setRealtimeStatus(WORMHOLE_REALTIME_URL ? 'waiting' : 'not-configured');
+      return undefined;
+    }
+
+    let cancelled = false;
+    let reconnectTimer = null;
+    let profileHeartbeat = null;
+    let socket;
+    try {
+      const endpoint = new URL(WORMHOLE_REALTIME_URL);
+      if (endpoint.protocol === 'https:') endpoint.protocol = 'wss:';
+      if (endpoint.protocol === 'http:') endpoint.protocol = 'ws:';
+      if (!['wss:', 'ws:'].includes(endpoint.protocol)) throw new Error('Use a ws:// or wss:// realtime URL.');
+      endpoint.searchParams.set('matchId', String(realtimeTargetMatchId));
+      endpoint.searchParams.set('wallet', String(liveWalletAddress));
+      socket = new WebSocket(endpoint.toString());
+    } catch (error) {
+      setRealtimeStatus('error');
+      setChainError(`Invalid Wormhole real-time URL: ${String(error?.message || error)}`);
+      return undefined;
+    }
+
+    liveSocketRef.current = socket;
+    setRealtimeStatus('connecting');
+    const publishPlayers = () => setLiveCompetitors(Object.values(livePlayersRef.current));
+    const sendProfile = () => {
+      if (socket.readyState !== WebSocket.OPEN) return;
+      try {
+        socket.send(JSON.stringify({
+          type: 'profile',
+          name: String(playerName.trim() || 'Player').slice(0, 18),
+          color: customization.color,
+        }));
+      } catch { /* socket may be closing */ }
+    };
+
+    socket.onopen = () => {
+      if (cancelled) return;
+      setRealtimeStatus('connected');
+      sendProfile();
+      profileHeartbeat = window.setInterval(sendProfile, 5000);
+    };
+
+    socket.onmessage = (event) => {
+      if (cancelled) return;
+      let message;
+      try { message = JSON.parse(event.data); } catch { return; }
+      if (message.type === 'snapshot') {
+        const map = {};
+        for (const player of Array.isArray(message.players) ? message.players : []) {
+          if (!player?.wallet || sameAddress(player.wallet, liveWalletAddress)) continue;
+          map[String(player.wallet).toLowerCase()] = player;
+        }
+        livePlayersRef.current = map;
+        for (const itemId of Array.isArray(message.swallowedItemIds) ? message.swallowedItemIds : []) {
+          remoteSwallowEventsRef.current.push({ itemId: String(itemId), wallet: '', silent: true });
+        }
+        publishPlayers();
+      } else if ((message.type === 'profile' || message.type === 'state') && message.player?.wallet) {
+        const wallet = String(message.player.wallet).toLowerCase();
+        if (wallet !== String(liveWalletAddress).toLowerCase()) {
+          const previous = livePlayersRef.current[wallet];
+          livePlayersRef.current[wallet] = { ...previous, ...message.player };
+          if (!previous || previous.name !== message.player.name || message.type === 'profile') publishPlayers();
+        }
+      } else if (message.type === 'presence' && message.action === 'left' && message.wallet) {
+        delete livePlayersRef.current[String(message.wallet).toLowerCase()];
+        publishPlayers();
+      } else if (message.type === 'swallow' && message.wallet && !sameAddress(message.wallet, liveWalletAddress)) {
+        remoteSwallowEventsRef.current.push({ itemId: String(message.itemId), wallet: String(message.wallet).toLowerCase() });
+      } else if (message.type === 'swallow_result') {
+        localSwallowAcksRef.current.push({ itemId: String(message.itemId), accepted: message.accepted === true });
+      }
+    };
+
+    socket.onerror = () => { if (!cancelled) setRealtimeStatus('error'); };
+    socket.onclose = () => {
+      if (profileHeartbeat !== null) window.clearInterval(profileHeartbeat);
+      if (!cancelled) {
+        setRealtimeStatus('disconnected');
+        reconnectTimer = window.setTimeout(() => setRealtimeReconnectTick((tick) => tick + 1), 2000);
+      }
+      if (liveSocketRef.current === socket) liveSocketRef.current = null;
+    };
+    return () => {
+      cancelled = true;
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      if (profileHeartbeat !== null) window.clearInterval(profileHeartbeat);
+      try { socket.close(1000, 'Room or screen changed'); } catch { /* already closed */ }
+      if (liveSocketRef.current === socket) liveSocketRef.current = null;
+    };
+  }, [screen, realtimeTargetMatchId, walletConnected, liveWalletAddress, realtimeReconnectTick, playerName, customization.color]);
+
+  useEffect(() => {
+    if (screen !== 'menu' || !contractConfigured) return undefined;
+    void refreshArenaRooms();
+    const timer = window.setInterval(() => { void refreshArenaRooms(); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [screen, contractConfigured, refreshArenaRooms]);
+
+  useEffect(() => {
+    if (screen !== 'menu') return undefined;
+    const tick = () => setRoomClockNowMs(Date.now());
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [screen]);
 
   const startPractice = useCallback(async () => {
     // A saved payment must never block a manual retry. We first read the on-chain credit
