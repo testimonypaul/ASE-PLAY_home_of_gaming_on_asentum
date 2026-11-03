@@ -1937,7 +1937,7 @@ export default function WormholeCity({
             const key = String(wallet).toLowerCase();
             const previous = bestByWallet.get(key);
             if (!previous || score > previous.score) {
-              bestByWallet.set(key, { playerKey: key, wallet, name: sameAddress(wallet, liveWalletAddress) ? (playerName.trim() || 'You') : shortAddress(wallet), score, updatedAt: new Date(createdAt * 1000).toISOString() });
+              bestByWallet.set(key, { playerKey: key, wallet, name: sameAddress(wallet, liveWalletAddress) ? (playerName.trim() || 'You') : 'Player', score, updatedAt: new Date(createdAt * 1000).toISOString() });
             }
           }
         }
@@ -3082,7 +3082,7 @@ export default function WormholeCity({
       <div className={`wh-chain-state ${chainStatus === 'ready' ? 'is-ready' : chainStatus === 'paused' ? 'is-warning' : 'is-error'}`}>
         <strong>{chainStatus === 'ready' ? 'WORMHOLE CITY READY' : chainStatus === 'paused' ? 'GAME TEMPORARILY PAUSED' : chainStatus === 'checking' ? 'PREPARING YOUR GAME…' : 'RECONNECTING TO WORMHOLE CITY…'}</strong>
         <span>{chainStatus === 'ready' ? `Practice ${chainPolicy?.practiceFeeASE} ASE · arena ${chainPolicy?.entryFeeASE} ASE · minimum ${chainPolicy?.minimumPlayers} players` : chainStatus === 'paused' ? 'New entries are unavailable right now.' : 'Checking game status…'}</span>
-        <span>{walletConnected && liveWalletAddress ? `Wallet connected · ${shortAddress(liveWalletAddress)}` : 'Connect your wallet to play'}</span>
+        <span>{walletConnected && liveWalletAddress ? `Wallet connected · ${playerName.trim() || 'Player'}` : 'Connect your wallet to play'}</span>
       </div>
       {chainError && !pendingPracticePayment && <div className="wh-chain-error wh-global-chain-error" role="alert"><span>{playerFacingError(chainError)}</span><button type="button" onClick={() => setChainError('')}>DISMISS</button></div>}
       {screen === 'game' ? (
@@ -3240,7 +3240,7 @@ export default function WormholeCity({
               {activeChainMatchId && ['lobby', 'playing', 'submitting', 'refunding', 'settled'].includes(chainPhase) && <button type="button" className="wh-menu-secondary" onClick={resumeActiveChainMatch}>RESUME MATCH #{activeChainMatchId}</button>}
               {!contractConfigured && <button type="button" className="wh-menu-secondary" onClick={beginLocalPreviewOnly}>FREE LOCAL MOVEMENT TEST · NO ASE</button>}
             </div>
-            {pendingPracticePayment && <p className="wh-payment-status" role="status">{walletConnected && liveWalletAddress && sameAddress(pendingPracticePayment.address, liveWalletAddress) ? 'Your previous practice payment is being checked. If its credit is available, select RESUME PRACTICE to approve the zero-ASE session start. No new payment will be taken.' : `Reconnect ${shortAddress(pendingPracticePayment.address)} to resume your practice. No new payment is needed.`}</p>}
+            {pendingPracticePayment && <p className="wh-payment-status" role="status">{walletConnected && liveWalletAddress && sameAddress(pendingPracticePayment.address, liveWalletAddress) ? 'Your previous practice payment is being checked. If its credit is available, select RESUME PRACTICE to approve the zero-ASE session start. No new payment will be taken.' : 'Reconnect the wallet used for your pending practice entry. No new payment is needed.'}</p>}
             <section className="wh-room-browser" aria-label="Live Wormhole City arena rooms">
               <div className="wh-room-browser-head">
                 <div><small>LIVE MATCHMAKING</small><h3>ARENA ROOM</h3><p>Join the existing shared countdown. Everyone in this room starts together.</p></div>
