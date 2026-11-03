@@ -8,6 +8,7 @@ const ROUND_SECONDS = 2 * 60;
 const LOBBY_COUNTDOWN_SECONDS = 60;
 const PRACTICE_ENTRY_ASE = 5;
 const LOBBY_ENTRY_ASE = 10;
+const LOBBY_MAINTENANCE = true;
 const MIN_LOBBY_PLAYERS = 3;
 const WEEKLY_LEADERBOARD_KEY = 'wormhole-city-weekly-top3-v1';
 const PRACTICE_BEST_KEY = 'wormhole-city-practice-best-v1';
@@ -2280,6 +2281,10 @@ export default function WormholeCity({
   }, [pendingPracticePayment, walletConnected, liveWalletAddress, chainContractReady, chainBusy, contractAddress, recoverPaidPractice, practiceRecoveryTick]);
 
   const joinLobby = useCallback(async () => {
+    if (LOBBY_MAINTENANCE) {
+      const text = 'The arena lobby is on maintenance while V12 is being prepared. No payment can be made right now.';
+      setChainError(''); setMessage(text); return;
+    }
     if (pendingPracticePayment) {
       setChainError('');
       setMessage('Your practice payment is still being confirmed. Please wait before joining another mode. No new payment is needed.');
@@ -2709,7 +2714,7 @@ export default function WormholeCity({
   };
 
   const infoContent = {
-    lobby: { title: 'Arena instructions', body: `Arena entry is 10 ASE per player. At least 3 players are needed. The lobby countdown lasts ${formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} and each match lasts 2 minutes. The match winner can claim 50% of the entry pool.` },
+    lobby: { title: 'Arena lobby maintenance', body: 'The competitive lobby is temporarily unavailable while the V12 rollout is being prepared. No lobby entry payment can be made during maintenance. Existing matches and any available refunds can still be accessed.' },
     about: { title: 'About Wormhole City', body: 'Explore Cartoon Town, swallow city objects to grow, and beat your best score. Practice costs 5 ASE for a 2-minute round. Arena entry costs 10 ASE per player.' },
     privacy: { title: 'Privacy', body: 'Your player name, graphics quality and practice best are saved in this browser. Wallet actions require your approval.' },
     contact: { title: 'Contact', body: 'Community contact details will be added here soon.' },
@@ -2830,13 +2835,13 @@ export default function WormholeCity({
             <input id="wh-player-name" className="wh-player-input" maxLength={18} value={playerName} onChange={(event) => setPlayerName(event.target.value)} placeholder="Enter a name" />
             <div className="wh-menu-actions">
               <button type="button" className="wh-menu-primary" disabled={!chainReady || chainBusy || currentMatchNeedsResolution} onClick={startPractice}>{chainBusy ? 'WAITING FOR WALLET…' : (pendingPracticePayment || chainPractice?.active === true || Number(chainPractice?.availableCredits ?? chainPractice?.credits ?? 0) > 0) ? 'RESUME PRACTICE' : `PLAY PRACTICE · ${chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE`} <span aria-hidden="true">→</span></button>
-              <button type="button" className="wh-menu-secondary" disabled={!chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment)} onClick={joinLobby}>JOIN LOBBY · {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE</button>
+              <button type="button" className="wh-menu-secondary" disabled={LOBBY_MAINTENANCE || !chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment)} onClick={joinLobby}>{LOBBY_MAINTENANCE ? 'LOBBY ON MAINTENANCE' : `JOIN LOBBY · ${chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE`}</button>
               <button type="button" className="wh-menu-secondary" onClick={() => setShopOpen(true)}>SHOP &amp; INVENTORY</button>
               {activeChainMatchId && ['lobby', 'playing', 'submitting', 'refunding', 'settled'].includes(chainPhase) && <button type="button" className="wh-menu-secondary" onClick={resumeActiveChainMatch}>RESUME MATCH #{activeChainMatchId}</button>}
               {!contractConfigured && <button type="button" className="wh-menu-secondary" onClick={beginLocalPreviewOnly}>FREE LOCAL MOVEMENT TEST · NO ASE</button>}
             </div>
             {pendingPracticePayment && <p className="wh-payment-status" role="status">{walletConnected && liveWalletAddress && sameAddress(pendingPracticePayment.address, liveWalletAddress) ? 'Your previous practice payment is being checked. If its credit is available, select RESUME PRACTICE to approve the zero-ASE session start. No new payment will be taken.' : `Reconnect ${shortAddress(pendingPracticePayment.address)} to resume your practice. No new payment is needed.`}</p>}
-            <div className="wh-entry-notice"><strong>HOW TO PLAY</strong><span>Practice: {chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE · 2-minute round · no prize. Your best score is saved on this device.</span><span>Arena: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE per player · minimum {chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS} players · lobby {formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} · 2-minute match.</span><span>Prize split: the match winner receives 50% of the entry pool; the remaining 50% is the house share.</span></div>
+            <div className="wh-entry-notice"><strong>HOW TO PLAY</strong><span>Practice: {chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE · 2-minute round · no prize. Your best score is saved on this device.</span><span>Arena: <strong>LOBBY ON MAINTENANCE</strong> · competitive entries are disabled while V12 is being prepared. No lobby payment will be taken.</span><span>Existing match participants can still resume their match or claim an available refund.</span></div>
             <div className="wh-map-card">
               <div className="wh-map-art"><img src="/cartoon-town-map.webp" alt="Cartoon Town map preview" loading="eager" /><span>MAP 01</span></div>
               <div className="wh-map-meta"><strong>Cartoon Town · Tree-Lined Coast</strong><small>Colourful city blocks · tree-lined streets · pocket parks<br />Coastal map · 2-minute rounds · 4 practice rivals</small></div>
