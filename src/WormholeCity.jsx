@@ -2685,49 +2685,10 @@ export default function WormholeCity({
     setJoystick({ x: 0, y: 0 });
   }, []);
 
-  const selectZoomOptic = async (level) => {
-    const option = ZOOM_OPTIC_OPTIONS.find((item) => item.level === level);
-    if (!option) return;
-    if (level === 2 || ownedZoomOptics.includes(level)) {
-      setZoomOptic(level);
-      setMessage(`${level}× tactical optic selected. Preview testing unlock — no payment taken.`);
-      return;
-    }
-    if (!chainOpticsSupported) {
-      setMessage('4× and 8× optics will unlock when the V12 contract adds optic inventory and purchases. No payment was taken.');
-      return;
-    }
-    if (!walletConnected || !liveWalletAddress) {
-      openConnect();
-      setMessage('Connect your wallet, then select the optic again. No payment was taken.');
-      return;
-    }
-    if (!chainReady) {
-      setMessage('The contract is not ready for optic purchases. No payment was taken.');
-      return;
-    }
-    try {
-      const currentInventory = await readChain('getInventory', [liveWalletAddress]);
-      if (!Array.isArray(currentInventory?.optics)) {
-        setMessage('The connected contract does not expose optic inventory yet. No payment was taken.');
-        return;
-      }
-      if (currentInventory.optics.map(Number).includes(level)) {
-        setChainInventory(currentInventory);
-        setZoomOptic(level);
-        return;
-      }
-      await sendChainTransaction('buyOptic', [String(level)], String(toWei(option.price)));
-      await refreshChainProfile();
-      const inventory = await readChain('getInventory', [liveWalletAddress]);
-      const optics = Array.isArray(inventory?.optics) ? inventory.optics.map(Number) : [];
-      if (!optics.includes(level)) throw new Error('The transaction completed, but the contract inventory has not confirmed this optic yet.');
-      setChainInventory(inventory);
-      setZoomOptic(level);
-      setMessage(`${level}× tactical optic purchased and equipped.`);
-    } catch (error) {
-      setMessage(`Optic purchase failed. ${String(error?.message || error)}`);
-    }
+  const selectZoomOptic = (level) => {
+    if (![2, 4, 8].includes(Number(level))) return;
+    setZoomOptic(Number(level));
+    setMessage(`${level}× tactical optic selected for preview testing. No payment taken.`);
   };
 
   const buyOnchainBoost = async () => {
