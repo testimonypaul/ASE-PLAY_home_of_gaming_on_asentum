@@ -3266,8 +3266,8 @@ export default function WormholeCity({
                       return <span key={address}>{local ? (playerName.trim() || 'You') : (profile?.name || 'Connecting…')}</span>;
                     })}
                   </div>
-                  <button type="button" className="wh-room-join" disabled={!chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment) || !room.isOpenLobby} onClick={joinLobby}>
-                    {walletConnected ? `JOIN THIS ROOM · ${chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE` : 'CONNECT WALLET TO JOIN'}
+                  <button type="button" className="wh-room-join" disabled={!chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment) || !room.isOpenLobby || room.players.length >= Number(chainPolicy?.maximumPlayers || 16)} onClick={joinLobby}>
+                    {room.players.length >= Number(chainPolicy?.maximumPlayers || 16) ? 'ROOM FULL' : walletConnected ? `JOIN THIS ROOM · ${chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE` : 'CONNECT WALLET TO JOIN'}
                   </button>
                 </article>;
               })}
