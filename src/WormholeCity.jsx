@@ -1708,6 +1708,7 @@ export default function WormholeCity({
   const [chainInventory, setChainInventory] = useState(null);
   const [chainPractice, setChainPractice] = useState(null);
   const [activeChainMatchId, setActiveChainMatchId] = useState('');
+  const [matchRecoveryKey, setMatchRecoveryKey] = useState('');
   const [chainMatch, setChainMatch] = useState(null);
   const [arenaRooms, setArenaRooms] = useState([]);
   const [roomClockNowMs, setRoomClockNowMs] = useState(() => Date.now());
@@ -1784,10 +1785,11 @@ export default function WormholeCity({
   const isChainWinner = Boolean(chainMatch?.winner && liveWalletAddress && sameAddress(chainMatch.winner, liveWalletAddress));
   const ownPayoutWei = payoutWeiForAddress(chainMatch, liveWalletAddress);
   const ownPayoutASE = Number(chainMatch?.payoutsASE?.[liveWalletAddress] ?? 0);
-  const currentMatchNeedsResolution = Boolean(activeChainMatchId && (!chainMatch ||
+  const matchRecoveryPending = Boolean(chainContractReady && walletConnected && liveWalletAddress && matchRecoveryKey !== walletMatchStorageKey);
+  const currentMatchNeedsResolution = Boolean(matchRecoveryPending || (activeChainMatchId && (!chainMatch ||
     ['lobby', 'playing', 'submitting'].includes(chainPhase) ||
     ((chainPhase === 'refunding' || chainPhase === 'settled') && ownPayoutWei > 0n && claimStatus !== 'claimed')
-  ));
+  )));
   const chainMatchCountdown = chainMatch?.lobbyEndsAt ? Math.max(0, Math.ceil(Number(chainMatch.lobbyEndsAt) - Date.now() / 1000)) : lobbySeconds;
 
   const readChain = useCallback(async (method, args = []) => {
@@ -2813,8 +2815,10 @@ export default function WormholeCity({
 
       // Browser storage can be cleared, unavailable, or keyed under an older contract address.
       // Recover this wallet's latest live match or unpaid refund directly from recent chain state.
+      let discoveryCompleted = false;
       if (!match) {
-        const latestValue = await readChain('getLatestMatchId').catch(() => '0');
+        const latestValue = await readChain('getLatestMatchId').catch(() => null);
+        discoveryCompleted = latestValue !== null && latestValue !== undefined;
         const latest = Math.max(0, Math.min(1000000000, Math.trunc(Number(latestValue) || 0)));
         const scanFloor = Math.max(1, latest - 63);
         for (let id = latest; id >= scanFloor && id > 0; id -= 1) {
@@ -2832,7 +2836,13 @@ export default function WormholeCity({
         }
       }
 
-      if (cancelled || !match || !/^[1-9][0-9]*$/.test(storedId)) return;
+      if (cancelled) return;
+      if (!match || !/^[1-9][0-9]*$/.test(storedId)) {
+        // Do not enable a new paid entry until the chain lookup has completed successfully.
+        if (discoveryCompleted) setMatchRecoveryKey(walletMatchStorageKey);
+        return;
+      }
+      setMatchRecoveryKey(walletMatchStorageKey);
       try { window.localStorage.setItem(walletMatchStorageKey, storedId); } catch { /* storage is optional */ }
       const phase = String(match.phase || match.status || '').toLowerCase();
       const matchWasDismissed = isMatchDismissed(storedId);
@@ -3250,6 +3260,7 @@ export default function WormholeCity({
             <div className="wh-menu-actions">
               <button type="button" className="wh-menu-primary" disabled={!chainReady || chainBusy || currentMatchNeedsResolution} onClick={startPractice}>{chainBusy ? 'WAITING FOR WALLET…' : (pendingPracticePayment || chainPractice?.active === true || Number(chainPractice?.availableCredits ?? chainPractice?.credits ?? 0) > 0) ? 'RESUME PRACTICE' : `PLAY PRACTICE · ${chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE`} <span aria-hidden="true">→</span></button>
               {chainContractReady && Number(chainPolicy?.lobbySeconds) !== LOBBY_COUNTDOWN_SECONDS && sameAddress(chainPolicy?.owner, liveWalletAddress) && <button type="button" className="wh-menu-secondary" disabled={chainBusy} onClick={setTwoMinuteLobby}>SET LOBBY TIMER TO 2 MINUTES · ADMIN</button>}
+            {matchRecoveryPending && <button type="button" className="wh-menu-secondary" disabled>CHECKING YOUR PREVIOUS MATCH…</button>}
             {!currentMatchNeedsResolution && <button type="button" className="wh-menu-secondary" disabled={!chainReady || chainBusy || Boolean(pendingPracticePayment)} onClick={joinLobby}>JOIN LOBBY · {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE</button>}
               <button type="button" className="wh-menu-secondary" onClick={() => setShopOpen(true)}>SHOP &amp; INVENTORY</button>
               {currentMatchNeedsResolution && activeChainMatchId && ['lobby', 'playing', 'submitting', 'refunding', 'settled'].includes(chainPhase) && <button type="button" className="wh-menu-secondary" onClick={resumeActiveChainMatch}>{chainPhase === 'refunding' ? `OPEN ENTRY REFUND · MATCH #${activeChainMatchId}` : chainPhase === 'settled' ? `OPEN MATCH RESULT · #${activeChainMatchId}` : `RESUME MATCH #${activeChainMatchId}`}</button>}
