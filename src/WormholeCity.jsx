@@ -1652,6 +1652,9 @@ export default function WormholeCity({
   const submissionSecondsRemaining = chainMatch?.submitEndsAt
     ? Math.max(0, Math.ceil(Number(chainMatch.submitEndsAt) - submissionClockNow))
     : Math.max(0, Number(chainPolicy?.submitSeconds || 120));
+  const scoreSubmissionWindowOpen = Boolean(chainMatch?.endsAt && chainMatch?.submitEndsAt
+    && submissionClockNow >= Number(chainMatch.endsAt) && submissionSecondsRemaining > 0);
+  const showScoreSubmissionPanel = chainPhase === 'submitting' || (scoreSubmissionWindowOpen && !playing);
 
   useEffect(() => {
     if (roundMode !== 'lobby-chain' || !activeChainMatchId) return undefined;
@@ -2606,7 +2609,7 @@ export default function WormholeCity({
       setMessage('Your paid competitive match is in progress. Stay in this tab until the shared two-minute timer ends; the lobby cannot be paused.');
       return;
     }
-    if (roundMode === 'lobby-chain' && chainPhase === 'submitting'
+    if (roundMode === 'lobby-chain' && showScoreSubmissionPanel
       && !walletHasSubmittedScore && scoreSubmitStatus !== 'submitted' && submissionSecondsRemaining > 0) {
       setMessage(`FINAL SCORE NOT SUBMITTED. Submit it before the ${formatTime(submissionSecondsRemaining)} deadline. Leaving now would forfeit your score from this match.`);
       return;
@@ -2630,7 +2633,7 @@ export default function WormholeCity({
     setInfoPanel('');
     setSpeedBoostActive(false);
     resetInputs();
-  }, [resetInputs, roundMode, playing, chainPhase, claimStatus, walletMatchStorageKey, activeChainMatchId, liveWalletAddress, dismissedMatchStorageKey, walletHasSubmittedScore, scoreSubmitStatus, submissionSecondsRemaining]);
+  }, [resetInputs, roundMode, playing, chainPhase, claimStatus, walletMatchStorageKey, activeChainMatchId, liveWalletAddress, dismissedMatchStorageKey, walletHasSubmittedScore, scoreSubmitStatus, submissionSecondsRemaining, showScoreSubmissionPanel]);
 
   const exitCompetitiveMatch = useCallback(() => {
     if (roundMode === 'lobby-chain' && chainPhase === 'submitting'
@@ -2639,7 +2642,7 @@ export default function WormholeCity({
       return;
     }
     onExit();
-  }, [roundMode, chainPhase, walletHasSubmittedScore, scoreSubmitStatus, submissionSecondsRemaining, onExit]);
+  }, [roundMode, showScoreSubmissionPanel, walletHasSubmittedScore, scoreSubmitStatus, submissionSecondsRemaining, onExit]);
 
   const handleMouseMove = useCallback((event) => {
     if (!isPlaying || (event.pointerType && event.pointerType !== 'mouse')) return;
@@ -2960,11 +2963,11 @@ export default function WormholeCity({
             <div className="wh-eyebrow">CARTOON TOWN · {roundMode === 'practice' ? 'PRACTICE ROUND' : roundMode === 'lobby-chain' ? `ARENA MATCH #${activeChainMatchId || '—'}` : 'LOCAL ARENA PREVIEW'}</div>
             <h2>ROUND COMPLETE</h2>
             <div className="wh-final-score"><span>YOUR FINAL SCORE</span><strong>{hud.score.toLocaleString()}</strong><small>{hud.swallowed} OBJECTS SWALLOWED</small></div>
-            <p>{playerName.trim() || 'Player'}, {roundMode === 'practice' ? `your ${PRACTICE_ENTRY_ASE} ASE practice entry is complete. Your best score is ${Math.max(currentPracticeBest, hud.score).toLocaleString()} and is saved on this device.` : roundMode === 'lobby-chain' ? 'Your arena score has been submitted. Check the match status below for the result and prize amount.' : 'This was a free local arena preview. No payment was taken.'}</p>
+            <p>{playerName.trim() || 'Player'}, {roundMode === 'practice' ? `your ${PRACTICE_ENTRY_ASE} ASE practice entry is complete. Your best score is ${Math.max(currentPracticeBest, hud.score).toLocaleString()} and is saved on this device.` : roundMode === 'lobby-chain' ? (walletHasSubmittedScore || scoreSubmitStatus === 'submitted' ? 'Your arena score is submitted. Check the on-chain match result and prize amount below.' : showScoreSubmissionPanel ? `Your match has ended. Submit your final score before the ${formatTime(submissionSecondsRemaining)} on-chain deadline.` : chainPhase === 'settled' ? 'The match has been finalized. Check the on-chain result below.' : 'Your match is finishing. Checking the on-chain score submission window…') : 'This was a free local arena preview. No payment was taken.'}</p>
             {roundMode === 'practice' && <div className="wh-end-standings">{[{ id: 'player', name: playerName.trim() || 'You', score: hud.score }, ...(hud.bots || [])].sort((a, b) => b.score - a.score).map((entry, index) => <div key={entry.id}><span>{index + 1}. {entry.name}{entry.id === 'player' ? ' (YOU)' : ''}</span><strong>{entry.score}</strong></div>)}</div>}
             {roundMode === 'lobby-chain' && <div className="wh-onchain-result-panel">
               <div className="wh-weekly-panel-head"><div><small>MATCH RESULT</small><h3>{chainPhase === 'settled' ? 'WINNER DETERMINED' : chainPhase === 'refunding' ? 'ENTRY REFUND AVAILABLE' : chainPhase === 'submitting' ? 'WAITING FOR SCORES' : 'SUBMISSION STATUS'}</h3></div><span>MATCH #{activeChainMatchId || '—'}</span></div>
-              {chainPhase === 'submitting' && <div className="wh-score-deadline" role="status" aria-live="polite">
+              {showScoreSubmissionPanel && <div className="wh-score-deadline" role="status" aria-live="polite">
                 <div className="wh-score-deadline-head"><span>FINAL SCORE DEADLINE</span><strong>{formatTime(submissionSecondsRemaining)}</strong></div>
                 <p>{walletHasSubmittedScore || scoreSubmitStatus === 'submitted'
                   ? 'Your score is recorded. The result finalizes when every entrant submits or this timer expires.'
