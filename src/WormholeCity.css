@@ -558,3 +558,44 @@
   font-size: 9px;
   line-height: 1.55;
 }
+
+
+/* Live arena room browser and names-first multiplayer roster. */
+.wormhole-game.wh-root .wh-room-browser{display:grid;gap:11px;margin:14px 0 2px;padding:15px;border:1px solid rgba(91,219,244,.22);border-radius:15px;background:linear-gradient(155deg,rgba(8,29,43,.92),rgba(5,16,27,.88));text-align:left}
+.wormhole-game.wh-root .wh-room-browser-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wormhole-game.wh-root .wh-room-browser-head>div{min-width:0}
+.wormhole-game.wh-root .wh-room-browser-head small{color:#64d8eb;font-size:8px;font-weight:1000;letter-spacing:.17em}
+.wormhole-game.wh-root .wh-room-browser-head h3{margin-top:3px;color:#f1fbff;font-size:14px;font-weight:1000;letter-spacing:.06em}
+.wormhole-game.wh-root .wh-room-browser-head p{margin-top:3px;color:#88a9b8;font-size:9px;line-height:1.45}
+.wormhole-game.wh-root .wh-room-browser-head>button{flex:0 0 auto;padding:8px 10px;border:1px solid rgba(91,219,244,.25);border-radius:8px;background:rgba(91,219,244,.07);color:#bceef6;font-size:8px;font-weight:1000;letter-spacing:.08em;cursor:pointer}
+.wormhole-game.wh-root .wh-room-browser-empty{padding:13px;border:1px dashed rgba(125,177,194,.2);border-radius:10px;color:#93b1bf;background:rgba(2,13,23,.4);font-size:10px;line-height:1.5}
+.wormhole-game.wh-root .wh-room-card{display:grid;gap:9px;padding:11px;border:1px solid rgba(91,219,244,.35);border-radius:11px;background:rgba(2,12,22,.65)}
+.wormhole-game.wh-root .wh-room-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wormhole-game.wh-root .wh-room-card-top>div{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.wormhole-game.wh-root .wh-room-card-top>div>strong{color:#f3fbff;font-size:11px;font-weight:1000}
+.wormhole-game.wh-root .wh-room-card-top>b{color:#7de6f4;font-size:9px;font-weight:1000;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wormhole-game.wh-root .wh-room-state{padding:3px 6px;border:1px solid rgba(91,219,244,.24);border-radius:5px;color:#9deefa;background:rgba(91,219,244,.07);font-size:7px;font-weight:1000;letter-spacing:.08em}
+.wormhole-game.wh-root .wh-room-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.wormhole-game.wh-root .wh-room-facts>div{display:grid;gap:3px;padding:7px 8px;border-radius:7px;background:rgba(150,205,220,.055)}
+.wormhole-game.wh-root .wh-room-facts small{color:#7199a9;font-size:7px;font-weight:1000;letter-spacing:.11em}
+.wormhole-game.wh-root .wh-room-facts strong{color:#e5f7fb;font-size:11px;font-weight:1000}
+.wormhole-game.wh-root .wh-room-players{display:flex;flex-wrap:wrap;gap:5px}
+.wormhole-game.wh-root .wh-room-players span{padding:4px 7px;border:1px solid rgba(125,177,194,.14);border-radius:6px;color:#a9c7d1;background:rgba(8,26,38,.72);font-size:8px;font-weight:850}
+.wormhole-game.wh-root .wh-room-join{width:100%;padding:9px 11px;border:1px solid rgba(91,219,244,.38);border-radius:8px;background:linear-gradient(100deg,rgba(8,145,178,.28),rgba(79,70,229,.22));color:#d9faff;font-size:9px;font-weight:1000;letter-spacing:.08em;cursor:pointer}
+.wormhole-game.wh-root .wh-room-join:disabled{opacity:.45;cursor:not-allowed}
+.wormhole-game.wh-root .wh-room-browser-note{color:#6f929f;font-size:8px;line-height:1.5}
+.wormhole-game.wh-root .wh-arena-live-roster{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid rgba(91,219,244,.2);background:linear-gradient(90deg,#081923,#102b39)}
+.wormhole-game.wh-root .wh-arena-live-roster-head{display:grid;gap:3px;flex:0 0 auto}
+.wormhole-game.wh-root .wh-arena-live-roster-head strong{color:#dff9ff;font-size:9px;font-weight:1000;letter-spacing:.12em}
+.wormhole-game.wh-root .wh-arena-live-roster-list{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;overflow-x:auto;padding:1px 0 3px}
+.wormhole-game.wh-root .wh-arena-live-player{display:grid;grid-template-columns:7px minmax(0,1fr) auto;align-items:center;gap:3px 6px;flex:0 0 auto;min-width:112px;padding:6px 8px;border:1px solid rgba(153,190,207,.16);border-radius:9px;background:rgba(5,14,25,.68)}
+.wormhole-game.wh-root .wh-arena-live-player.is-local{border-color:rgba(83,225,180,.44);background:rgba(17,80,69,.32)}
+.wormhole-game.wh-root .wh-arena-live-player-dot{width:7px;height:7px;border-radius:50%;background:#7e9bad}
+.wormhole-game.wh-root .wh-arena-live-player.is-live .wh-arena-live-player-dot{background:#5bdbf4;box-shadow:0 0 8px rgba(91,219,244,.78)}
+.wormhole-game.wh-root .wh-arena-live-player.is-local .wh-arena-live-player-dot{background:#67efc0;box-shadow:0 0 8px rgba(103,239,192,.72)}
+.wormhole-game.wh-root .wh-arena-live-player-name{overflow:hidden;color:#e7f8fb;font-size:9px;font-weight:850;text-overflow:ellipsis;white-space:nowrap}
+.wormhole-game.wh-root .wh-arena-live-player b{color:#91c6d3;font-size:7px;letter-spacing:.06em;white-space:nowrap}
+.wormhole-game.wh-root .wh-arena-live-player.is-local b{color:#78edc6}
+.wormhole-game.wh-root .wh-arena-live-roster>small{flex:0 0 auto;max-width:150px;color:#7e9aa8;font-size:8px;line-height:1.35}
+@media(max-width:800px){.wormhole-game.wh-root .wh-arena-live-roster{flex-wrap:wrap;gap:7px 10px}.wormhole-game.wh-root .wh-arena-live-roster-list{flex-basis:100%;order:2}.wormhole-game.wh-root .wh-arena-live-roster>small{margin-left:auto;max-width:125px;text-align:right}}
+@media(max-width:640px){.wormhole-game.wh-root .wh-room-browser{padding:11px}.wormhole-game.wh-root .wh-room-browser-head h3{font-size:12px}.wormhole-game.wh-root .wh-room-card-top{align-items:flex-start}.wormhole-game.wh-root .wh-room-facts strong{font-size:10px}.wormhole-game.wh-root .wh-arena-live-roster{padding:8px}.wormhole-game.wh-root .wh-arena-live-roster>small{flex-basis:100%;max-width:none;margin:0;text-align:left}}
