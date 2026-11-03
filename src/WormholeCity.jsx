@@ -2658,7 +2658,7 @@ export default function WormholeCity({
     } catch (error) {
       setMessage('Your lobby entry is still updating. Please wait a moment before trying again.');
     }
-  }, [currentMatchNeedsResolution, chainReady, chainStatus, chainPolicy, walletConnected, openConnect, sendChainTransaction, resolveJoinedMatchId, walletMatchStorageKey, resetInputs, refreshChainProfile, pendingPracticePayment]);
+  }, [currentMatchNeedsResolution, chainReady, chainStatus, chainPolicy, walletConnected, openConnect, sendChainTransaction, resolveJoinedMatchId, walletMatchStorageKey, resetInputs, refreshChainProfile, pendingPracticePayment, readChain]);
 
   const submitOnchainScore = useCallback(async () => {
     const id = String(activeChainMatchId || '');
