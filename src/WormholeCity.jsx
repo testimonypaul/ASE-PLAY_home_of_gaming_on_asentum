@@ -13,6 +13,8 @@ const MIN_LOBBY_PLAYERS = 3;
 const WEEKLY_LEADERBOARD_KEY = 'wormhole-city-weekly-top3-v1';
 const PRACTICE_BEST_KEY = 'wormhole-city-practice-best-v1';
 const WORLD_EDGE = 65;
+const WORLD_SCALE = 2; // Double the physical land footprint without changing gameplay coordinates.
+const ZOOM_OPTIC_OPTIONS = [{ level: 2, price: 0 }, { level: 4, price: 5 }, { level: 8, price: 10 }];
 const START_RADIUS = 0.72;
 const SHOP_STORAGE_KEY = 'wormhole-city-frontend-preview-v2';
 const PLAYER_NAME_KEY = 'wormhole-city-player-name';
@@ -1085,7 +1087,7 @@ function RendererQuality({ quality }) {
   return null;
 }
 
-const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessage, touchInputRef, mouseInputRef, customization, speedBoostActive, showBots, graphicsQuality }) {
+const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessage, touchInputRef, mouseInputRef, customization, speedBoostActive, showBots, graphicsQuality, zoomOptic }) {
   const items = useMemo(() => buildCity(resetToken + 2026), [resetToken]);
   const playerGroupRef = useRef(null);
   const playerRingRef = useRef(null);
@@ -1100,6 +1102,7 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
   const mouseNdc = useMemo(() => new THREE.Vector2(), []);
   const cameraTarget = useMemo(() => new THREE.Vector3(), []);
   const desiredPosition = useMemo(() => new THREE.Vector3(), []);
+  const opticFactor = Math.max(1, Number(zoomOptic) || 2) / 2;
   const player = useRef({ x: -1.4, z: 1.4, radius: START_RADIUS, score: 0, swallowed: 0 });
 
 
@@ -1152,8 +1155,8 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
       raycaster.setFromCamera(mouseNdc, camera);
       const point = raycaster.ray.intersectPlane(mousePlane, mousePoint);
       if (point) {
-        const vx = point.x - data.x;
-        const vz = point.z - data.z;
+        const vx = point.x / WORLD_SCALE - data.x;
+        const vz = point.z / WORLD_SCALE - data.z;
         const distance = Math.hypot(vx, vz);
         if (distance > 0.07) {
           dx = vx / distance;
@@ -1325,7 +1328,7 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
 
     // Distance culling: keep far-away city props in the world simulation but stop drawing them.
     // The radius is larger in High quality to avoid visible pop-in around the closer camera.
-    const visibleRange = graphicsQuality === 'High' ? 35 : graphicsQuality === 'Medium' ? 29 : 23;
+    const visibleRange = Math.min(75, (graphicsQuality === 'High' ? 35 : graphicsQuality === 'Medium' ? 29 : 23) * opticFactor);
     const visibleRangeSq = visibleRange * visibleRange;
     for (const item of items) {
       if (!item.group) continue;
@@ -1389,8 +1392,12 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
     }
 
     // Smooth follow camera keeps the player near the middle of the view.
-    cameraTarget.set(data.x, 0.25, data.z);
-    desiredPosition.set(data.x, 12.8 + data.radius * 0.34, data.z + 10.2 + data.radius * 0.28);
+    cameraTarget.set(data.x * WORLD_SCALE, 0.25 * WORLD_SCALE, data.z * WORLD_SCALE);
+    desiredPosition.set(
+      data.x * WORLD_SCALE,
+      (12.8 + data.radius * 0.34) * WORLD_SCALE * opticFactor,
+      (data.z + (10.2 + data.radius * 0.28) * opticFactor) * WORLD_SCALE,
+    );
     camera.position.lerp(desiredPosition, 1 - Math.pow(0.001, delta));
     camera.lookAt(cameraTarget);
   });
@@ -1399,15 +1406,17 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
     <>
       <ambientLight intensity={1.0} />
       <hemisphereLight args={['#e7f6ff', '#596957', 1.25]} />
-      <directionalLight position={[18, 25, 12]} intensity={2.05} color="#fff4df" castShadow={graphicsQuality === 'High'} shadow-mapSize-width={384} shadow-mapSize-height={384} shadow-camera-left={-44} shadow-camera-right={44} shadow-camera-top={44} shadow-camera-bottom={-44} shadow-bias={-0.0002} />
-      <directionalLight position={[-20, 13, -18]} intensity={0.58} color="#87dfff" />
-      <fog attach="fog" args={[graphicsQuality === 'High' ? '#a6c0c5' : '#93b5bd', 105, 225]} />
-      <CityFloor highQuality={graphicsQuality === 'High'} items={items} graphicsQuality={graphicsQuality} />
-      {items.map((item) => <CityObject key={item.id} item={item} highQuality={graphicsQuality === 'High'} />)}
-      {showBots && bots.map((bot, index) => bot.active ? (
-        <Wormhole key={bot.id} color={bot.color} radius={bot.radius} groupRef={(node) => { botGroupRefs.current[index] = node; if (node) { node.position.x = bot.x; node.position.z = bot.z; node.scale.setScalar(bot.radius); } }} ringRef={(node) => { botRingRefs.current[index] = node; }} />
-      ) : null)}
-      <Wormhole color={customization.color} radius={player.current.radius} groupRef={playerGroupRef} ringRef={playerRingRef} rimStyle={customization.rimStyle} />
+      <directionalLight position={[36, 50, 24]} intensity={2.05} color="#fff4df" castShadow={graphicsQuality === 'High' && zoomOptic !== 8} shadow-mapSize-width={512} shadow-mapSize-height={512} shadow-camera-left={-88} shadow-camera-right={88} shadow-camera-top={88} shadow-camera-bottom={-88} shadow-bias={-0.0002} />
+      <directionalLight position={[-40, 26, -36]} intensity={0.58} color="#87dfff" />
+      <fog attach="fog" args={[graphicsQuality === 'High' ? '#a6c0c5' : '#93b5bd', 210, 450]} />
+      <group scale={WORLD_SCALE}>
+        <CityFloor highQuality={graphicsQuality === 'High'} items={items} graphicsQuality={graphicsQuality} />
+        {items.map((item) => <CityObject key={item.id} item={item} highQuality={graphicsQuality === 'High' && zoomOptic !== 8} />)}
+        {showBots && bots.map((bot, index) => bot.active ? (
+          <Wormhole key={bot.id} color={bot.color} radius={bot.radius} groupRef={(node) => { botGroupRefs.current[index] = node; if (node) { node.position.x = bot.x; node.position.z = bot.z; node.scale.setScalar(bot.radius); } }} ringRef={(node) => { botRingRefs.current[index] = node; }} />
+        ) : null)}
+        <Wormhole color={customization.color} radius={player.current.radius} groupRef={playerGroupRef} ringRef={playerRingRef} rimStyle={customization.rimStyle} />
+      </group>
     </>
   );
 });
@@ -1591,6 +1600,7 @@ export default function WormholeCity({
   const [graphicsQuality, setGraphicsQuality] = useState(() => {
     try { return window.localStorage.getItem(GRAPHICS_KEY) || 'High'; } catch { return 'High'; }
   });
+  const [zoomOptic, setZoomOptic] = useState(2);
   const [joystick, setJoystick] = useState({ x: 0, y: 0 });
   const touchInputRef = useRef({ active: false, x: 0, z: 0 });
   const mouseInputRef = useRef({ active: false, x: 0, y: 0 });
@@ -1621,6 +1631,9 @@ export default function WormholeCity({
   const policyMatchesRequestedRules = Boolean(chainPolicy && chainPolicy.initialized === true && Number(chainPolicy.entryFeeASE) === LOBBY_ENTRY_ASE && Number(chainPolicy.practiceFeeASE) === PRACTICE_ENTRY_ASE && Number(chainPolicy.minimumPlayers) === MIN_LOBBY_PLAYERS);
   const chainContractReady = contractConfigured && chainPolicy?.initialized === true;
   const chainBoostSupported = chainPolicy?.boostActivationMethod === 'activateBoost' && Number(chainPolicy?.boostDurationSeconds) === 30 && Number(chainPolicy?.boostSpeedMultiplier) === 2;
+  const ownedZoomOptics = [2, ...(Array.isArray(chainInventory?.optics) ? chainInventory.optics.map(Number).filter((level) => level === 4 || level === 8) : [])];
+  const chainOpticsSupported = chainPolicy?.opticPurchaseMethod === 'buyOptic' && Array.isArray(chainInventory?.optics);
+  const ownedZoomOpticsKey = ownedZoomOptics.join(',');
   // New entries are gated on policy + pause state; existing score/refund/prize actions must remain available if paused.
   const chainReady = chainStatus === 'ready' && chainContractReady && policyMatchesRequestedRules && chainPolicy?.paused !== true;
   const chainPhase = String(chainMatch?.phase || chainMatch?.status || '');
@@ -1635,6 +1648,10 @@ export default function WormholeCity({
     ((chainPhase === 'refunding' || chainPhase === 'settled') && ownPayoutWei > 0n && claimStatus !== 'claimed')
   ));
   const chainMatchCountdown = chainMatch?.lobbyEndsAt ? Math.max(0, Math.ceil(Number(chainMatch.lobbyEndsAt) - Date.now() / 1000)) : lobbySeconds;
+
+  useEffect(() => {
+    if (!ownedZoomOptics.includes(zoomOptic)) setZoomOptic(2);
+  }, [ownedZoomOpticsKey, zoomOptic]);
 
   const readChain = useCallback(async (method, args = []) => {
     if (!contractConfigured) throw new Error('Wormhole City is still preparing. Please try again shortly.');
@@ -1654,12 +1671,12 @@ export default function WormholeCity({
 
   const sendChainTransaction = useCallback(async (method, args = [], valueWei = '0') => {
     if (!contractConfigured) throw new Error('Wormhole City is still preparing. Please try again shortly.');
-    if (pendingPracticePayment && ['joinMatch', 'buyBoost', 'activateBoost', 'buyColor', 'buyRim'].includes(method)) throw new Error(`A previous practice transaction still needs confirmation (${pendingPracticePayment.txHash}). Check/resume it before sending another paid transaction.`);
+    if (pendingPracticePayment && ['joinMatch', 'buyBoost', 'activateBoost', 'buyColor', 'buyRim', 'buyOptic'].includes(method)) throw new Error(`A previous practice transaction still needs confirmation (${pendingPracticePayment.txHash}). Check/resume it before sending another paid transaction.`);
     if (!walletConnected) {
       openConnect();
       throw new Error('Connect your Asentum or AseVault wallet, then press the action again.');
     }
-    if (chainPolicy?.paused === true && ['joinMatch', 'payPractice', 'buyBoost', 'buyColor', 'buyRim'].includes(method)) throw new Error('The game is temporarily paused. No payment was taken.');
+    if (chainPolicy?.paused === true && ['joinMatch', 'payPractice', 'buyBoost', 'buyColor', 'buyRim', 'buyOptic'].includes(method)) throw new Error('The game is temporarily paused. No payment was taken.');
     setChainBusy(true);
     setChainError('');
     let txHash = '';
@@ -2637,6 +2654,36 @@ export default function WormholeCity({
     setJoystick({ x: 0, y: 0 });
   }, []);
 
+  const selectZoomOptic = async (level) => {
+    const option = ZOOM_OPTIC_OPTIONS.find((item) => item.level === level);
+    if (!option) return;
+    if (level === 2 || ownedZoomOptics.includes(level)) {
+      setZoomOptic(level);
+      setMessage(`${level}× tactical optic selected.`);
+      return;
+    }
+    if (!chainOpticsSupported) {
+      setMessage('4× and 8× optics will unlock when the V12 contract adds optic inventory and purchases. No payment was taken.');
+      return;
+    }
+    if (!chainReady || !walletConnected || !liveWalletAddress) {
+      setMessage('Connect a ready wallet to purchase this optic. No payment was taken.');
+      return;
+    }
+    try {
+      await sendChainTransaction('buyOptic', [String(level)], String(toWei(option.price)));
+      await refreshChainProfile();
+      const inventory = await readChain('getInventory', [liveWalletAddress]);
+      const optics = Array.isArray(inventory?.optics) ? inventory.optics.map(Number) : [];
+      if (!optics.includes(level)) throw new Error('The transaction completed, but the contract inventory has not confirmed this optic yet.');
+      setChainInventory(inventory);
+      setZoomOptic(level);
+      setMessage(`${level}× tactical optic purchased and equipped.`);
+    } catch (error) {
+      setMessage(`Optic purchase failed. ${String(error?.message || error)}`);
+    }
+  };
+
   const buyOnchainBoost = async () => {
     if (!chainReady) { setChainError('The game is still preparing. No payment was taken. Please try again shortly.'); return; }
     if (!chainBoostSupported) { setMessage('Speed Boost is temporarily unavailable. No payment was taken.'); return; }
@@ -2795,8 +2842,18 @@ export default function WormholeCity({
       </div>}
 
       <div className="wormhole-viewport wh-main-viewport" onPointerMove={handleMouseMove} onPointerLeave={stopMouse}>
+        {screen === 'game' && <div className="wh-optics-control" aria-label="Tactical zoom optics">
+          <span className="wh-optics-label">OPTICS</span>
+          {ZOOM_OPTIC_OPTIONS.map((option) => {
+            const owned = ownedZoomOptics.includes(option.level);
+            const locked = option.level > 2 && !owned;
+            return <button key={option.level} type="button" className={`wh-optic-button${zoomOptic === option.level ? ' is-active' : ''}${locked ? ' is-locked' : ''}`} onClick={() => selectZoomOptic(option.level)} disabled={locked && !chainOpticsSupported} title={locked ? `${option.price} ASE · V12 optic contract support required` : `${option.level}× tactical view`}>
+              <strong>{option.level}×</strong><small>{option.price === 0 ? 'FREE' : owned ? 'OWNED' : `${option.price} ASE`}</small>
+            </button>;
+          })}
+        </div>}
         <Canvas
-          camera={{ position: [0, 13, 10.5], fov: 42, near: 0.1, far: 240 }}
+          camera={{ position: [0, 26, 21], fov: 42, near: 0.1, far: 520 }}
           dpr={graphicsQuality === 'High' ? [1, 1.12] : graphicsQuality === 'Medium' ? 0.9 : 0.68}
           gl={{ antialias: graphicsQuality === 'High', powerPreference: 'high-performance', alpha: false }}
           shadows={graphicsQuality === 'High'}
@@ -2822,6 +2879,7 @@ export default function WormholeCity({
               speedBoostActive={speedBoostActive}
               showBots={roundMode === 'practice'}
               graphicsQuality={graphicsQuality}
+              zoomOptic={zoomOptic}
             />
           </Suspense>
         </Canvas>
@@ -2902,6 +2960,7 @@ export default function WormholeCity({
           <div className="wormhole-shop-header"><div className="wormhole-shop-title-wrap"><h3>City Shop</h3><div className="wormhole-shop-note">Your owned items and colours stay linked to your connected wallet.</div></div><button type="button" className="wormhole-shop-close" onClick={() => setShopOpen(false)} aria-label="Close shop">×</button></div>
           <div className="wh-inventory"><span>Speed boosts owned</span><strong>{customization.boosts}</strong></div>
           <div className="wormhole-shop-grid">
+            <div className="wormhole-shop-item"><div className="wormhole-shop-item-heading"><h4>Zoom Optics</h4><span className="wormhole-shop-price">2× FREE · 4× 5 ASE · 8× 10 ASE</span></div><p>Expand your tactical view to spot useful targets earlier. Optics change camera visibility only; they do not change movement, swallowing range, size or score.</p><div className="wh-optic-shop-grid">{ZOOM_OPTIC_OPTIONS.map((option) => { const owned = ownedZoomOptics.includes(option.level); const locked = option.level > 2 && !owned; return <button key={option.level} type="button" className={`wh-optic-shop-button${zoomOptic === option.level ? ' is-active' : ''}`} onClick={() => selectZoomOptic(option.level)} disabled={locked && !chainOpticsSupported} title={locked && !chainOpticsSupported ? 'V12 contract support required' : `${option.level}× optic`}>{option.level}× · {option.price === 0 ? 'FREE' : owned ? 'OWNED' : `${option.price} ASE`}{zoomOptic === option.level ? ' · ACTIVE' : ''}</button>; })}</div><small className="wh-shop-contract-warning">{chainOpticsSupported ? 'Optic purchases are supported by the connected contract.' : '4× and 8× payments remain locked until the V12 contract exposes buyOptic and inventory.optics. No payment can be taken yet.'}</small></div>
             <div className="wormhole-shop-item"><div className="wormhole-shop-item-heading"><h4>Speed Boost</h4><span className="wormhole-shop-price">10 ASE</span></div><p>Buy one boost, then activate it during a round for 2× movement speed for 30 seconds. Activation uses one owned boost.</p><button type="button" className="wormhole-shop-button" disabled={!chainReady || chainBusy || !chainBoostSupported || Boolean(pendingPracticePayment)} onClick={buyOnchainBoost}>{!chainBoostSupported ? 'BOOST UNAVAILABLE' : chainBusy ? 'WAITING FOR WALLET…' : 'BUY SPEED BOOST · 10 ASE'}</button><small className="wh-shop-contract-warning">{chainBoostSupported ? `${customization.boosts} boost${customization.boosts === 1 ? '' : 's'} owned · activate while playing` : 'Speed Boost is temporarily unavailable.'}</small></div>
             <div className="wormhole-shop-item"><div className="wormhole-shop-item-heading"><h4>Ring Colours</h4><span className="wormhole-shop-price">5 ASE each</span></div><p>Eight colours. Cyan is free; all other colours can be unlocked and equipped. Your chosen colour also tints the rim design.</p><div className="wh-colour-grid">{COLOR_OPTIONS.map((option) => { const owned = customization.ownedColors.includes(option.id); const active = customization.colorId === option.id; return <button key={option.id} type="button" className={`wh-colour-option${active ? ' active' : ''}`} onClick={() => selectColor(option)} title={`${option.name}${option.price === 0 ? ' · Free' : owned ? ' · Owned' : ' · Preview unlock for 5 ASE'}`}><span className="wh-colour-dot" style={{ '--swatch': option.color }} /><span>{option.name}</span><strong>{option.price === 0 ? 'FREE' : owned ? (active ? 'EQUIPPED' : 'OWNED') : '5 ASE'}</strong></button>; })}</div></div>
             <div className="wormhole-shop-item"><div className="wormhole-shop-item-heading"><h4>Rim Designs</h4><span className="wormhole-shop-price">5 ASE each</span></div><p>Decorative details only. Flower, Star, Gear and Halo never affect movement, swallowing, size or score.</p><div className="wh-rim-grid">{RIM_OPTIONS.map((option) => { const owned = customization.ownedRims.includes(option.id); const active = customization.rimStyle === option.id; const icon = { flower: '✿', star: '✦', gear: '⚙', halo: '◎' }[option.id]; return <button key={option.id} type="button" className={`wh-rim-option${active ? ' active' : ''}`} onClick={() => selectRim(option)} title={`${option.name}${owned ? ' · Owned' : ' · Preview unlock for 5 ASE'}`}><span><span className="wh-rim-icon" style={{ '--rim-colour': customization.color }}>{icon}</span> {option.name}</span><strong>{active ? 'ON' : owned ? 'OWNED' : '5 ASE'}</strong></button>; })}</div><button type="button" className="wormhole-shop-button" style={{ marginTop: 9 }} onClick={() => setCustomization((current) => ({ ...current, rimStyle: 'plain' }))}>Use plain rim</button></div>
