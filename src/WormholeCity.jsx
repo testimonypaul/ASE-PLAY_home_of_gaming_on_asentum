@@ -632,7 +632,7 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
               beveled
               castShadow={castBuildingShadow}
               receiveShadow={castBuildingShadow}
-              rotation={[0, index % 2 === 0 ? Math.PI / 4 : 0, 0]}
+              rotation={[0, 0, 0]}
             />
             {/* A bold upper cornice separates each stepped tier. */}
             <Box
