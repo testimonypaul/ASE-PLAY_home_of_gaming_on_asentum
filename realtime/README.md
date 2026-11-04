@@ -1,31 +1,37 @@
 # Wormhole City real-time arena relay
 
-Cloudflare Worker + Durable Objects relay player names, movement, wormhole size, displayed score, presence, and synchronized city-object swallowing for one V12 match room.
+Cloudflare Worker + Durable Objects relay player names, movement, wormhole size, displayed score, presence, and synchronized city-object swallowing for one V12 match room. The preview implementation was exercised with the feature-branch Pages preview.
 
-## Preview deployment
+## Deploy / update the Worker
 
 From Codespaces:
 
 ```bash
-cd realtime
+cd /workspaces/aseflip/realtime
 npm install
-npx wrangler login
 npx wrangler deploy
 ```
 
-Wrangler prints the Worker URL, for example `https://wormhole-city-realtime.<account>.workers.dev`. In Cloudflare Pages, add the following environment variable to the **feature branch preview** environment:
+Wrangler prints the Worker URL, for example `https://wormhole-city-realtime.<account>.workers.dev`. Use the actual URL printed by Wrangler.
+
+The Worker origin allowlist includes the feature preview and the production Pages origin `https://aseflipgame.pages.dev`. Keep it aligned with the exact browser origin used by the Pages deployment.
+
+## Cloudflare Pages variables
+
+Set the following variable for both **Preview** and **Production**, replacing the example host with the actual deployed Worker host:
 
 ```env
 VITE_WORMHOLE_REALTIME_URL=wss://wormhole-city-realtime.<account>.workers.dev/ws
 ```
 
-Replace the example host with the actual Worker host. Redeploy the preview after changing the Pages environment variable. The current allowlist in `wrangler.toml` permits only the feature-branch Pages preview origin; change it deliberately when testing another preview origin.
+This is a public WebSocket endpoint, not a secret. Redeploy the Pages build after changing it.
 
-## Important boundaries
+The V12 contract is configured separately with `VITE_WORMHOLE_CITY_CONTRACT_ADDRESS=ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805`.
 
-- The currently deployed Asentum V12 contract remains authoritative for paid entry, lobby/match deadlines, submitted scores, and prize/refund claims until the Asentum team provides and validates its replacement. This Worker does not deploy or change contracts.
-- Player movement is sent at up to 20 updates per second (50 ms) and rendered with client-side interpolation/prediction to reduce visible jitter.
+## Authority and limits
+
+- Asentum V12 remains authoritative for paid entry, lobby/match deadlines, submitted scores, prize claims, and refunds.
 - The relay synchronizes visual gameplay state. It does not settle matches, authorise payments, or provide payout evidence.
-- Names and movement are browser-supplied preview data. The current Worker accepts wallet and match IDs supplied in WebSocket query parameters and does not verify signed wallet ownership or on-chain match membership.
-- Keep this testnet/preview-only. Before production use, add wallet-signed room authentication, participant checks against V12, rate limits, reconnect/anti-abuse controls, and server/contract-verifiable gameplay proofs.
-- Each match uses a deterministic city seed. Swallow events are arbitrated per room so the same city object is not awarded twice.
+- Player names, movement, and wallet/match identifiers are client-supplied by this testnet implementation. Treat the relay as a gameplay-sync service, not as proof of wallet ownership or score validity.
+- Match participants and outcomes must still be verified by the V12 contract. Do not rely on relay messages for financial decisions.
+- State updates are sent at up to 20 per second and rendered with client-side interpolation/prediction. Swallow events are arbitrated per room so the same city object is not awarded twice.

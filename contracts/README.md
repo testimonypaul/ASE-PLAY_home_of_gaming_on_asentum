@@ -1,14 +1,14 @@
 # Wormhole City contract notes
 
-- The current frontend is configured for the deployed Wormhole City V12 testnet contract.
-- Keep the existing V12 contract address and records unchanged while the Asentum team prepares its contract update.
-- Do not deploy, initialize, or switch to another contract from this repository as part of the maintenance work.
-- Before reopening Wormhole City, obtain the new contract address and deployment instructions directly from the Asentum team, then verify the contract policy, entry/practice flow, active matches, score submission, and prize/refund claims on testnet.
+- The Asentum team has confirmed the deployed Wormhole City V12 testnet contract at `ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805`.
+- The frontend uses this existing contract; reactivation does not deploy, initialize, migrate, or replace it.
+- The frontend policy guard expects 10 ASE arena entry, 5 ASE practice entry, at least 3 players, and a 120-second score-submission window. The contract's on-chain policy remains authoritative.
+- Existing matches, scores, entry balances, prizes, and refunds remain governed by V12.
 
 ## Concurrent lobbies
 
 V12 maintains one shared *waiting* lobby at a time. Once its countdown expires, that match continues under its own match ID and a new waiting lobby can open while the earlier match is playing. The frontend deliberately allows only one unresolved paid match per wallet, so a wallet already playing must finish or resolve its active match before entering another.
 
-## Realtime preview
+## Realtime relay
 
-The realtime Worker is a preview relay for visual multiplayer state. It does not settle matches, authorise payments, or provide payout evidence. It is not deployed to production as part of this work. Do not use it for production play until wallet-signed room authentication, on-chain participant checks, rate limits, reconnect controls, and abuse protections are implemented and tested.
+The Cloudflare Worker synchronizes visual match state only. It does not authorise ASE payments, settle matches, or determine prizes/refunds. The Asentum V12 contract remains authoritative for all paid gameplay and claims.
