@@ -5,14 +5,18 @@ import './WormholeCity.css';
 
 // Cartoon Town frontend connected to the deployed Wormhole City testnet contract when VITE_WORMHOLE_CITY_CONTRACT_ADDRESS is configured.
 const ROUND_SECONDS = 2 * 60;
+const SCORE_SUBMISSION_SECONDS = 120;
 const LOBBY_COUNTDOWN_SECONDS = 60;
 const PRACTICE_ENTRY_ASE = 5;
 const LOBBY_ENTRY_ASE = 10;
-const LOBBY_MAINTENANCE = true;
+const LOBBY_MAINTENANCE = false;
 const MIN_LOBBY_PLAYERS = 3;
+const WORMHOLE_REALTIME_URL = String(import.meta.env.VITE_WORMHOLE_REALTIME_URL || '').trim();
 const WEEKLY_LEADERBOARD_KEY = 'wormhole-city-weekly-top3-v1';
 const PRACTICE_BEST_KEY = 'wormhole-city-practice-best-v1';
 const WORLD_EDGE = 65;
+const WORLD_SCALE = 2; // Double the physical land footprint without changing gameplay coordinates.
+const ZOOM_OPTIC_OPTIONS = [{ level: 2, price: 0 }, { level: 4, price: 5 }, { level: 8, price: 10 }];
 const START_RADIUS = 0.72;
 const SHOP_STORAGE_KEY = 'wormhole-city-frontend-preview-v2';
 const PLAYER_NAME_KEY = 'wormhole-city-player-name';
@@ -78,6 +82,23 @@ function readCustomization() {
     };
   } catch {
     return DEFAULT_CUSTOMIZATION;
+  }
+}
+
+function getInitialGraphicsQuality() {
+  // Respect a saved player choice. Otherwise start with a device-aware preset so
+  // lower-memory phones do not begin by rendering the heaviest scene.
+  try {
+    const saved = window.localStorage.getItem(GRAPHICS_KEY);
+    if (['High', 'Medium', 'Low'].includes(saved)) return saved;
+    const cores = Number(navigator.hardwareConcurrency || 0);
+    const memory = Number(navigator.deviceMemory || 0);
+    const compactScreen = window.matchMedia?.('(max-width: 760px)').matches || window.innerWidth <= 760;
+    if ((memory > 0 && memory <= 3) || (cores > 0 && cores <= 4)) return 'Low';
+    if (compactScreen || (memory > 0 && memory <= 6) || (cores > 0 && cores <= 6)) return 'Medium';
+    return 'High';
+  } catch {
+    return 'Medium';
   }
 }
 
@@ -375,7 +396,47 @@ function getSurfaceTexture(surface) {
   const random = seededRandom(seeds[surface] || 97);
   context.fillStyle = '#e4e2dc';
   context.fillRect(0, 0, 256, 256);
-  if (surface === 'roof') {
+  if (surface === 'facade') {
+    // Shared architectural atlas: concrete reveals, recessed glazing,
+    // mullions and occasional warm interior windows without extra meshes.
+    const wall = context.createLinearGradient(0, 0, 256, 0);
+    wall.addColorStop(0, '#8799a3');
+    wall.addColorStop(0.48, '#d5dadd');
+    wall.addColorStop(1, '#71848f');
+    context.fillStyle = wall;
+    context.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 5; row += 1) {
+      const y = row * 51.2;
+      context.fillStyle = 'rgba(28,43,54,0.28)';
+      context.fillRect(0, y, 256, 3);
+      context.fillStyle = 'rgba(255,255,255,0.28)';
+      context.fillRect(0, y + 4, 256, 2);
+      for (let column = 0; column < 4; column += 1) {
+        const x = column * 64 + 9;
+        const windowY = y + 10;
+        const lit = random() > 0.79;
+        context.fillStyle = '#334754';
+        context.fillRect(x - 3, windowY - 3, 49, 33);
+        const glass = context.createLinearGradient(x, windowY, x + 43, windowY + 28);
+        glass.addColorStop(0, lit ? '#b9a77e' : '#82b5c9');
+        glass.addColorStop(0.36, lit ? '#6c6b5e' : '#416b80');
+        glass.addColorStop(1, '#172f43');
+        context.fillStyle = glass;
+        context.fillRect(x, windowY, 43, 27);
+        context.fillStyle = 'rgba(235,250,255,0.34)';
+        context.fillRect(x + 3, windowY + 2, 2, 23);
+        context.fillRect(x + 21, windowY, 2, 27);
+        context.fillStyle = 'rgba(17,32,43,0.62)';
+        context.fillRect(x, windowY + 13, 43, 2);
+        context.fillStyle = 'rgba(245,250,250,0.48)';
+        context.fillRect(x - 3, windowY + 30, 49, 3);
+      }
+    }
+    context.fillStyle = 'rgba(244,248,246,0.35)';
+    for (let x = 0; x <= 256; x += 64) context.fillRect(x, 0, 4, 256);
+    context.fillStyle = 'rgba(30,49,61,0.12)';
+    for (let x = 32; x < 256; x += 64) context.fillRect(x, 0, 2, 256);
+  } else if (surface === 'roof') {
     for (let row = 0; row < 17; row += 1) {
       const y = row * 16;
       const start = row % 2 ? -12 : 0;
@@ -427,29 +488,53 @@ function getSurfaceTexture(surface) {
 }
 
 const SHARED_BOX_GEOMETRY = new THREE.BoxGeometry(1, 1, 1);
+const SHARED_BEVELED_BOX_GEOMETRY = (() => {
+  const shape = new THREE.Shape();
+  const radius = 0.075;
+  shape.moveTo(-0.5 + radius, -0.5);
+  shape.lineTo(0.5 - radius, -0.5);
+  shape.quadraticCurveTo(0.5, -0.5, 0.5, -0.5 + radius);
+  shape.lineTo(0.5, 0.5 - radius);
+  shape.quadraticCurveTo(0.5, 0.5, 0.5 - radius, 0.5);
+  shape.lineTo(-0.5 + radius, 0.5);
+  shape.quadraticCurveTo(-0.5, 0.5, -0.5, 0.5 - radius);
+  shape.lineTo(-0.5, -0.5 + radius);
+  shape.quadraticCurveTo(-0.5, -0.5, -0.5 + radius, -0.5);
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.94, steps: 1, bevelEnabled: true, bevelSegments: 2,
+    bevelSize: 0.018, bevelThickness: 0.018, curveSegments: 4,
+  });
+  geometry.translate(0, 0, -0.47);
+  geometry.computeVertexNormals();
+  return geometry;
+})();
 const SHARED_BOX_MATERIALS = new Map();
 function getSharedBoxMaterial(color, surface = 'plain') {
   const key = `${String(color || '#ffffff')}:${surface}`;
   if (!SHARED_BOX_MATERIALS.has(key)) {
     const options = {
       color: String(color || '#ffffff'),
-      roughness: surface === 'paint' ? 0.34 : surface === 'roof' ? 0.82 : 0.9,
-      metalness: surface === 'paint' ? 0.16 : surface === 'stone' ? 0.04 : 0.02,
+      roughness: surface === 'paint' ? 0.31 : surface === 'glass' ? 0.19 : surface === 'facade' ? 0.72 : surface === 'roof' ? 0.82 : 0.9,
+      metalness: surface === 'paint' ? 0.18 : surface === 'glass' ? 0.28 : surface === 'facade' ? 0.08 : surface === 'stone' ? 0.04 : 0.02,
     };
-    const texture = surface === 'plain' ? null : getSurfaceTexture(surface);
+    const texture = ['plain', 'glass'].includes(surface) ? null : getSurfaceTexture(surface);
     if (texture) options.map = texture;
-    const material = surface === 'paint'
-      ? new THREE.MeshPhysicalMaterial({ ...options, clearcoat: 0.55, clearcoatRoughness: 0.24 })
+    const material = surface === 'paint' || surface === 'glass' || surface === 'facade'
+      ? new THREE.MeshPhysicalMaterial({
+        ...options,
+        clearcoat: surface === 'glass' ? 0.92 : surface === 'facade' ? 0.12 : 0.58,
+        clearcoatRoughness: surface === 'glass' ? 0.1 : surface === 'facade' ? 0.42 : 0.22,
+      })
       : new THREE.MeshStandardMaterial(options);
     SHARED_BOX_MATERIALS.set(key, material);
   }
   return SHARED_BOX_MATERIALS.get(key);
 }
 
-function Box({ position, size, color, material = null, surface = 'plain', rotation = [0, 0, 0], castShadow = false, receiveShadow = false }) {
+function Box({ position, size, color, material = null, surface = 'plain', rotation = [0, 0, 0], castShadow = false, receiveShadow = false, beveled = false }) {
   return (
     <mesh position={position} rotation={rotation} scale={size} castShadow={castShadow} receiveShadow={receiveShadow} dispose={null}>
-      <primitive object={SHARED_BOX_GEOMETRY} attach="geometry" />
+      <primitive object={beveled ? SHARED_BEVELED_BOX_GEOMETRY : SHARED_BOX_GEOMETRY} attach="geometry" />
       {material || <primitive object={getSharedBoxMaterial(color, surface)} attach="material" />}
     </mesh>
   );
@@ -469,21 +554,13 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
 
   let content = null;
   if (item.kind === 'building') {
-    const windowRows = Math.max(1, Math.min(highQuality ? 3 : 2, Math.floor(item.height * (highQuality ? 1.0 : 0.8))));
-    const windows = [];
-    for (let row = 0; row < windowRows; row += 1) {
-      for (let column = -1; column <= 1; column += 1) {
-        windows.push(
-          <Box key={`w-${row}-${column}`} position={[column * item.width * 0.29, 0.34 + row * 0.53, item.depth / 2 + 0.008]} size={[0.16, 0.22, 0.025]} color="#c8f3ff" />,
-        );
-      }
-    }
     content = (
       <>
-        <Box position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="plaster" castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
-        <Box position={[0, item.height + 0.06, 0]} size={[item.width + 0.12, 0.12, item.depth + 0.12]} color={item.roofColor} surface="roof" castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
-        {windows}
-        <Box position={[0, 0.4, item.depth / 2 + 0.014]} size={[0.24, 0.42, 0.03]} color="#855d46" />
+        <Box position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="facade" beveled castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
+        <Box position={[0, item.height + 0.06, 0]} size={[item.width + 0.16, 0.13, item.depth + 0.16]} color={item.roofColor} surface="roof" beveled castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
+        <Box position={[item.width * 0.25, item.height + 0.17, -item.depth * 0.18]} size={[0.34, 0.20, 0.30]} color="#89969b" beveled />
+        <Box position={[-item.width * 0.23, item.height + 0.17, -item.depth * 0.18]} size={[0.22, 0.20, 0.22]} color="#667984" beveled />
+        <Box position={[0, 0.4, item.depth / 2 + 0.014]} size={[0.24, 0.42, 0.03]} color="#855d46" beveled />
       </>
     );
   } else if (item.kind === 'house') {
@@ -491,7 +568,7 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
       <>
         {/* Grounded foundation and textured-looking facade layers add depth without image textures. */}
         <Box position={[0, 0.08, 0]} size={[item.width + 0.12, 0.16, item.depth + 0.12]} color="#b9b6a9" surface="stone" castShadow={castBuildingShadow} />
-        <Box position={[0, item.height / 2 + 0.05, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="plaster" castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
+        <Box position={[0, item.height / 2 + 0.05, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="plaster" beveled castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
         {/* Two pitched roof slabs make a gable roof rather than a simple pyramid. */}
         <Box position={[0, item.height + 0.21, item.depth * 0.205]} size={[item.width + 0.22, 0.13, item.depth * 0.61]} color={item.roofColor} surface="roof" rotation={[0.48, 0, 0]} castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
         <Box position={[0, item.height + 0.21, -item.depth * 0.205]} size={[item.width + 0.22, 0.13, item.depth * 0.61]} color={item.roofColor} surface="roof" rotation={[-0.48, 0, 0]} castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
@@ -514,7 +591,7 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
   } else if (item.kind === 'bungalow') {
     content = (
       <>
-        <Box position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="plaster" castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
+        <Box position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="plaster" beveled castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
         <Box position={[0, item.height + 0.06, 0]} size={[item.width + 0.18, 0.12, item.depth + 0.18]} color={item.roofColor} surface="roof" castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
         {highQuality && <Box position={[0, item.height + 0.14, 0]} size={[item.width + 0.2, 0.045, item.depth + 0.2]} color="#e3dfd2" />}
         <Box position={[0, 0.36, item.depth / 2 + 0.016]} size={[0.27, 0.58, 0.04]} color="#8c6248" />
@@ -524,14 +601,20 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
   } else if (item.kind === 'kiosk') {
     content = (
       <>
-        <Box position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="plaster" castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
-        <Box position={[0, item.height + 0.08, 0]} size={[item.width + 0.16, 0.16, item.depth + 0.16]} color={item.roofColor} surface="roof" />
+        <Box position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="plaster" beveled castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
+        <Box position={[0, item.height + 0.08, 0]} size={[item.width + 0.16, 0.16, item.depth + 0.16]} color={item.roofColor} surface="roof" beveled />
         <Box position={[0, item.height * 0.62, item.depth / 2 + 0.018]} size={[item.width * 0.66, 0.22, 0.035]} color="#fff1c7" />
         <Box position={[0, 0.22, item.depth / 2 + 0.02]} size={[item.width * 0.7, 0.36, 0.035]} color="#72543f" />
         <Box position={[0, item.height + 0.2, 0]} size={[item.width * 0.58, 0.07, item.depth * 0.6]} color="#fff0c8" />
+        {/* A projecting striped-style canopy and bright fascia make the kiosk read as a game shop. */}
+        <Box position={[0, item.height * 0.78, item.depth / 2 + 0.19]} size={[item.width * 1.18, 0.13, 0.48]} color={item.roofColor} surface="roof" rotation={[-0.12, 0, 0]} beveled castShadow={castBuildingShadow} />
+        <Box position={[0, item.height * 0.69, item.depth / 2 + 0.42]} size={[item.width * 1.08, 0.12, 0.055]} color="#fff1c7" beveled />
+        <Box position={[-item.width * 0.34, item.height * 0.69, item.depth / 2 + 0.455]} size={[0.035, 0.12, 0.018]} color="#e86b62" />
+        <Box position={[item.width * 0.34, item.height * 0.69, item.depth / 2 + 0.455]} size={[0.035, 0.12, 0.018]} color="#e86b62" />
       </>
     );
   } else if (item.kind === 'tower') {
+    // Keep facade glass and cornices on the same axis as each stepped tower tier.
     const tiers = [
       { y: 1.05, w: 2.8, h: 2.1 }, { y: 2.75, w: 2.25, h: 1.6 },
       { y: 4.15, w: 1.8, h: 1.25 }, { y: 5.35, w: 1.4, h: 1.1 },
@@ -540,28 +623,72 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
     ];
     content = (
       <>
-        {tiers.map((tier, index) => <React.Fragment key={index}>
-          <Box position={[0, tier.y, 0]} size={[tier.w, tier.h, tier.w]} color={index % 2 ? '#d4edf4' : item.color} />
-          <Box position={[0, tier.y + tier.h * 0.2, tier.w / 2 + 0.012]} size={[tier.w * 0.68, 0.07, 0.025]} color="#7ec9e1" />
-        </React.Fragment>)}
-        <mesh position={[0, 9.2, 0]}>
-          <cylinderGeometry args={[0.055, 0.14, 1.55, 6]} />
-          <meshStandardMaterial color="#d8f3fb" metalness={0.45} roughness={0.35} />
+        {tiers.map((tier, index) => (
+          <React.Fragment key={index}>
+            <Box
+              position={[0, tier.y, 0]}
+              size={[tier.w, tier.h, tier.w]}
+              color={index % 2 ? '#d4edf4' : item.color}
+              surface="facade"
+              beveled
+              castShadow={castBuildingShadow}
+              receiveShadow={castBuildingShadow}
+              rotation={[0, 0, 0]}
+            />
+            {/* A bold upper cornice separates each stepped tier. */}
+            <Box
+              position={[0, tier.y + tier.h * 0.49, 0]}
+              size={[tier.w + 0.08, 0.065, tier.w + 0.08]}
+              color={index === 0 ? '#ffc857' : index % 2 ? '#5bdbf4' : '#f4f0df'}
+              beveled
+            />
+            {/* Deep blue glass bay with three bright panes on the front face. */}
+            <Box
+              position={[0, tier.y, tier.w / 2 + 0.025]}
+              size={[tier.w * 0.76, tier.h * 0.48, 0.045]}
+              color="#234b61"
+              surface="glass"
+              beveled
+            />
+            {[-1, 0, 1].map((pane) => (
+              <Box
+                key={pane}
+                position={[pane * tier.w * 0.22, tier.y, tier.w / 2 + 0.054]}
+                size={[tier.w * 0.16, tier.h * 0.34, 0.022]}
+                color={index % 2 ? '#a5e9f4' : '#71cde8'}
+                surface="glass"
+                beveled
+              />
+            ))}
+            <Box
+              position={[0, tier.y - tier.h * 0.34, tier.w / 2 + 0.052]}
+              size={[tier.w * 0.78, 0.055, 0.035]}
+              color="#fff0c5"
+              beveled
+            />
+          </React.Fragment>
+        ))}
+        {/* Faceted crown and luminous beacon finish the skyline landmark. */}
+        <mesh position={[0, 8.92, 0]} rotation={[0, Math.PI / 4, 0]} castShadow={castBuildingShadow}>
+          <coneGeometry args={[0.42, 0.72, 4, 1]} />
+          <meshStandardMaterial color="#f0c56a" roughness={0.52} metalness={0.12} />
+        </mesh>
+        <mesh position={[0, 9.45, 0]}>
+          <cylinderGeometry args={[0.055, 0.11, 0.82, 8]} />
+          <meshStandardMaterial color="#e7f8fa" emissive="#66dcf4" emissiveIntensity={0.24} metalness={0.38} roughness={0.3} />
+        </mesh>
+        <mesh position={[0, 9.88, 0]}>
+          <sphereGeometry args={[0.12, 12, 8]} />
+          <meshStandardMaterial color="#78e6f5" emissive="#46d9f4" emissiveIntensity={0.9} />
         </mesh>
       </>
     );
   } else if (item.kind === 'tree') {
     content = (
-      <>
-        <mesh position={[0, 0.52, 0]}>
-          <cylinderGeometry args={[0.13, 0.19, 1.04, 7]} />
-          <meshStandardMaterial color="#765039" roughness={1} />
-        </mesh>
-        <mesh position={[0, 1.55, 0]}>
-          <coneGeometry args={[0.7, item.height * 0.7, 8]} />
-          <meshStandardMaterial color={item.color} roughness={1} />
-        </mesh>
-      </>
+      <mesh position={[0, 0.52, 0]} castShadow={highQuality}>
+        <cylinderGeometry args={[0.13, 0.19, 1.04, 8]} />
+        <meshStandardMaterial color="#765039" roughness={1} />
+      </mesh>
     );
   } else if (item.kind === 'person') {
     content = (
@@ -602,11 +729,11 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
         </mesh>
         <mesh position={[0, item.height * 0.84, 0]}>
           <sphereGeometry args={[0.22, 7, 5]} />
-          <meshStandardMaterial color="#527d43" roughness={1} />
+          <meshStandardMaterial color="#4eae5d" emissive="#174b22" emissiveIntensity={0.16} roughness={0.92} />
         </mesh>
         {fronds.map((angle) => <mesh key={angle} position={[Math.cos(angle) * 0.34, item.height * 0.84, Math.sin(angle) * 0.34]} rotation={[Math.cos(angle) * 0.78, -angle, Math.sin(angle) * 0.78]}>
           <coneGeometry args={[0.16, 1.38, 5]} />
-          <meshStandardMaterial color={item.color} roughness={0.92} flatShading />
+          <meshStandardMaterial color="#58c96b" emissive="#174b25" emissiveIntensity={0.24} roughness={0.84} side={THREE.DoubleSide} />
         </mesh>)}
       </group>
     );
@@ -639,15 +766,28 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
   } else if (item.kind === 'car') {
     content = (
       <>
-        <Box position={[0, 0.3, 0]} size={[item.width, 0.36, item.depth]} color={item.color} surface="paint" />
-        <Box position={[-0.03, 0.54, 0]} size={[item.width * 0.52, 0.28, item.depth * 0.78]} color="#9bdced" />
-        <Box position={[item.width * 0.49, 0.31, 0]} size={[0.035, 0.12, item.depth * 0.45]} color="#ffe9ab" />
-        <Box position={[-item.width * 0.49, 0.31, 0]} size={[0.035, 0.12, item.depth * 0.45]} color="#ff6868" />
+        <Box position={[0, 0.29, 0]} size={[item.width, 0.34, item.depth]} color={item.color} surface="paint" beveled castShadow={highQuality} />
+        <Box position={[-0.035, 0.51, 0]} size={[item.width * 0.55, 0.27, item.depth * 0.76]} color="#29485a" surface="glass" beveled />
+        <Box position={[-0.035, 0.66, 0]} size={[item.width * 0.39, 0.055, item.depth * 0.69]} color={item.color} surface="paint" beveled />
+        <Box position={[item.width * 0.34, 0.31, 0]} size={[0.055, 0.09, item.depth * 0.38]} color="#1c2b36" beveled />
+        <Box position={[item.width * 0.49, 0.31, 0]} size={[0.035, 0.12, item.depth * 0.42]} color="#ffe9ab" />
+        <Box position={[-item.width * 0.49, 0.31, 0]} size={[0.035, 0.12, item.depth * 0.42]} color="#ff6868" />
+        <Box position={[0, 0.19, item.depth * 0.5 + 0.025]} size={[item.width * 0.72, 0.075, 0.07]} color="#303b43" beveled />
+        <Box position={[0, 0.19, -item.depth * 0.5 - 0.025]} size={[item.width * 0.72, 0.075, 0.07]} color="#303b43" beveled />
+        {highQuality && [-1, 1].map((side) => (
+          <Box key={side} position={[-0.04, 0.54, side * (item.depth * 0.48)]} size={[0.13, 0.075, 0.11]} color="#243d4c" surface="glass" beveled />
+        ))}
         {[-1, 1].map((side) => [-1, 1].map((front) => (
-          <mesh key={`${side}-${front}`} position={[front * item.width * 0.31, 0.19, side * item.depth * 0.48]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.15, 0.15, 0.1, 10]} />
-            <meshStandardMaterial color="#171b22" roughness={1} />
-          </mesh>
+          <React.Fragment key={`${side}-${front}`}>
+            <mesh position={[front * item.width * 0.31, 0.19, side * item.depth * 0.48]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.15, 0.15, 0.1, highQuality ? 20 : 12]} />
+              <meshStandardMaterial color="#171b22" roughness={0.92} metalness={0.02} />
+            </mesh>
+            {highQuality && <mesh position={[front * item.width * 0.31, 0.19, side * (item.depth * 0.48 + 0.055)]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.082, 0.082, 0.018, 16]} />
+              <meshStandardMaterial color="#aab8c0" metalness={0.78} roughness={0.24} />
+            </mesh>}
+          </React.Fragment>
         )))}
       </>
     );
@@ -707,10 +847,324 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
   );
 });
 
+// Apply every shared detail through its owning object's live transform.
+// This keeps decorations attached while an object sinks, is culled or is restored.
+function swallowableTransformKey(item) {
+  const group = item.group;
+  if (!group) return 'no-group';
+  return [group.visible ? 1 : 0, item.active ? 1 : 0, item.sinking ? 1 : 0,
+    group.position.x, group.position.y, group.position.z,
+    group.rotation.x, group.rotation.y, group.rotation.z,
+    group.scale.x, group.scale.y, group.scale.z].join('|');
+}
+function writeSwallowableInstance(mesh, index, item, position, rotation, scale, dummy, matrix) {
+  const group = item.group;
+  if (!group) return;
+  group.updateMatrix();
+  dummy.position.set(position[0], position[1], position[2]);
+  dummy.rotation.set(0, rotation || 0, 0);
+  if (group.visible && item.active) dummy.scale.set(scale[0], scale[1], scale[2]);
+  else dummy.scale.set(0, 0, 0);
+  dummy.updateMatrix();
+  matrix.multiplyMatrices(group.matrix, dummy.matrix);
+  mesh.setMatrixAt(index, matrix);
+}
+function groupInstancesByItem(entries) {
+  const grouped = new Map();
+  entries.forEach((entry, index) => {
+    if (!grouped.has(entry.item)) grouped.set(entry.item, []);
+    grouped.get(entry.item).push({ ...entry, index });
+  });
+  return grouped;
+}
+
+// Shared, instanced facade details: thousands of windows are drawn in only a few batches.
+const InstancedBuildingWindows = React.memo(function InstancedBuildingWindows({ items }) {
+  const frameRef = useRef(null), glassRef = useRef(null), mullionRef = useRef(null);
+  const geometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
+  const frameMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#263f52', roughness: 0.78, metalness: 0.08 }), []);
+  const glassMaterial = useMemo(() => new THREE.MeshPhysicalMaterial({
+    color: '#9ce8f7', roughness: 0.2, metalness: 0.12, clearcoat: 0.9,
+    clearcoatRoughness: 0.14, emissive: '#1b6079', emissiveIntensity: 0.12,
+  }), []);
+  const mullionMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e4f7f6', roughness: 0.5, metalness: 0.04 }), []);
+  const windows = useMemo(() => {
+    const output = [];
+    items.filter((item) => item.kind === 'building').forEach((item) => {
+      const rows = Math.max(2, Math.min(4, Math.floor(item.height / 0.82)));
+      const faces = [
+        { nx: 0, nz: 1, yaw: 0, axis: 'x', extent: item.width },
+        { nx: 0, nz: -1, yaw: Math.PI, axis: 'x', extent: item.width },
+        { nx: 1, nz: 0, yaw: Math.PI / 2, axis: 'z', extent: item.depth },
+        { nx: -1, nz: 0, yaw: -Math.PI / 2, axis: 'z', extent: item.depth },
+      ];
+      faces.forEach((face) => {
+        const columns = Math.max(2, Math.min(3, Math.floor(face.extent / 0.7)));
+        for (let row = 0; row < rows; row += 1) {
+          const y = 0.56 + ((row + 0.5) / rows) * (item.height - 0.56) - 0.02;
+          for (let column = 0; column < columns; column += 1) {
+            const along = -face.extent / 2 + ((column + 1) / (columns + 1)) * face.extent;
+            const x = face.axis === 'x' ? along : face.nx * item.width / 2;
+            const z = face.axis === 'x' ? face.nz * item.depth / 2 : along;
+            output.push({
+              item, frame: [x + face.nx * 0.035, y, z + face.nz * 0.035],
+              glass: [x + face.nx * 0.064, y, z + face.nz * 0.064], rotation: face.yaw,
+            });
+          }
+        }
+      });
+    });
+    return output;
+  }, [items]);
+  const grouped = useMemo(() => groupInstancesByItem(windows), [windows]);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const matrix = useMemo(() => new THREE.Matrix4(), []);
+  const lastState = useRef(new Map());
+  useEffect(() => {
+    if (frameRef.current) frameRef.current.count = windows.length;
+    if (glassRef.current) glassRef.current.count = windows.length;
+    if (mullionRef.current) mullionRef.current.count = windows.length;
+  }, [windows]);
+  useFrame(() => {
+    const frames = frameRef.current, glass = glassRef.current, mullions = mullionRef.current;
+    if (!frames || !glass || !mullions) return;
+    let changed = false;
+    for (const [item, entries] of grouped) {
+      if (!item.group) continue;
+      const signature = swallowableTransformKey(item);
+      if (lastState.current.get(item) === signature) continue;
+      lastState.current.set(item, signature);
+      for (const entry of entries) {
+        writeSwallowableInstance(frames, entry.index, item, entry.frame, entry.rotation, [0.43, 0.49, 0.055], dummy, matrix);
+        writeSwallowableInstance(glass, entry.index, item, entry.glass, entry.rotation, [0.34, 0.38, 0.018], dummy, matrix);
+        writeSwallowableInstance(mullions, entry.index, item, entry.glass, entry.rotation, [0.022, 0.38, 0.022], dummy, matrix);
+      }
+      changed = true;
+    }
+    if (changed) {
+      frames.instanceMatrix.needsUpdate = true;
+      glass.instanceMatrix.needsUpdate = true;
+      mullions.instanceMatrix.needsUpdate = true;
+    }
+  });
+  if (!windows.length) return null;
+  return <>
+    <instancedMesh ref={frameRef} args={[geometry, frameMaterial, windows.length]} frustumCulled={false} />
+    <instancedMesh ref={glassRef} args={[geometry, glassMaterial, windows.length]} frustumCulled={false} />
+    <instancedMesh ref={mullionRef} args={[geometry, mullionMaterial, windows.length]} frustumCulled={false} />
+  </>;
+});
+
+// Stylised balconies and rooftop equipment give apartment blocks a recognisable game-city silhouette.
+// Every detail is instanced into a handful of batches so the added geometry remains inexpensive.
+const InstancedBuildingAccents = React.memo(function InstancedBuildingAccents({ items, enabled = true }) {
+  const platformRef = useRef(null), railRef = useRef(null), postRef = useRef(null), roofUnitRef = useRef(null), roofVentRef = useRef(null);
+  const geometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
+  const platformMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e9e5d9', roughness: 0.82 }), []);
+  const railMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f6f3e9', roughness: 0.58, metalness: 0.04 }), []);
+  const postMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#78949a', roughness: 0.68, metalness: 0.12 }), []);
+  const roofUnitMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#dce8e8', roughness: 0.76, metalness: 0.08 }), []);
+  const roofVentMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#526b78', roughness: 0.8, metalness: 0.12 }), []);
+  const details = useMemo(() => {
+    const platforms = [], rails = [], posts = [], roofUnits = [], roofVents = [];
+    if (!enabled) return { platforms, rails, posts, roofUnits, roofVents };
+    const buildings = items.filter((item) => item.kind === 'building');
+    buildings.forEach((item, buildingIndex) => {
+      const faces = [
+        { nx: 0, nz: 1, yaw: 0, axis: 'x', extent: item.width, depth: item.depth },
+        { nx: 0, nz: -1, yaw: Math.PI, axis: 'x', extent: item.width, depth: item.depth },
+        { nx: 1, nz: 0, yaw: Math.PI / 2, axis: 'z', extent: item.depth, depth: item.width },
+        { nx: -1, nz: 0, yaw: -Math.PI / 2, axis: 'z', extent: item.depth, depth: item.width },
+      ];
+      const levels = Math.max(1, Math.min(3, Math.floor((item.height - 0.45) / 0.9)));
+      for (let level = 0; level < levels; level += 1) {
+        const y = 0.64 + level * ((item.height - 0.92) / Math.max(1, levels)) - 0.02;
+        faces.forEach((face, faceIndex) => {
+          if (faceIndex >= 2 && (level + buildingIndex) % 2 !== 0) return;
+          const along = ((level + faceIndex + buildingIndex) % 2 === 0 ? -1 : 1) * face.extent * 0.19;
+          const offset = face.depth / 2 + 0.12;
+          const x = face.axis === 'x' ? along : face.nx * offset;
+          const z = face.axis === 'x' ? face.nz * offset : along;
+          platforms.push({ item, position: [x, y, z], rotation: face.yaw, scale: [0.62, 0.085, 0.30] });
+          rails.push({ item, position: [x + face.nx * 0.14, y + 0.16, z + face.nz * 0.14], rotation: face.yaw, scale: [0.62, 0.045, 0.045] });
+          [-1, 1].forEach((side) => {
+            const alongPost = along + side * 0.275;
+            const postX = face.axis === 'x' ? alongPost : face.nx * (offset + 0.14);
+            const postZ = face.axis === 'x' ? face.nz * (offset + 0.14) : alongPost;
+            posts.push({ item, position: [postX, y + 0.075, postZ], rotation: face.yaw, scale: [0.045, 0.20, 0.045] });
+          });
+        });
+      }
+      [-1, 1].forEach((side) => {
+        const x = side * item.width * 0.25, z = -item.depth * 0.17;
+        roofUnits.push({ item, position: [x, item.height + 0.22, z], rotation: 0, scale: [0.30, 0.22, 0.29] });
+        roofVents.push({ item, position: [x, item.height + 0.22, z + item.depth * 0.15], rotation: 0, scale: [0.18, 0.12, 0.025] });
+      });
+    });
+    return { platforms, rails, posts, roofUnits, roofVents };
+  }, [items, enabled]);
+  const batches = useMemo(() => [
+    { ref: platformRef, entries: groupInstancesByItem(details.platforms) },
+    { ref: railRef, entries: groupInstancesByItem(details.rails) },
+    { ref: postRef, entries: groupInstancesByItem(details.posts) },
+    { ref: roofUnitRef, entries: groupInstancesByItem(details.roofUnits) },
+    { ref: roofVentRef, entries: groupInstancesByItem(details.roofVents) },
+  ], [details]);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const matrix = useMemo(() => new THREE.Matrix4(), []);
+  const lastState = useRef(new Map());
+  useEffect(() => {
+    const counts = [details.platforms.length, details.rails.length, details.posts.length, details.roofUnits.length, details.roofVents.length];
+    [platformRef, railRef, postRef, roofUnitRef, roofVentRef].forEach((ref, index) => {
+      if (ref.current) ref.current.count = counts[index];
+    });
+  }, [details]);
+  useFrame(() => {
+    let changed = false;
+    batches.forEach((batch, batchIndex) => {
+      const mesh = batch.ref.current;
+      if (!mesh) return;
+      for (const [item, entries] of batch.entries) {
+        if (!item.group) continue;
+        const signature = `${batchIndex}:${swallowableTransformKey(item)}`;
+        if (lastState.current.get(item) === signature) continue;
+        lastState.current.set(item, signature);
+        entries.forEach((entry) => writeSwallowableInstance(mesh, entry.index, item, entry.position, entry.rotation, entry.scale, dummy, matrix));
+        changed = true;
+      }
+      if (changed) mesh.instanceMatrix.needsUpdate = true;
+      changed = false;
+    });
+  });
+  if (!enabled || !details.platforms.length) return null;
+  return <>
+    <instancedMesh ref={platformRef} args={[geometry, platformMaterial, details.platforms.length]} frustumCulled={false} />
+    <instancedMesh ref={railRef} args={[geometry, railMaterial, details.rails.length]} frustumCulled={false} />
+    <instancedMesh ref={postRef} args={[geometry, postMaterial, details.posts.length]} frustumCulled={false} />
+    <instancedMesh ref={roofUnitRef} args={[geometry, roofUnitMaterial, details.roofUnits.length]} frustumCulled={false} />
+    <instancedMesh ref={roofVentRef} args={[geometry, roofVentMaterial, details.roofVents.length]} frustumCulled={false} />
+  </>;
+});
+
+// Lush, clustered cartoon crowns replace the single low-poly blob used for each tree.
+// All crowns are instanced together so the extra silhouette detail stays inexpensive.
+const InstancedTreeCrowns = React.memo(function InstancedTreeCrowns({ items, quality = 'High' }) {
+  const meshRef = useRef(null);
+  const trees = useMemo(() => items.filter((item) => item.kind === 'tree'), [items]);
+  const clusters = useMemo(() => [
+    { x: 0, y: 1.50, z: 0, scale: [0.68, 0.57, 0.64], shade: 1.02 },
+    { x: -0.34, y: 1.33, z: 0.03, scale: [0.48, 0.46, 0.48], shade: 0.88 },
+    { x: 0.34, y: 1.35, z: 0.02, scale: [0.48, 0.47, 0.48], shade: 1.12 },
+    { x: 0, y: 1.30, z: -0.29, scale: [0.52, 0.46, 0.5], shade: 0.95 },
+  ], []);
+  const geometry = useMemo(() => new THREE.IcosahedronGeometry(1, quality === 'High' ? 2 : 1), [quality]);
+  const material = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.9, metalness: 0.01 }), []);
+  const entries = useMemo(() => trees.flatMap((item, treeIndex) => clusters.map((cluster, clusterIndex) => ({
+    item, position: [cluster.x, cluster.y, cluster.z],
+    rotation: (treeIndex + clusterIndex) % 5 * 0.19, scale: cluster.scale, shade: cluster.shade,
+  }))), [trees, clusters]);
+  const grouped = useMemo(() => groupInstancesByItem(entries), [entries]);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const matrix = useMemo(() => new THREE.Matrix4(), []);
+  const lastState = useRef(new Map());
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    mesh.count = entries.length;
+    const color = new THREE.Color();
+    const vividLeafGreen = new THREE.Color('#58d56b');
+    entries.forEach((entry, index) => {
+      // Lift every canopy towards a fresh green so shaded foliage never reads as black.
+      color.set(entry.item.color || '#58ad70').lerp(vividLeafGreen, 0.42).multiplyScalar(Math.max(0.98, entry.shade));
+      mesh.setColorAt(index, color);
+    });
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [entries]);
+  useFrame(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    let changed = false;
+    for (const [item, itemEntries] of grouped) {
+      if (!item.group) continue;
+      const signature = swallowableTransformKey(item);
+      if (lastState.current.get(item) === signature) continue;
+      lastState.current.set(item, signature);
+      itemEntries.forEach((entry) => writeSwallowableInstance(mesh, entry.index, item, entry.position, entry.rotation, entry.scale, dummy, matrix));
+      changed = true;
+    }
+    if (changed) mesh.instanceMatrix.needsUpdate = true;
+  });
+  if (!entries.length) return null;
+  return <instancedMesh ref={meshRef} args={[geometry, material, entries.length]} frustumCulled={false} castShadow={false} receiveShadow={false} />;
+});
+
+const CityAtmosphere = React.memo(function CityAtmosphere({ quality = 'High' }) {
+  const cloudRef = useRef(null), hazeRef = useRef(null);
+  const cloudGeometry = useMemo(() => new THREE.SphereGeometry(1, 12, 8), []);
+  const cloudMaterial = useMemo(() => new THREE.MeshBasicMaterial({
+    color: '#f4fbff', transparent: true, opacity: quality === 'Low' ? 0.15 : 0.24,
+    depthWrite: false, fog: true,
+  }), [quality]);
+  const hazeGeometry = useMemo(() => new THREE.SphereGeometry(1, 12, 7), []);
+  const hazeMaterial = useMemo(() => new THREE.MeshBasicMaterial({
+    color: '#e2f2ef', transparent: true, opacity: quality === 'Low' ? 0.025 : 0.045,
+    depthWrite: false, fog: true,
+  }), [quality]);
+  const clouds = useMemo(() => [
+    { x: -82, y: 16.5, z: -47, phase: 0.2, puffs: [[0,0,0,4.2,1.15,2.1],[-2.7,-0.25,0.1,2.7,0.9,1.8],[2.8,-0.18,-0.15,3.1,0.95,1.9],[0.8,0.35,-0.45,2.6,1.1,1.8]] },
+    { x: 78, y: 17.5, z: -62, phase: 1.7, puffs: [[0,0,0,4.4,1.1,2.0],[-2.9,-0.2,0.1,2.7,0.85,1.7],[2.7,-0.12,0.2,3.0,0.9,1.8],[0.2,0.34,-0.35,2.8,1.0,1.8]] },
+    { x: -70, y: 15.2, z: 77, phase: 3.1, puffs: [[0,0,0,4.0,1.1,2.0],[-2.8,-0.15,0.1,2.6,0.85,1.8],[2.7,-0.12,-0.1,2.9,0.9,1.8],[0,0.3,-0.4,2.6,0.95,1.7]] },
+    { x: 73, y: 16.2, z: 82, phase: 4.4, puffs: [[0,0,0,4.0,1.05,2.0],[-2.6,-0.15,0.1,2.5,0.82,1.7],[2.8,-0.12,-0.1,2.9,0.9,1.8]] },
+    { x: 8, y: 18.5, z: -88, phase: 5.2, puffs: [[0,0,0,4.1,1.1,2.0],[-2.7,-0.2,0.1,2.7,0.85,1.8],[2.8,-0.15,-0.2,2.8,0.9,1.8]] },
+  ], []);
+  const cloudInstances = useMemo(() => clouds.flatMap((cloud, cloudIndex) => cloud.puffs.map((puff) => ({ cloudIndex, puff }))), [clouds]);
+  const haze = useMemo(() => [
+    { position: [0, 0.28, -73], scale: [27, 1.15, 3.2] },
+    { position: [0, 0.25, 73], scale: [25, 1.05, 3.0] },
+    { position: [-73, 0.24, 0], scale: [3.1, 1.0, 24] },
+    { position: [73, 0.26, 0], scale: [3.0, 1.0, 24] },
+  ], []);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  useEffect(() => {
+    if (cloudRef.current) cloudRef.current.count = cloudInstances.length;
+    if (hazeRef.current) {
+      hazeRef.current.count = haze.length;
+      haze.forEach((entry, index) => {
+        dummy.position.set(...entry.position);
+        dummy.scale.set(...entry.scale);
+        dummy.updateMatrix();
+        hazeRef.current.setMatrixAt(index, dummy.matrix);
+      });
+      hazeRef.current.instanceMatrix.needsUpdate = true;
+    }
+  }, [cloudInstances, haze]);
+  useFrame(({ clock }) => {
+    const mesh = cloudRef.current;
+    if (!mesh) return;
+    const time = clock.elapsedTime;
+    cloudInstances.forEach((entry, index) => {
+      const cloud = clouds[entry.cloudIndex];
+      const driftX = Math.sin(time * 0.055 + cloud.phase) * 1.25;
+      const driftZ = Math.cos(time * 0.043 + cloud.phase) * 0.8;
+      const [ox, oy, oz, sx, sy, sz] = entry.puff;
+      dummy.position.set(cloud.x + driftX + ox, cloud.y + oy, cloud.z + driftZ + oz);
+      dummy.scale.set(sx, sy, sz);
+      dummy.rotation.set(0, Math.sin(time * 0.025 + cloud.phase) * 0.025, 0);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(index, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  return <>
+    <instancedMesh ref={cloudRef} args={[cloudGeometry, cloudMaterial, cloudInstances.length]} frustumCulled={false} />
+    <instancedMesh ref={hazeRef} args={[hazeGeometry, hazeMaterial, haze.length]} frustumCulled={false} />
+  </>;
+});
+
 const InstancedRoadMarkings = React.memo(function InstancedRoadMarkings({ marks }) {
   const meshRef = useRef(null);
   const geometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
-  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: '#f1d48a' }), []);
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, toneMapped: false }), []);
   useEffect(() => {
     const mesh = meshRef.current;
     if (!mesh) return;
@@ -721,8 +1175,10 @@ const InstancedRoadMarkings = React.memo(function InstancedRoadMarkings({ marks 
       transform.rotation.set(0, 0, 0);
       transform.updateMatrix();
       mesh.setMatrixAt(index, transform.matrix);
+      mesh.setColorAt(index, new THREE.Color(mark.color || '#f1d48a'));
     });
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }, [marks]);
   return <instancedMesh ref={meshRef} args={[geometry, material, marks.length]} frustumCulled={false} />;
 });
@@ -864,9 +1320,34 @@ const CityFloor = React.memo(function CityFloor({ highQuality = false, items = [
     ROAD_COORDS.forEach((road, index) => {
       for (let segment = -8; segment <= 8; segment += 1) {
         const along = segment * 7.55;
-        marks.push({ id: `h-${index}-${segment}`, position: [along, 0.035, road], size: [1.7, 0.012, 0.055], color: '#f1d48a' });
-        marks.push({ id: `v-${index}-${segment}`, position: [road, 0.035, along], size: [0.055, 0.012, 1.7], color: '#f1d48a' });
+        marks.push({ id: `h-${index}-${segment}`, position: [along, 0.035, road], size: [1.7, 0.012, 0.055], color: '#e8c979' });
+        marks.push({ id: `v-${index}-${segment}`, position: [road, 0.035, along], size: [0.055, 0.012, 1.7], color: '#e8c979' });
       }
+    });
+
+    // Clearly marked pedestrian crossings at the busier intersections. These
+    // are one instanced batch, not hundreds of individual React meshes.
+    const mainRoads = ROAD_COORDS.filter((_, index) => index % 2 === 0);
+    mainRoads.forEach((crossX) => {
+      mainRoads.forEach((crossZ) => {
+        [-1, 1].forEach((side) => {
+          for (let stripe = -2; stripe <= 2; stripe += 1) {
+            const offset = stripe * 0.43;
+            marks.push({
+              id: `cross-v-${crossX}-${crossZ}-${side}-${stripe}`,
+              position: [crossX + offset, 0.047, crossZ + side * 2.58],
+              size: [0.23, 0.018, 3.15],
+              color: '#f4f6f2',
+            });
+            marks.push({
+              id: `cross-h-${crossX}-${crossZ}-${side}-${stripe}`,
+              position: [crossX + side * 2.58, 0.047, crossZ + offset],
+              size: [3.15, 0.018, 0.23],
+              color: '#f4f6f2',
+            });
+          }
+        });
+      });
     });
     return marks;
   }, []);
@@ -948,6 +1429,8 @@ const CityFloor = React.memo(function CityFloor({ highQuality = false, items = [
 });
 
 function Wormhole({ color, radius, groupRef, ringRef, rimStyle = 'plain' }) {
+  const energyArcARef = useRef(null);
+  const energyArcBRef = useRef(null);
   const points = useMemo(() => Array.from({ length: 16 }, (_, index) => {
     const angle = (index / 16) * Math.PI * 2;
     return { angle, x: Math.cos(angle), z: Math.sin(angle) };
@@ -1002,11 +1485,21 @@ function Wormhole({ color, radius, groupRef, ringRef, rimStyle = 'plain' }) {
         float horizonFalloff = smoothstep(0.015, 0.30, depthRadius);
         colour *= horizonFalloff;
 
+        // Three slow energy streams spiral down the inner funnel. They stay
+        // on the wall so the centre remains a genuine dark void.
+        float spiralPhase = angle * 3.0 + depthRadius * 22.0 - uTime * 1.15;
+        float spiralLines = pow(max(0.0, sin(spiralPhase) * 0.5 + 0.5), 8.0);
+        float spiralMask = smoothstep(0.32, 0.55, depthRadius)
+                         * (1.0 - smoothstep(0.84, 0.985, depthRadius));
+        float innerCurrent = pow(max(0.0, sin(angle * 2.0 - uTime * 0.72 + depthRadius * 12.0) * 0.5 + 0.5), 5.0);
+        colour += ringColor * spiralLines * spiralMask * 0.16;
+        colour += ringColor * innerCurrent * spiralMask * 0.035;
+
         // A tiny reflected tint lives only near the far inner wall, never in
         // the centre; the bright custom colour stays on the external rim.
         float reflectedEdge = smoothstep(0.76, 0.985, depthRadius)
                             * (1.0 - smoothstep(0.985, 1.0, depthRadius));
-        colour += ringColor * reflectedEdge * 0.012;
+        colour += ringColor * reflectedEdge * 0.018;
         gl_FragColor = vec4(colour, 1.0);
       }
     `,
@@ -1015,7 +1508,18 @@ function Wormhole({ color, radius, groupRef, ringRef, rimStyle = 'plain' }) {
     toneMapped: false,
   }), [color]);
   useFrame(({ clock }) => {
-    if (wellMaterial.uniforms.uTime) wellMaterial.uniforms.uTime.value = clock.elapsedTime;
+    const time = clock.elapsedTime;
+    if (wellMaterial.uniforms.uTime) wellMaterial.uniforms.uTime.value = time;
+    if (ringRef?.current?.material) ringRef.current.material.emissiveIntensity = 0.42 + Math.sin(time * 2.2) * 0.10;
+    if (energyArcARef.current) {
+      energyArcARef.current.rotation.y = time * 0.72;
+      energyArcARef.current.rotation.z = Math.sin(time * 0.55) * 0.035;
+      energyArcARef.current.material.opacity = 0.38 + (Math.sin(time * 1.8) + 1) * 0.08;
+    }
+    if (energyArcBRef.current) {
+      energyArcBRef.current.rotation.y = -time * 0.48 + 1.4;
+      energyArcBRef.current.rotation.z = Math.cos(time * 0.62) * 0.025;
+    }
   });
   useEffect(() => () => wellMaterial.dispose(), [wellMaterial]);
 
@@ -1040,6 +1544,14 @@ function Wormhole({ color, radius, groupRef, ringRef, rimStyle = 'plain' }) {
       <mesh ref={ringRef} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.075, 0]} renderOrder={10}>
         <torusGeometry args={[0.86, 0.06, 8, 40]} />
         <meshPhysicalMaterial color={color} emissive={color} emissiveIntensity={0.46} roughness={0.26} metalness={0.14} clearcoat={0.52} />
+      </mesh>
+      <mesh ref={energyArcARef} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.055, 0]} renderOrder={9}>
+        <torusGeometry args={[1.015, 0.018, 5, 56, Math.PI * 1.24]} />
+        <meshBasicMaterial color={color} transparent opacity={0.46} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh ref={energyArcBRef} rotation={[Math.PI / 2, 0.02, 0.8]} position={[0, 0.052, 0]} renderOrder={9}>
+        <torusGeometry args={[1.105, 0.009, 4, 48, Math.PI * 0.92]} />
+        <meshBasicMaterial color={color} transparent opacity={0.34} depthWrite={false} toneMapped={false} />
       </mesh>
       {rimStyle === 'flower' && petals.map(({ angle, x, z }) => (
         <mesh key={`flower-${angle}`} position={[x, 0.07, z]} rotation={[0, -angle - Math.PI / 2, 0]} scale={[0.085, 0.035, 0.13]} renderOrder={11}>
@@ -1085,13 +1597,57 @@ function RendererQuality({ quality }) {
   return null;
 }
 
-const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessage, touchInputRef, mouseInputRef, customization, speedBoostActive, showBots, graphicsQuality }) {
-  const items = useMemo(() => buildCity(resetToken + 2026), [resetToken]);
+function AdaptiveRenderScale({ quality }) {
+  const { setDpr } = useThree();
+  const monitor = useRef({ elapsed: 0, averageMs: 16.7, current: 1, min: 0.68, max: 1.12 });
+
+  useEffect(() => {
+    const limits = quality === 'High'
+      ? { start: 1.0, min: 0.68, max: 1.12 }
+      : quality === 'Medium'
+        ? { start: 0.9, min: 0.66, max: 0.9 }
+        : { start: 0.68, min: 0.54, max: 0.68 };
+    monitor.current = { elapsed: 0, averageMs: 16.7, current: limits.start, min: limits.min, max: limits.max };
+    setDpr(limits.start);
+  }, [quality, setDpr]);
+
+  useFrame((_, delta) => {
+    const state = monitor.current;
+    // Ignore extreme tab-resume pauses; they are not a useful measure of render load.
+    const frameMs = Math.max(8, Math.min(50, delta * 1000));
+    state.averageMs += (frameMs - state.averageMs) * 0.06;
+    state.elapsed += Math.min(delta, 0.05);
+    if (state.elapsed < 1.5) return;
+    state.elapsed = 0;
+
+    let next = state.current;
+    if (state.averageMs > 21.5) next = Math.max(state.min, state.current - 0.08);
+    else if (state.averageMs < 15.5) next = Math.min(state.max, state.current + 0.04);
+
+    if (Math.abs(next - state.current) >= 0.03) {
+      state.current = Number(next.toFixed(2));
+      setDpr(state.current);
+    }
+  });
+  return null;
+}
+
+const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ, playing, onStats, onMessage, onNetworkState, onSwallow, remoteSwallowEventsRef, localSwallowAcksRef, livePlayers, livePlayersRef, localWalletAddress, touchInputRef, mouseInputRef, customization, speedBoostActive, showBots, graphicsQuality, zoomOptic }) {
+  const citySeed = Number.isFinite(Number(worldSeed)) ? Number(worldSeed) : resetToken;
+  const items = useMemo(() => buildCity(citySeed + 2026), [citySeed]);
+  const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
+  const movingTraffic = useMemo(() => items.filter((item) => item.kind === 'car' && item.moving), [items]);
   const playerGroupRef = useRef(null);
   const playerRingRef = useRef(null);
   const botGroupRefs = useRef([]);
   const botRingRefs = useRef([]);
-  const bots = useMemo(() => PRACTICE_BOT_DEFS.map((bot, index) => ({ ...bot, active: true, radius: START_RADIUS, score: 0, swallowed: 0, targetX: bot.x, targetZ: bot.z, targetItemId: null, think: 0.2 + index * 0.17, isEating: false })), [resetToken]);
+  const remoteGroupRefs = useRef({});
+  const remoteRingRefs = useRef({});
+  const localSwallowLedgerRef = useRef({});
+  const networkSendElapsedRef = useRef(0);
+  const cullingElapsedRef = useRef(0);
+  const cullingInitializedRef = useRef(false);
+  const bots = useMemo(() => PRACTICE_BOT_DEFS.map((bot, index) => ({ ...bot, active: true, radius: START_RADIUS, score: 0, swallowed: 0, targetX: bot.x, targetZ: bot.z, targetItemId: null, targetOpponentId: null, behavior: 'forage', velocityX: 0, velocityZ: 0, think: 0.2 + index * 0.17, isEating: false })), [resetToken]);
   const keysRef = useRef(new Set());
   const timeRef = useRef(0);
   const { camera, raycaster } = useThree();
@@ -1100,7 +1656,8 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
   const mouseNdc = useMemo(() => new THREE.Vector2(), []);
   const cameraTarget = useMemo(() => new THREE.Vector3(), []);
   const desiredPosition = useMemo(() => new THREE.Vector3(), []);
-  const player = useRef({ x: -1.4, z: 1.4, radius: START_RADIUS, score: 0, swallowed: 0 });
+  const opticFactor = Math.max(1, Number(zoomOptic) || 2) / 2;
+  const player = useRef({ x: Number(spawnX) || -1.4, z: Number(spawnZ) || 1.4, velocityX: 0, velocityZ: 0, radius: START_RADIUS, score: 0, swallowed: 0 });
 
 
   useEffect(() => {
@@ -1132,6 +1689,77 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
     const delta = Math.min(rawDelta, 0.035);
     timeRef.current += delta;
     const data = player.current;
+    const localAcks = localSwallowAcksRef?.current || [];
+    while (localAcks.length) {
+      const ack = localAcks.shift();
+      const item = itemById.get(ack.itemId);
+      const ledger = localSwallowLedgerRef.current[ack.itemId];
+      if (!item || !ledger) continue;
+      if (ack.accepted === true) {
+        ledger.state = 'accepted';
+        if (ledger.completed) delete localSwallowLedgerRef.current[ack.itemId];
+      } else if (ack.accepted === false) {
+        ledger.state = 'rejected';
+        if (ledger.completed) {
+          data.radius = Math.max(START_RADIUS, data.radius - Number(ledger.radiusDelta || 0));
+          data.score = Math.max(0, data.score - Number(ledger.scoreDelta || 0));
+          data.swallowed = Math.max(0, data.swallowed - 1);
+          onStats({ radius: data.radius, score: data.score, swallowed: data.swallowed, bots: [] });
+          delete localSwallowLedgerRef.current[ack.itemId];
+        }
+        item.active = true; item.sinking = false; item.sinkingBy = null; item.sinkElapsed = 0;
+        if (item.group) {
+          item.group.visible = true; item.group.position.x = item.x; item.group.position.z = item.z;
+          item.group.position.y = 0; item.group.rotation.set(0, 0, 0); item.group.scale.setScalar(1);
+        }
+      }
+    }
+    const remoteEvents = remoteSwallowEventsRef?.current || [];
+    while (remoteEvents.length) {
+      const event = remoteEvents.shift();
+      const target = itemById.get(event.itemId);
+      if (!target) continue;
+      if (event.rejected) {
+        target.active = true; target.sinking = false; target.sinkingBy = null; target.sinkElapsed = 0;
+        if (target.group) {
+          target.group.visible = true; target.group.position.x = target.x; target.group.position.z = target.z;
+          target.group.position.y = 0; target.group.rotation.set(0, 0, 0); target.group.scale.setScalar(1);
+        }
+        continue;
+      }
+      if (!target.active) continue;
+      if (event.silent) {
+        target.active = false; target.sinking = false;
+        if (target.group) target.group.visible = false;
+      } else {
+        target.sinking = true; target.sinkingBy = `remote:${String(event.wallet || '').toLowerCase()}`;
+        target.sinkElapsed = 0; target.sinkStartX = target.x; target.sinkStartZ = target.z;
+      }
+    }
+    const remoteStateMap = livePlayersRef?.current || {};
+    for (const [wallet, remote] of Object.entries(remoteStateMap)) {
+      const group = remoteGroupRefs.current[wallet];
+      if (!group || !remote || !Number.isFinite(Number(remote.x)) || !Number.isFinite(Number(remote.z))) continue;
+      const sampleAge = THREE.MathUtils.clamp((performance.now() - Number(remote._receivedAt || performance.now())) / 1000, 0, 0.12);
+      const targetX = THREE.MathUtils.clamp(Number(remote.x) + Number(remote._velocityX || 0) * sampleAge, -WORLD_EDGE, WORLD_EDGE);
+      const targetZ = THREE.MathUtils.clamp(Number(remote.z) + Number(remote._velocityZ || 0) * sampleAge, -WORLD_EDGE, WORLD_EDGE);
+      const targetRadius = Math.max(START_RADIUS, Number(remote.radius) || START_RADIUS);
+      const error = Math.hypot(targetX - group.position.x, targetZ - group.position.z);
+      if (!group.userData.remoteInitialized || error > 12) {
+        group.position.x = targetX;
+        group.position.z = targetZ;
+        group.scale.setScalar(targetRadius);
+        group.userData.remoteInitialized = true;
+      } else {
+        const positionAlpha = 1 - Math.exp(-18 * delta);
+        group.position.x = THREE.MathUtils.lerp(group.position.x, targetX, positionAlpha);
+        group.position.z = THREE.MathUtils.lerp(group.position.z, targetZ, positionAlpha);
+        const scaleAlpha = 1 - Math.exp(-12 * delta);
+        group.scale.setScalar(THREE.MathUtils.lerp(group.scale.x, targetRadius, scaleAlpha));
+      }
+      const ring = remoteRingRefs.current[wallet];
+      if (ring && playing) ring.rotation.z = Math.sin(timeRef.current * 1.1) * 0.015;
+    }
     const keys = keysRef.current;
     let dx = 0;
     let dz = 0;
@@ -1152,8 +1780,8 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
       raycaster.setFromCamera(mouseNdc, camera);
       const point = raycaster.ray.intersectPlane(mousePlane, mousePoint);
       if (point) {
-        const vx = point.x - data.x;
-        const vz = point.z - data.z;
+        const vx = point.x / WORLD_SCALE - data.x;
+        const vz = point.z / WORLD_SCALE - data.z;
         const distance = Math.hypot(vx, vz);
         if (distance > 0.07) {
           dx = vx / distance;
@@ -1166,20 +1794,25 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
 
     const inputLength = Math.hypot(dx, dz);
     if (inputLength > 1) { dx /= inputLength; dz /= inputLength; }
+    const baseSpeed = Math.max(5.6, 10.2 - data.radius * 0.25);
+    // Keep the established top speed and boost multiplier, but ease velocity toward
+    // the current input so mouse, keyboard and touch all feel smooth and responsive.
+    const speed = baseSpeed * 0.45 * (speedBoostActive ? 2 : 1);
+    const targetVelocityX = playing ? dx * speed : 0;
+    const targetVelocityZ = playing ? dz * speed : 0;
+    const velocityBlend = 1 - Math.exp(-16 * delta);
+    data.velocityX = THREE.MathUtils.lerp(Number(data.velocityX) || 0, targetVelocityX, velocityBlend);
+    data.velocityZ = THREE.MathUtils.lerp(Number(data.velocityZ) || 0, targetVelocityZ, velocityBlend);
     if (playing) {
-      const baseSpeed = Math.max(5.6, 10.2 - data.radius * 0.25);
-      // Unified movement across mouse, keyboard and joystick. Normal pace is now
-      // 50% slower than the previous 0.90 multiplier; an active boost is exactly 2× normal speed.
-      const speed = baseSpeed * 0.45 * (speedBoostActive ? 2 : 1);
-      data.x = THREE.MathUtils.clamp(data.x + dx * speed * delta, -WORLD_EDGE, WORLD_EDGE);
-      data.z = THREE.MathUtils.clamp(data.z + dz * speed * delta, -WORLD_EDGE, WORLD_EDGE);
+      data.x = THREE.MathUtils.clamp(data.x + data.velocityX * delta, -WORLD_EDGE, WORLD_EDGE);
+      data.z = THREE.MathUtils.clamp(data.z + data.velocityZ * delta, -WORLD_EDGE, WORLD_EDGE);
     }
 
     // Lightweight moving traffic: cars follow fixed lanes, wrap around the map, and pause
     // when an edible player/bot gets close so the catch feels intentional instead of frustrating.
     if (playing) {
-      for (const item of items) {
-        if (!item.active || item.sinking || item.kind !== 'car' || !item.moving) continue;
+      for (const item of movingTraffic) {
+        if (!item.active || item.sinking) continue;
         let stoppingDistance = Math.max(2.8, data.radius * 2.05 + 1.05);
         let stopForHole = data.radius >= item.requiredSize && Math.hypot(item.x - data.x, item.z - data.z) <= stoppingDistance;
         if (!stopForHole && showBots) {
@@ -1200,44 +1833,115 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
       }
     }
 
-    // Practice-only rivals use lightweight target seeking; they are not online players.
+    // Practice-only rivals use strategic target selection, threat awareness and smoothed movement.
+    // This is client-side practice AI only; online player state and contract rules are unaffected.
     if (playing && showBots) {
+      const activeBots = bots.filter((entry) => entry.active && !entry.isEating);
       for (let index = 0; index < bots.length; index += 1) {
         const bot = bots[index];
         if (!bot.active) continue;
         bot.think -= delta;
-        const currentTarget = bot.targetItemId ? items.find((item) => item.id === bot.targetItemId) : null;
+        const currentTarget = bot.targetItemId ? itemById.get(bot.targetItemId) : null;
         if (currentTarget?.moving && currentTarget.active && !currentTarget.sinking) {
           bot.targetX = currentTarget.x;
           bot.targetZ = currentTarget.z;
         }
-        if (!bot.isEating && (bot.think <= 0 || (bot.targetItemId && (!currentTarget || !currentTarget.active || currentTarget.sinking || bot.radius < currentTarget.requiredSize)))) {
-          let best = null;
-          let bestDistance = Infinity;
-          for (const item of items) {
-            if (!item.active || item.sinking || item.requiredSize > bot.radius) continue;
-            const distance = Math.hypot(item.x - bot.x, item.z - bot.z);
-            if (distance < bestDistance) { best = item; bestDistance = distance; }
+
+        const targetInvalid = bot.targetItemId && (!currentTarget || !currentTarget.active || currentTarget.sinking || bot.radius < currentTarget.requiredSize);
+        if (!bot.isEating && (bot.think <= 0 || targetInvalid || (bot.behavior === 'hunt' && !bots.some((other) => other.active && other.id === bot.targetOpponentId)))) {
+          const threats = [];
+          if (data.radius >= bot.radius + 0.22) {
+            const distance = Math.hypot(data.x - bot.x, data.z - bot.z);
+            if (distance < 16) threats.push({ id: 'player', x: data.x, z: data.z, distance });
           }
-          bot.targetItemId = best?.id || null;
-          if (best) { bot.targetX = best.x; bot.targetZ = best.z; }
-          else {
-            const phase = timeRef.current * 0.25 + index * 1.7;
-            bot.targetX = Math.sin(phase) * 29;
-            bot.targetZ = Math.cos(phase * 0.82) * 29;
+          for (const rival of activeBots) {
+            if (rival.id === bot.id || rival.radius < bot.radius + 0.22) continue;
+            const distance = Math.hypot(rival.x - bot.x, rival.z - bot.z);
+            if (distance < 16) threats.push({ id: rival.id, x: rival.x, z: rival.z, distance });
           }
-          bot.think = 0.42 + index * 0.06;
+          threats.sort((left, right) => left.distance - right.distance);
+          const nearestThreat = threats[0];
+
+          if (nearestThreat) {
+            const awayX = bot.x - nearestThreat.x;
+            const awayZ = bot.z - nearestThreat.z;
+            const awayLength = Math.max(0.001, Math.hypot(awayX, awayZ));
+            bot.behavior = 'evade';
+            bot.targetItemId = null;
+            bot.targetOpponentId = null;
+            bot.targetX = THREE.MathUtils.clamp(bot.x + (awayX / awayLength) * 18, -WORLD_EDGE, WORLD_EDGE);
+            bot.targetZ = THREE.MathUtils.clamp(bot.z + (awayZ / awayLength) * 18, -WORLD_EDGE, WORLD_EDGE);
+            bot.think = 0.48 + index * 0.05;
+          } else {
+            const prey = activeBots
+              .filter((other) => other.id !== bot.id && bot.radius >= other.radius + 0.38)
+              .map((other) => ({ other, distance: Math.hypot(other.x - bot.x, other.z - bot.z) }))
+              .filter((entry) => entry.distance < 22)
+              .sort((left, right) => left.distance - right.distance)[0];
+
+            if (prey) {
+              bot.behavior = 'hunt';
+              bot.targetItemId = null;
+              bot.targetOpponentId = prey.other.id;
+              bot.targetX = prey.other.x;
+              bot.targetZ = prey.other.z;
+              bot.think = 0.38 + index * 0.04;
+            } else {
+              let best = null;
+              let bestUtility = -Infinity;
+              for (const item of items) {
+                if (!item.active || item.sinking || item.requiredSize > bot.radius) continue;
+                const distance = Math.hypot(item.x - bot.x, item.z - bot.z);
+                const competingBots = activeBots.filter((other) => other.id !== bot.id && other.targetItemId === item.id).length;
+                const reward = Number(item.points || 0) + Number(item.gain || 0) * 140;
+                const utility = reward / (5 + distance + competingBots * 12);
+                if (utility > bestUtility) {
+                  best = item;
+                  bestUtility = utility;
+                }
+              }
+              bot.behavior = 'forage';
+              bot.targetOpponentId = null;
+              bot.targetItemId = best?.id || null;
+              if (best) {
+                bot.targetX = best.x;
+                bot.targetZ = best.z;
+              } else {
+                const phase = timeRef.current * 0.25 + index * 1.7;
+                bot.targetX = Math.sin(phase) * 29;
+                bot.targetZ = Math.cos(phase * 0.82) * 29;
+              }
+              bot.think = 0.72 + index * 0.08;
+            }
+          }
         }
+
         if (!bot.isEating) {
+          if (bot.behavior === 'hunt' && bot.targetOpponentId) {
+            const prey = bots.find((other) => other.active && other.id === bot.targetOpponentId);
+            if (prey) {
+              bot.targetX = prey.x;
+              bot.targetZ = prey.z;
+            } else {
+              bot.targetOpponentId = null;
+              bot.think = 0;
+            }
+          }
+
           const vx = bot.targetX - bot.x;
           const vz = bot.targetZ - bot.z;
           const distance = Math.hypot(vx, vz);
-          if (distance > 0.08) {
-            const botSpeed = Math.max(3.0, 4.05 - bot.radius * 0.16);
-            bot.x = THREE.MathUtils.clamp(bot.x + (vx / distance) * botSpeed * delta, -WORLD_EDGE, WORLD_EDGE);
-            bot.z = THREE.MathUtils.clamp(bot.z + (vz / distance) * botSpeed * delta, -WORLD_EDGE, WORLD_EDGE);
-          } else bot.think = 0;
-          const target = bot.targetItemId ? items.find((item) => item.id === bot.targetItemId) : null;
+          const botSpeed = Math.max(3.0, 4.05 - bot.radius * 0.16);
+          const wantsToMove = distance > (bot.behavior === 'evade' ? 0.45 : 0.12);
+          const desiredVX = wantsToMove ? (vx / Math.max(distance, 0.001)) * botSpeed : 0;
+          const desiredVZ = wantsToMove ? (vz / Math.max(distance, 0.001)) * botSpeed : 0;
+          const movementBlend = 1 - Math.exp(-5.8 * delta);
+          bot.velocityX = THREE.MathUtils.lerp(Number(bot.velocityX) || 0, desiredVX, movementBlend);
+          bot.velocityZ = THREE.MathUtils.lerp(Number(bot.velocityZ) || 0, desiredVZ, movementBlend);
+          bot.x = THREE.MathUtils.clamp(bot.x + bot.velocityX * delta, -WORLD_EDGE, WORLD_EDGE);
+          bot.z = THREE.MathUtils.clamp(bot.z + bot.velocityZ * delta, -WORLD_EDGE, WORLD_EDGE);
+
+          const target = bot.targetItemId ? itemById.get(bot.targetItemId) : null;
           if (target && target.active && !target.sinking && bot.radius >= target.requiredSize) {
             const targetDistance = Math.hypot(target.x - bot.x, target.z - bot.z);
             const captureExtra = target.kind === 'lamp' ? 1.0 : target.kind === 'car' ? 1.55 : target.kind === 'tree' ? 0.92 : target.kind === 'person' ? 0.86 : target.kind === 'palm' ? 0.98 : target.kind === 'rock' ? 0.78 : target.kind === 'tyre' ? 0.92 : target.kind === 'log' ? 0.88 : 0.32;
@@ -1249,6 +1953,8 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
               target.sinkStartX = target.x;
               target.sinkStartZ = target.z;
               bot.isEating = true;
+              bot.velocityX = 0;
+              bot.velocityZ = 0;
             }
           }
         }
@@ -1309,6 +2015,8 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
           data.score = Math.max(0, data.score - 25);
           data.x = -1.4;
           data.z = 1.4;
+          data.velocityX = 0;
+          data.velocityZ = 0;
           botCollisionChanged = true;
           onMessage(`${bot.name} swallowed your smaller hole! You respawned near the city centre.`);
         }
@@ -1320,52 +2028,102 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
       playerGroupRef.current.position.x = data.x;
       playerGroupRef.current.position.z = data.z;
       playerGroupRef.current.scale.setScalar(data.radius);
-      if (playerRingRef.current && playing) playerRingRef.current.rotation.z = Math.sin(timeRef.current * 1.35) * 0.015;
+      if (playerRingRef.current) {
+        const pulse = Math.max(0, Number(data.growthPulse) || 0);
+        playerRingRef.current.scale.setScalar(1 + Math.sin((1 - pulse) * Math.PI) * 0.19);
+        if (pulse > 0) data.growthPulse = Math.max(0, pulse - delta * 2.4);
+        if (playing) playerRingRef.current.rotation.z = Math.sin(timeRef.current * 1.35) * 0.015;
+      }
+    }
+    bots.forEach((bot, index) => {
+      const ring = botRingRefs.current[index];
+      if (!ring) return;
+      const pulse = Math.max(0, Number(bot.growthPulse) || 0);
+      ring.scale.setScalar(1 + Math.sin((1 - pulse) * Math.PI) * 0.19);
+      if (pulse > 0) bot.growthPulse = Math.max(0, pulse - delta * 2.4);
+    });
+    if (playing && !showBots && onNetworkState) {
+      networkSendElapsedRef.current += delta;
+      if (networkSendElapsedRef.current >= 0.05) {
+        networkSendElapsedRef.current = 0;
+        onNetworkState({ x: data.x, z: data.z, radius: data.radius, score: data.score, swallowed: data.swallowed, color: customization.color });
+      }
     }
 
-    // Distance culling: keep far-away city props in the world simulation but stop drawing them.
-    // The radius is larger in High quality to avoid visible pop-in around the closer camera.
-    const visibleRange = graphicsQuality === 'High' ? 35 : graphicsQuality === 'Medium' ? 29 : 23;
-    const visibleRangeSq = visibleRange * visibleRange;
-    for (const item of items) {
-      if (!item.group) continue;
-      const vx = item.x - data.x;
-      const vz = item.z - data.z;
-      const withinRenderRange = (vx * vx + vz * vz) <= visibleRangeSq;
-      item.group.visible = item.active && (item.sinking || withinRenderRange);
+    // Distance culling keeps far-away city props out of the draw list. Refresh it
+    // several times per second rather than scanning the full city on every rendered frame.
+    const visibleRange = Math.min(75, (graphicsQuality === 'High' ? 35 : graphicsQuality === 'Medium' ? 29 : 23) * opticFactor);
+    cullingElapsedRef.current += delta;
+    const cullingInterval = graphicsQuality === 'High' ? 0.1 : 0.14;
+    if (!cullingInitializedRef.current || cullingElapsedRef.current >= cullingInterval) {
+      cullingElapsedRef.current = 0;
+      cullingInitializedRef.current = true;
+      for (const item of items) {
+        if (!item.group) continue;
+        const vx = item.x - data.x;
+        const vz = item.z - data.z;
+        const wasVisible = item.group.visible;
+        const range = visibleRange + (wasVisible ? 2.0 : 0);
+        const withinRenderRange = (vx * vx + vz * vz) <= range * range;
+        item.group.visible = item.active && (item.sinking || withinRenderRange);
+      }
     }
 
     if (playing) {
       for (const item of items) {
         if (!item.active || !item.group) continue;
         if (item.sinking) {
-          const ownerBot = item.sinkingBy && item.sinkingBy !== 'player' ? bots.find((bot) => bot.id === item.sinkingBy) : null;
-          const sinkTarget = ownerBot || data;
+          const ownerBot = item.sinkingBy && !String(item.sinkingBy).startsWith('remote:') && item.sinkingBy !== 'player' ? bots.find((bot) => bot.id === item.sinkingBy) : null;
+          const remoteWallet = String(item.sinkingBy || '').startsWith('remote:') ? String(item.sinkingBy).slice(7) : '';
+          const ownerRemote = remoteWallet ? remoteStateMap[remoteWallet] : null;
+          const sinkTarget = ownerBot || ownerRemote || data;
           item.sinkElapsed += delta;
-          const t = Math.min(1, item.sinkElapsed / 0.52);
+          const t = Math.min(1, item.sinkElapsed / 0.68);
           const ease = t * t * (3 - 2 * t);
-          item.group.position.x = THREE.MathUtils.lerp(item.sinkStartX, sinkTarget.x, ease);
-          item.group.position.z = THREE.MathUtils.lerp(item.sinkStartZ, sinkTarget.z, ease);
-          item.group.position.y = 0.02 - ease * 0.62;
-          item.group.rotation.z = ease * 0.72;
-          item.group.rotation.x = ease * 0.3;
-          item.group.scale.setScalar(Math.max(0.001, 1 - ease * 0.98));
+          const pullX = sinkTarget.x - item.sinkStartX;
+          const pullZ = sinkTarget.z - item.sinkStartZ;
+          const pullDistance = Math.hypot(pullX, pullZ);
+          const orbitRadius = Math.sin(Math.PI * ease)
+            * Math.max(0.14, Math.min(0.42, item.footprint * 0.22))
+            * Math.min(1, Math.max(0.35, pullDistance / 5));
+          const spiralAngle = ease * Math.PI * 3.2 + item.randomSeed * Math.PI * 2;
+          const baseX = THREE.MathUtils.lerp(item.sinkStartX, sinkTarget.x, ease);
+          const baseZ = THREE.MathUtils.lerp(item.sinkStartZ, sinkTarget.z, ease);
+          item.group.position.x = baseX + Math.cos(spiralAngle) * orbitRadius;
+          item.group.position.z = baseZ + Math.sin(spiralAngle) * orbitRadius;
+          item.group.position.y = 0.02 + Math.sin(Math.PI * ease) * 0.13 - ease * (0.72 + Math.min(0.24, item.height * 0.025));
+          item.group.rotation.y = spiralAngle * 0.72;
+          item.group.rotation.z = ease * 0.48;
+          item.group.rotation.x = ease * 0.24;
+          item.group.scale.setScalar(Math.max(0.001, 1 - Math.pow(ease, 1.08) * 0.985));
           if (t >= 1) {
-            item.active = false;
-            item.sinking = false;
-            item.sinkingBy = null;
-            item.group.visible = false;
-            // All consumed objects still reward growth, but progression is paced slightly slower.
+            const wasLocalPlayer = item.sinkingBy === 'player';
+            const localLedger = wasLocalPlayer ? localSwallowLedgerRef.current[item.id] : null;
+            if (localLedger?.state === 'rejected') {
+              item.active = true; item.sinking = false; item.sinkingBy = null; item.sinkElapsed = 0;
+              item.group.visible = true; item.group.position.x = item.x; item.group.position.z = item.z;
+              item.group.position.y = 0; item.group.rotation.set(0, 0, 0); item.group.scale.setScalar(1);
+              delete localSwallowLedgerRef.current[item.id];
+              continue;
+            }
+            item.active = false; item.sinking = false; item.sinkingBy = null; item.group.visible = false;
+            const radiusBefore = sinkTarget.radius;
             sinkTarget.radius = Math.min(4.8, sinkTarget.radius + item.gain * 0.85);
-            sinkTarget.score += item.points;
-            sinkTarget.swallowed += 1;
+            sinkTarget.growthPulse = 1;
+            sinkTarget.score += item.points; sinkTarget.swallowed += 1;
+            if (wasLocalPlayer && localLedger) {
+              localLedger.completed = true; localLedger.radiusDelta = sinkTarget.radius - radiusBefore; localLedger.scoreDelta = item.points;
+              if (localLedger.state === 'accepted') delete localSwallowLedgerRef.current[item.id];
+            }
             if (ownerBot) {
-              ownerBot.isEating = false;
-              ownerBot.targetItemId = null;
-              ownerBot.think = 0;
+              ownerBot.isEating = false; ownerBot.targetItemId = null; ownerBot.think = 0;
+            } else if (ownerRemote) {
+              ownerRemote.radius = Math.min(4.8, ownerRemote.radius + item.gain * 0.85);
+              ownerRemote.score = Number(ownerRemote.score || 0) + item.points;
+              ownerRemote.swallowed = Number(ownerRemote.swallowed || 0) + 1;
             }
             onStats({ radius: data.radius, score: data.score, swallowed: data.swallowed, bots: bots.map(({ id, name, color, score, radius, swallowed, active }) => ({ id, name, color, score, radius, swallowed, active })) });
-            if (!ownerBot) onMessage(`${item.kind === 'lamp' ? 'Streetlight' : item.kind === 'car' ? 'Car' : item.kind === 'building' ? 'Building' : item.kind === 'railing' ? 'Iron railing' : item.kind === 'bin' ? 'Waste bin' : item.kind === 'tyre' ? 'Tyre' : item.kind === 'log' ? 'Wood log' : item.kind === 'house' || item.kind === 'bungalow' ? 'House' : item.kind === 'tree' ? 'Tree' : item.kind === 'person' ? 'Pedestrian' : item.kind === 'palm' ? 'Palm tree' : item.kind === 'rock' ? 'Rock' : 'Street prop'} swallowed! Keep growing.`);
+            if (!ownerBot && !ownerRemote) onMessage(`${item.kind === 'lamp' ? 'Streetlight' : item.kind === 'car' ? 'Car' : item.kind === 'building' ? 'Building' : item.kind === 'railing' ? 'Iron railing' : item.kind === 'bin' ? 'Waste bin' : item.kind === 'tyre' ? 'Tyre' : item.kind === 'log' ? 'Wood log' : item.kind === 'house' || item.kind === 'bungalow' ? 'House' : item.kind === 'tree' ? 'Tree' : item.kind === 'person' ? 'Pedestrian' : item.kind === 'palm' ? 'Palm tree' : item.kind === 'rock' ? 'Rock' : 'Street prop'} swallowed! Keep growing.`);
           }
           continue;
         }
@@ -1380,6 +2138,8 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
         if (distance <= captureDistance) {
           item.sinking = true;
           item.sinkingBy = 'player';
+          localSwallowLedgerRef.current[item.id] = { state: 'pending', completed: false, radiusDelta: 0, scoreDelta: 0 };
+          onSwallow?.(item.id);
           item.sinkElapsed = 0;
           item.sinkStartX = item.x;
           item.sinkStartZ = item.z;
@@ -1389,25 +2149,40 @@ const Arena = React.memo(function Arena({ resetToken, playing, onStats, onMessag
     }
 
     // Smooth follow camera keeps the player near the middle of the view.
-    cameraTarget.set(data.x, 0.25, data.z);
-    desiredPosition.set(data.x, 12.8 + data.radius * 0.34, data.z + 10.2 + data.radius * 0.28);
+    cameraTarget.set(data.x * WORLD_SCALE, 0.25 * WORLD_SCALE, data.z * WORLD_SCALE);
+    desiredPosition.set(
+      data.x * WORLD_SCALE,
+      (12.8 + data.radius * 0.34) * WORLD_SCALE * opticFactor,
+      (data.z + (10.2 + data.radius * 0.28) * opticFactor) * WORLD_SCALE,
+    );
     camera.position.lerp(desiredPosition, 1 - Math.pow(0.001, delta));
     camera.lookAt(cameraTarget);
   });
 
   return (
     <>
-      <ambientLight intensity={1.0} />
-      <hemisphereLight args={['#e7f6ff', '#596957', 1.25]} />
-      <directionalLight position={[18, 25, 12]} intensity={2.05} color="#fff4df" castShadow={graphicsQuality === 'High'} shadow-mapSize-width={384} shadow-mapSize-height={384} shadow-camera-left={-44} shadow-camera-right={44} shadow-camera-top={44} shadow-camera-bottom={-44} shadow-bias={-0.0002} />
-      <directionalLight position={[-20, 13, -18]} intensity={0.58} color="#87dfff" />
-      <fog attach="fog" args={[graphicsQuality === 'High' ? '#a6c0c5' : '#93b5bd', 105, 225]} />
-      <CityFloor highQuality={graphicsQuality === 'High'} items={items} graphicsQuality={graphicsQuality} />
-      {items.map((item) => <CityObject key={item.id} item={item} highQuality={graphicsQuality === 'High'} />)}
-      {showBots && bots.map((bot, index) => bot.active ? (
-        <Wormhole key={bot.id} color={bot.color} radius={bot.radius} groupRef={(node) => { botGroupRefs.current[index] = node; if (node) { node.position.x = bot.x; node.position.z = bot.z; node.scale.setScalar(bot.radius); } }} ringRef={(node) => { botRingRefs.current[index] = node; }} />
-      ) : null)}
-      <Wormhole color={customization.color} radius={player.current.radius} groupRef={playerGroupRef} ringRef={playerRingRef} rimStyle={customization.rimStyle} />
+      <ambientLight intensity={0.72} />
+      <hemisphereLight args={['#eaf7ff', '#536b58', 1.05]} />
+      <directionalLight position={[36, 50, 24]} intensity={2.25} color="#fff1d8" castShadow={graphicsQuality === 'High' && zoomOptic !== 8} shadow-mapSize-width={512} shadow-mapSize-height={512} shadow-camera-left={-88} shadow-camera-right={88} shadow-camera-top={88} shadow-camera-bottom={-88} shadow-bias={-0.0002} />
+      <directionalLight position={[-40, 26, -36]} intensity={0.72} color="#83dfff" />
+      <directionalLight position={[8, 18, 48]} intensity={0.28} color="#d7f3ff" />
+      <fog attach="fog" args={[graphicsQuality === 'High' ? '#b1cbd0' : '#a9c3c8', 155, 350]} />
+      <group scale={WORLD_SCALE}>
+        <CityFloor highQuality={graphicsQuality === 'High'} items={items} graphicsQuality={graphicsQuality} />
+        {items.map((item) => <CityObject key={item.id} item={item} highQuality={graphicsQuality === 'High' && zoomOptic !== 8} />)}
+        <InstancedBuildingWindows items={items} />
+        <InstancedBuildingAccents items={items} enabled={graphicsQuality !== 'Low'} />
+        <InstancedTreeCrowns items={items} quality={graphicsQuality} />
+        <CityAtmosphere quality={graphicsQuality} />
+        {showBots && bots.map((bot, index) => bot.active ? (
+          <Wormhole key={bot.id} color={bot.color} radius={bot.radius} groupRef={(node) => { botGroupRefs.current[index] = node; if (node) { node.position.x = bot.x; node.position.z = bot.z; node.scale.setScalar(bot.radius); } }} ringRef={(node) => { botRingRefs.current[index] = node; }} />
+        ) : null)}
+        {!showBots && livePlayers.filter((entry) => !sameAddress(entry.wallet, localWalletAddress) && Number.isFinite(Number(entry.x)) && Number.isFinite(Number(entry.z))).map((entry) => {
+          const key = String(entry.wallet || '').toLowerCase();
+          return <Wormhole key={key} color={entry.color || '#5bdbf4'} radius={Number(entry.radius) || START_RADIUS} groupRef={(node) => { if (node) remoteGroupRefs.current[key] = node; else delete remoteGroupRefs.current[key]; }} ringRef={(node) => { if (node) remoteRingRefs.current[key] = node; else delete remoteRingRefs.current[key]; }} />;
+        })}
+        <Wormhole color={customization.color} radius={player.current.radius} groupRef={playerGroupRef} ringRef={playerRingRef} rimStyle={customization.rimStyle} />
+      </group>
     </>
   );
 });
@@ -1550,7 +2325,18 @@ export default function WormholeCity({
   const [roundMode, setRoundMode] = useState('practice');
   const [lobbySeconds, setLobbySeconds] = useState(LOBBY_COUNTDOWN_SECONDS);
   const [lobbyCountdownActive, setLobbyCountdownActive] = useState(false);
-  const [lobbyStatus, setLobbyStatus] = useState('Join the lobby preview to see the 60-second countdown.');
+  const [lobbyStatus, setLobbyStatus] = useState('Join the lobby preview to see the 2-minute countdown.');
+  const [liveCompetitors, setLiveCompetitors] = useState([]);
+  const [realtimeStatus, setRealtimeStatus] = useState('not-configured');
+  const [realtimeReconnectTick, setRealtimeReconnectTick] = useState(0);
+  const liveSocketRef = useRef(null);
+  const livePlayersRef = useRef({});
+  const remoteSwallowEventsRef = useRef([]);
+  const localSwallowAcksRef = useRef([]);
+  const [arenaRooms, setArenaRooms] = useState([]);
+  const [roomClockNowMs, setRoomClockNowMs] = useState(() => Date.now());
+  const [arenaRoomsStatus, setArenaRoomsStatus] = useState('checking');
+  const arenaRoomsRefreshBusyRef = useRef(false);
   const [weeklyTop3, setWeeklyTop3] = useState(readWeeklyTop3);
   const [practiceBests, setPracticeBests] = useState(readPracticeBests);
   const [chainPolicy, setChainPolicy] = useState(null);
@@ -1576,6 +2362,7 @@ export default function WormholeCity({
   const submitOnchainScoreRef = useRef(null);
   const [resetToken, setResetToken] = useState(1);
   const [timeLeft, setTimeLeft] = useState(ROUND_SECONDS);
+  const [submissionClockNow, setSubmissionClockNow] = useState(() => Math.floor(Date.now() / 1000));
   const [playing, setPlaying] = useState(false);
   const [hud, setHud] = useState({ radius: START_RADIUS, score: 0, swallowed: 0, bots: PRACTICE_BOT_DEFS.map((bot) => ({ ...bot, score: 0, radius: START_RADIUS, swallowed: 0 })) });
   const [message, setMessage] = useState('Guide your wormhole across the city and line up objects to swallow them.');
@@ -1588,9 +2375,11 @@ export default function WormholeCity({
   const [playerName, setPlayerName] = useState(() => {
     try { return window.localStorage.getItem(PLAYER_NAME_KEY) || 'Player'; } catch { return 'Player'; }
   });
-  const [graphicsQuality, setGraphicsQuality] = useState(() => {
-    try { return window.localStorage.getItem(GRAPHICS_KEY) || 'High'; } catch { return 'High'; }
-  });
+  const [graphicsQuality, setGraphicsQuality] = useState(getInitialGraphicsQuality);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const audioContextRef = useRef(null);
+  const lastSoundSwallowRef = useRef(0);
+  const [zoomOptic, setZoomOptic] = useState(2);
   const [joystick, setJoystick] = useState({ x: 0, y: 0 });
   const touchInputRef = useRef({ active: false, x: 0, z: 0 });
   const mouseInputRef = useRef({ active: false, x: 0, y: 0 });
@@ -1599,6 +2388,61 @@ export default function WormholeCity({
   const recordedRoundRef = useRef('');
   const currentPracticeBest = Number(practiceBests[normalizePlayerKey(playerName)] || 0);
   const isPlaying = screen === 'game' && playing;
+  const playCollectSound = useCallback(() => {
+    const context = audioContextRef.current;
+    if (!context || context.state !== 'running') return;
+    const now = context.currentTime;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(390, now);
+    oscillator.frequency.exponentialRampToValueAtTime(760, now + 0.11);
+    oscillator.frequency.exponentialRampToValueAtTime(610, now + 0.19);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.065, now + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.23);
+  }, []);
+
+  const toggleGameSound = useCallback(() => {
+    if (soundEnabled) {
+      setSoundEnabled(false);
+      audioContextRef.current?.suspend?.();
+      return;
+    }
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      setMessage('Sound is not supported by this browser.');
+      return;
+    }
+    try {
+      if (!audioContextRef.current) audioContextRef.current = new AudioContextClass();
+      audioContextRef.current.resume().then(() => {
+        setSoundEnabled(true);
+      }).catch(() => setMessage('Tap SOUND again to enable audio on this device.'));
+    } catch {
+      setMessage('Sound could not be enabled on this device.');
+    }
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    if (!soundEnabled) {
+      lastSoundSwallowRef.current = hud.swallowed;
+      return;
+    }
+    if (isPlaying && hud.swallowed > lastSoundSwallowRef.current) playCollectSound();
+    lastSoundSwallowRef.current = hud.swallowed;
+  }, [hud.swallowed, isPlaying, soundEnabled, playCollectSound]);
+
+  useEffect(() => () => {
+    const context = audioContextRef.current;
+    if (context && context.state !== 'closed') context.close().catch(() => {});
+    audioContextRef.current = null;
+  }, []);
+
   const liveWalletAddress = String(walletNativeAddress || walletAddress || '').trim();
   const pendingPracticePayment = pendingPracticeRaw && liveWalletAddress
     && sameAddress(pendingPracticeRaw.address, liveWalletAddress)
@@ -1618,13 +2462,25 @@ export default function WormholeCity({
     try { if (!id || window.sessionStorage.getItem(dismissedMatchStorageKey) === id) window.sessionStorage.removeItem(dismissedMatchStorageKey); } catch { /* session storage is optional */ }
   };
   const contractConfigured = Boolean(String(contractAddress || '').trim() && contract && typeof contract.view === 'function' && typeof contract.call === 'function');
-  const policyMatchesRequestedRules = Boolean(chainPolicy && chainPolicy.initialized === true && Number(chainPolicy.entryFeeASE) === LOBBY_ENTRY_ASE && Number(chainPolicy.practiceFeeASE) === PRACTICE_ENTRY_ASE && Number(chainPolicy.minimumPlayers) === MIN_LOBBY_PLAYERS);
+  const policyMatchesRequestedRules = Boolean(chainPolicy && chainPolicy.initialized === true && Number(chainPolicy.entryFeeASE) === LOBBY_ENTRY_ASE && Number(chainPolicy.practiceFeeASE) === PRACTICE_ENTRY_ASE && Number(chainPolicy.minimumPlayers) === MIN_LOBBY_PLAYERS && Number(chainPolicy.submitSeconds) === SCORE_SUBMISSION_SECONDS);
   const chainContractReady = contractConfigured && chainPolicy?.initialized === true;
   const chainBoostSupported = chainPolicy?.boostActivationMethod === 'activateBoost' && Number(chainPolicy?.boostDurationSeconds) === 30 && Number(chainPolicy?.boostSpeedMultiplier) === 2;
+  // Preview testing only: unlock all camera optics locally without sending optic purchase transactions.
+  const ownedZoomOptics = [2, 4, 8];
+  const chainOpticsSupported = chainPolicy?.opticPurchaseMethod === 'buyOptic';
+  const ownedZoomOpticsKey = ownedZoomOptics.join(',');
   // New entries are gated on policy + pause state; existing score/refund/prize actions must remain available if paused.
   const chainReady = chainStatus === 'ready' && chainContractReady && policyMatchesRequestedRules && chainPolicy?.paused !== true;
   const chainPhase = String(chainMatch?.phase || chainMatch?.status || '');
   const chainPlayers = Array.isArray(chainMatch?.players) ? chainMatch.players : [];
+  const localPlayerIndex = Math.max(0, chainPlayers.findIndex((address) => sameAddress(address, liveWalletAddress)));
+  const spawnAngle = (localPlayerIndex / Math.max(chainPlayers.length, MIN_LOBBY_PLAYERS)) * Math.PI * 2;
+  const competitiveSpawnX = roundMode === 'lobby-chain' ? Math.cos(spawnAngle) * 9 : -1.4;
+  const competitiveSpawnZ = roundMode === 'lobby-chain' ? Math.sin(spawnAngle) * 9 : 1.4;
+  const activeOpenRoom = arenaRooms.find((room) => room.isOpenLobby) || null;
+  const realtimeTargetMatchId = activeChainMatchId && ['lobby', 'playing'].includes(chainPhase)
+    ? String(activeChainMatchId)
+    : (screen === 'menu' ? String(activeOpenRoom?.id || '') : '');
   const walletHasSubmittedScore = Boolean(liveWalletAddress && Object.keys(chainMatch?.runs || {}).some((address) => sameAddress(address, liveWalletAddress)));
   const isChainParticipant = Boolean(liveWalletAddress && chainPlayers.some((address) => sameAddress(address, liveWalletAddress)));
   const isChainWinner = Boolean(chainMatch?.winner && liveWalletAddress && sameAddress(chainMatch.winner, liveWalletAddress));
@@ -1635,6 +2491,25 @@ export default function WormholeCity({
     ((chainPhase === 'refunding' || chainPhase === 'settled') && ownPayoutWei > 0n && claimStatus !== 'claimed')
   ));
   const chainMatchCountdown = chainMatch?.lobbyEndsAt ? Math.max(0, Math.ceil(Number(chainMatch.lobbyEndsAt) - Date.now() / 1000)) : lobbySeconds;
+  const submissionSecondsRemaining = chainMatch?.submitEndsAt
+    ? Math.max(0, Math.ceil(Number(chainMatch.submitEndsAt) - submissionClockNow))
+    : Math.max(0, Number(chainPolicy?.submitSeconds || SCORE_SUBMISSION_SECONDS));
+  const scoreSubmissionWindowOpen = Boolean(chainMatch?.endsAt && chainMatch?.submitEndsAt
+    && submissionClockNow >= Number(chainMatch.endsAt) && submissionSecondsRemaining > 0);
+  const showScoreSubmissionPanel = chainPhase === 'submitting'
+    || (!['settled', 'refunding'].includes(chainPhase) && scoreSubmissionWindowOpen && !playing);
+
+  useEffect(() => {
+    if (roundMode !== 'lobby-chain' || !activeChainMatchId) return undefined;
+    const tick = () => setSubmissionClockNow(Math.floor(Date.now() / 1000));
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [roundMode, activeChainMatchId]);
+
+  useEffect(() => {
+    if (!ownedZoomOptics.includes(zoomOptic)) setZoomOptic(2);
+  }, [ownedZoomOpticsKey, zoomOptic]);
 
   const readChain = useCallback(async (method, args = []) => {
     if (!contractConfigured) throw new Error('Wormhole City is still preparing. Please try again shortly.');
@@ -1654,12 +2529,12 @@ export default function WormholeCity({
 
   const sendChainTransaction = useCallback(async (method, args = [], valueWei = '0') => {
     if (!contractConfigured) throw new Error('Wormhole City is still preparing. Please try again shortly.');
-    if (pendingPracticePayment && ['joinMatch', 'buyBoost', 'activateBoost', 'buyColor', 'buyRim'].includes(method)) throw new Error(`A previous practice transaction still needs confirmation (${pendingPracticePayment.txHash}). Check/resume it before sending another paid transaction.`);
+    if (pendingPracticePayment && ['joinMatch', 'buyBoost', 'activateBoost', 'buyColor', 'buyRim', 'buyOptic'].includes(method)) throw new Error(`A previous practice transaction still needs confirmation (${pendingPracticePayment.txHash}). Check/resume it before sending another paid transaction.`);
     if (!walletConnected) {
       openConnect();
       throw new Error('Connect your Asentum or AseVault wallet, then press the action again.');
     }
-    if (chainPolicy?.paused === true && ['joinMatch', 'payPractice', 'buyBoost', 'buyColor', 'buyRim'].includes(method)) throw new Error('The game is temporarily paused. No payment was taken.');
+    if (chainPolicy?.paused === true && ['joinMatch', 'payPractice', 'buyBoost', 'buyColor', 'buyRim', 'buyOptic'].includes(method)) throw new Error('The game is temporarily paused. No payment was taken.');
     setChainBusy(true);
     setChainError('');
     let txHash = '';
@@ -1757,7 +2632,7 @@ export default function WormholeCity({
 
       if (!profileSyncFailed) setChainError('');
       if (!policy?.initialized) setChainStatus('not-initialized');
-      else if (Number(policy.entryFeeASE) !== LOBBY_ENTRY_ASE || Number(policy.practiceFeeASE) !== PRACTICE_ENTRY_ASE || Number(policy.minimumPlayers) !== MIN_LOBBY_PLAYERS) setChainStatus('policy-mismatch');
+      else if (Number(policy.entryFeeASE) !== LOBBY_ENTRY_ASE || Number(policy.practiceFeeASE) !== PRACTICE_ENTRY_ASE || Number(policy.minimumPlayers) !== MIN_LOBBY_PLAYERS || Number(policy.submitSeconds) !== SCORE_SUBMISSION_SECONDS) setChainStatus('policy-mismatch');
       else if (policy.paused) setChainStatus('paused');
       else setChainStatus('ready');
       return policy;
@@ -1796,7 +2671,7 @@ export default function WormholeCity({
             const key = String(wallet).toLowerCase();
             const previous = bestByWallet.get(key);
             if (!previous || score > previous.score) {
-              bestByWallet.set(key, { playerKey: key, wallet, name: sameAddress(wallet, liveWalletAddress) ? (playerName.trim() || 'You') : shortAddress(wallet), score, updatedAt: new Date(createdAt * 1000).toISOString() });
+              bestByWallet.set(key, { playerKey: key, wallet, name: sameAddress(wallet, liveWalletAddress) ? (playerName.trim() || 'You') : 'Player', score, updatedAt: new Date(createdAt * 1000).toISOString() });
             }
           }
         }
@@ -1945,9 +2820,10 @@ export default function WormholeCity({
     resetInputs();
   }, [resetInputs]);
 
-  const resolveJoinedMatchId = useCallback(async (receipt) => {
+  const resolveJoinedMatchId = useCallback(async (receipt, preferredId = '') => {
     const candidates = [];
     const addCandidate = (value) => { const id = String(value ?? '').trim(); if (/^[1-9][0-9]*$/.test(id) && !candidates.includes(id)) candidates.push(id); };
+    addCandidate(preferredId);
     addCandidate(receipt?.returnValue);
     addCandidate(receipt?.result?.returnValue);
     const events = [...(Array.isArray(receipt?.events) ? receipt.events : []), ...(Array.isArray(receipt?.logs) ? receipt.logs : []), ...(Array.isArray(receipt?.result?.events) ? receipt.result.events : [])];
@@ -2012,6 +2888,214 @@ export default function WormholeCity({
     if (phase === 'lobby') setLobbySeconds(Math.max(0, Math.ceil(Number(match.lobbyEndsAt || 0) - Date.now() / 1000)));
     return match;
   }, [activeChainMatchId, readChain]);
+
+
+  const refreshArenaRooms = useCallback(async () => {
+    if (!contractConfigured || arenaRoomsRefreshBusyRef.current) return;
+    arenaRoomsRefreshBusyRef.current = true;
+    setArenaRoomsStatus((current) => current === 'ready' ? 'ready' : 'checking');
+    try {
+      // V12 exposes one shared open lobby. Read it directly instead of scanning old match IDs.
+      const openLobby = await readChain('getOpenLobby');
+      if (openLobby && typeof openLobby === 'object' && openLobby.id
+        && String(openLobby.phase || openLobby.status || 'lobby').toLowerCase() === 'lobby') {
+        setArenaRooms([{
+          id: String(openLobby.id),
+          phase: 'lobby',
+          players: Array.isArray(openLobby.players) ? openLobby.players : [],
+          minPlayers: Math.max(1, Number(openLobby.minP || MIN_LOBBY_PLAYERS)),
+          lobbyEndsAt: Number(openLobby.lobbyEndsAt || 0),
+          endsAt: Number(openLobby.endsAt || 0),
+          isOpenLobby: true,
+        }]);
+      } else setArenaRooms([]);
+      setArenaRoomsStatus('ready');
+    } catch (error) {
+      console.warn('Could not refresh Wormhole City open lobby:', error);
+      setArenaRoomsStatus('error');
+    } finally {
+      arenaRoomsRefreshBusyRef.current = false;
+    }
+  }, [contractConfigured, readChain]);
+
+  const sendArenaProfile = useCallback(() => {
+    const socket = liveSocketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    try {
+      socket.send(JSON.stringify({
+        type: 'profile',
+        name: String(playerName.trim() || 'Player').slice(0, 18),
+        color: customization.color,
+      }));
+    } catch { /* reconnect lifecycle handles transient failures */ }
+  }, [playerName, customization.color]);
+
+  const sendArenaState = useCallback((state) => {
+    const socket = liveSocketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    try {
+      socket.send(JSON.stringify({ type: 'state', ...state, name: String(playerName.trim() || 'Player').slice(0, 18) }));
+    } catch { /* reconnect lifecycle handles transient failures */ }
+  }, [playerName]);
+
+  const sendArenaSwallow = useCallback((itemId) => {
+    const socket = liveSocketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    try { socket.send(JSON.stringify({ type: 'swallow', itemId: String(itemId) })); } catch { /* best-effort relay */ }
+  }, []);
+
+  useEffect(() => {
+    const shouldConnect = Boolean(
+      WORMHOLE_REALTIME_URL && realtimeTargetMatchId && walletConnected && liveWalletAddress
+      && ['menu', 'lobby', 'game'].includes(screen)
+    );
+    if (!shouldConnect) {
+      if (liveSocketRef.current) {
+        try { liveSocketRef.current.close(1000, 'No active preview room'); } catch { /* already closed */ }
+        liveSocketRef.current = null;
+      }
+      livePlayersRef.current = {};
+      remoteSwallowEventsRef.current = [];
+      localSwallowAcksRef.current = [];
+      setLiveCompetitors([]);
+      setRealtimeStatus(WORMHOLE_REALTIME_URL ? 'waiting' : 'not-configured');
+      return undefined;
+    }
+
+    let cancelled = false;
+    let reconnectTimer = null;
+    let profileHeartbeat = null;
+    let socket;
+    try {
+      const endpoint = new URL(WORMHOLE_REALTIME_URL);
+      if (endpoint.protocol === 'https:') endpoint.protocol = 'wss:';
+      if (endpoint.protocol === 'http:') endpoint.protocol = 'ws:';
+      if (!['wss:', 'ws:'].includes(endpoint.protocol)) throw new Error('Use a ws:// or wss:// realtime URL.');
+      endpoint.searchParams.set('matchId', String(realtimeTargetMatchId));
+      endpoint.searchParams.set('wallet', String(liveWalletAddress));
+      socket = new WebSocket(endpoint.toString());
+    } catch (error) {
+      setRealtimeStatus('error');
+      setChainError(`Invalid Wormhole real-time URL: ${String(error?.message || error)}`);
+      return undefined;
+    }
+
+    liveSocketRef.current = socket;
+    setRealtimeStatus('connecting');
+    const publishPlayers = () => setLiveCompetitors(Object.values(livePlayersRef.current));
+    const sendProfile = () => {
+      if (socket.readyState !== WebSocket.OPEN) return;
+      try {
+        socket.send(JSON.stringify({
+          type: 'profile',
+          name: String(playerName.trim() || 'Player').slice(0, 18),
+          color: customization.color,
+        }));
+      } catch { /* socket may be closing */ }
+    };
+
+    socket.onopen = () => {
+      if (cancelled) return;
+      setRealtimeStatus('connected');
+      sendProfile();
+      profileHeartbeat = window.setInterval(sendProfile, 5000);
+    };
+
+    socket.onmessage = (event) => {
+      if (cancelled) return;
+      let message;
+      try { message = JSON.parse(event.data); } catch { return; }
+      if (message.type === 'snapshot') {
+        const map = {};
+        for (const player of Array.isArray(message.players) ? message.players : []) {
+          if (!player?.wallet || sameAddress(player.wallet, liveWalletAddress)) continue;
+          map[String(player.wallet).toLowerCase()] = {
+            ...player,
+            _receivedAt: performance.now(),
+            _velocityX: 0,
+            _velocityZ: 0,
+          };
+        }
+        livePlayersRef.current = map;
+        for (const itemId of Array.isArray(message.swallowedItemIds) ? message.swallowedItemIds : []) {
+          remoteSwallowEventsRef.current.push({ itemId: String(itemId), wallet: '', silent: true });
+        }
+        publishPlayers();
+      } else if ((message.type === 'profile' || message.type === 'state') && message.player?.wallet) {
+        const wallet = String(message.player.wallet).toLowerCase();
+        if (wallet !== String(liveWalletAddress).toLowerCase()) {
+          const previous = livePlayersRef.current[wallet];
+          const hadPosition = Number.isFinite(Number(previous?.x)) && Number.isFinite(Number(previous?.z));
+          const hasPosition = Number.isFinite(Number(message.player.x)) && Number.isFinite(Number(message.player.z));
+          const receivedAt = performance.now();
+          let velocityX = Number(previous?._velocityX || 0);
+          let velocityZ = Number(previous?._velocityZ || 0);
+          if (hasPosition) {
+            const elapsed = (receivedAt - Number(previous?._receivedAt || 0)) / 1000;
+            const deltaX = hadPosition ? Number(message.player.x) - Number(previous.x) : 0;
+            const deltaZ = hadPosition ? Number(message.player.z) - Number(previous.z) : 0;
+            const distance = Math.hypot(deltaX, deltaZ);
+            if (elapsed >= 0.025 && elapsed <= 0.35 && distance <= 8) {
+              velocityX = THREE.MathUtils.clamp(deltaX / elapsed, -14, 14);
+              velocityZ = THREE.MathUtils.clamp(deltaZ / elapsed, -14, 14);
+            } else if (distance > 8 || elapsed > 0.35) {
+              velocityX = 0;
+              velocityZ = 0;
+            }
+          }
+          livePlayersRef.current[wallet] = {
+            ...previous,
+            ...message.player,
+            ...(hasPosition ? { _receivedAt: receivedAt, _velocityX: velocityX, _velocityZ: velocityZ } : {}),
+          };
+          if (!previous || previous.name !== message.player.name || (!hadPosition && hasPosition) || message.type === 'profile') publishPlayers();
+        }
+      } else if (message.type === 'presence' && message.action === 'left' && message.wallet) {
+        delete livePlayersRef.current[String(message.wallet).toLowerCase()];
+        publishPlayers();
+      } else if (message.type === 'swallow' && message.wallet && !sameAddress(message.wallet, liveWalletAddress)) {
+        remoteSwallowEventsRef.current.push({ itemId: String(message.itemId), wallet: String(message.wallet).toLowerCase() });
+      } else if (message.type === 'swallow_result') {
+        localSwallowAcksRef.current.push({ itemId: String(message.itemId), accepted: message.accepted === true });
+      }
+    };
+
+    socket.onerror = () => { if (!cancelled) setRealtimeStatus('error'); };
+    socket.onclose = () => {
+      if (profileHeartbeat !== null) window.clearInterval(profileHeartbeat);
+      if (!cancelled) {
+        setRealtimeStatus('disconnected');
+        reconnectTimer = window.setTimeout(() => setRealtimeReconnectTick((tick) => tick + 1), 2000);
+      }
+      if (liveSocketRef.current === socket) liveSocketRef.current = null;
+    };
+    return () => {
+      cancelled = true;
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      if (profileHeartbeat !== null) window.clearInterval(profileHeartbeat);
+      try { socket.close(1000, 'Room or screen changed'); } catch { /* already closed */ }
+      if (liveSocketRef.current === socket) liveSocketRef.current = null;
+    };
+  }, [screen, realtimeTargetMatchId, walletConnected, liveWalletAddress, realtimeReconnectTick, playerName, customization.color]);
+
+  useEffect(() => {
+    if (realtimeStatus === 'connected') sendArenaProfile();
+  }, [sendArenaProfile, realtimeStatus]);
+
+  useEffect(() => {
+    if (screen !== 'menu' || !contractConfigured) return undefined;
+    void refreshArenaRooms();
+    const timer = window.setInterval(() => { void refreshArenaRooms(); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [screen, contractConfigured, refreshArenaRooms]);
+
+  useEffect(() => {
+    if (screen !== 'menu') return undefined;
+    const tick = () => setRoomClockNowMs(Date.now());
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [screen]);
 
   const startPractice = useCallback(async () => {
     // A saved payment must never block a manual retry. We first read the on-chain credit
@@ -2305,8 +3389,14 @@ export default function WormholeCity({
     if (!walletConnected) { openConnect(); setMessage('Connect your wallet and press Join Lobby again.'); return; }
     setMessage(`Approve ${chainPolicy.entryFeeASE} ASE to join the shared lobby…`);
     try {
+      const openLobbyBeforeEntry = await readChain('getOpenLobby').catch(() => null);
+      let anticipatedMatchId = String(openLobbyBeforeEntry?.id || '');
+      if (!/^[1-9][0-9]*$/.test(anticipatedMatchId)) {
+        const latestBeforeEntry = Number(await readChain('getLatestMatchId').catch(() => 0)) || 0;
+        anticipatedMatchId = String(Math.max(0, Math.trunc(latestBeforeEntry)) + 1);
+      }
       const { receipt } = await sendChainTransaction('joinMatch', [], String(chainPolicy.entryFeeWei || toWei(LOBBY_ENTRY_ASE)));
-      const resolved = await resolveJoinedMatchId(receipt);
+      const resolved = await resolveJoinedMatchId(receipt, anticipatedMatchId);
       const id = String(resolved.id);
       const match = resolved.match;
       setActiveChainMatchId(id);
@@ -2327,7 +3417,7 @@ export default function WormholeCity({
     } catch (error) {
       setMessage('Your lobby entry is still updating. Please wait a moment before trying again.');
     }
-  }, [currentMatchNeedsResolution, chainReady, chainStatus, chainPolicy, walletConnected, openConnect, sendChainTransaction, resolveJoinedMatchId, walletMatchStorageKey, resetInputs, refreshChainProfile, pendingPracticePayment]);
+  }, [currentMatchNeedsResolution, chainReady, chainStatus, chainPolicy, walletConnected, openConnect, sendChainTransaction, resolveJoinedMatchId, walletMatchStorageKey, resetInputs, refreshChainProfile, pendingPracticePayment, readChain]);
 
   const submitOnchainScore = useCallback(async () => {
     const id = String(activeChainMatchId || '');
@@ -2338,7 +3428,7 @@ export default function WormholeCity({
     setChainError('');
     try {
       // v7 is explicitly claimed-score/testnet mode: proof is accepted but not validated by this contract.
-      await sendChainTransaction('submitScore', [id, String(Math.max(0, Math.min(1000000, Math.trunc(Number(hud.score) || 0)))), ''], '0');
+      await sendChainTransaction('submitScore', [id, String(Math.max(0, Math.min(1000000, Math.trunc(Number(hud.score) || 0)))), String(playerName.trim() || 'Player').slice(0, 18)], '0');
       setScoreSubmitStatus('submitted');
       setMessage(`Score ${Math.max(0, Math.trunc(Number(hud.score) || 0)).toLocaleString()} submitted for match #${id}. Waiting for the result.`);
       try { window.localStorage.removeItem(`${MATCH_SCORE_STORAGE_PREFIX}${id}:${String(liveWalletAddress).toLowerCase()}`); } catch { /* storage is optional */ }
@@ -2569,12 +3659,22 @@ export default function WormholeCity({
   }, [roundMode, activeChainMatchId, liveWalletAddress, hud.score, hud.swallowed, hud.radius]);
 
   const returnToMenu = useCallback(() => {
-    if (roundMode === 'lobby-chain' && activeChainMatchId && chainPhase === 'lobby') {
+    if (roundMode === 'lobby-chain' && activeChainMatchId
+      && (chainPhase === 'lobby'
+        || (chainPhase === 'settled' && (claimStatus === 'claimed' || ownPayoutWei <= 0n))
+        || (chainPhase === 'refunding' && claimStatus === 'claimed'))) {
+      // Keep the result/refund poller from reopening a match after the player
+      // explicitly returns to the menu. A claimed payout is final for this session.
       dismissedChainMatchRef.current = String(activeChainMatchId);
       try { window.sessionStorage.setItem(dismissedMatchStorageKey, String(activeChainMatchId)); } catch { /* session storage is optional */ }
     }
     if (roundMode === 'lobby-chain' && playing && chainPhase === 'playing') {
       setMessage('Your paid competitive match is in progress. Stay in this tab until the shared two-minute timer ends; the lobby cannot be paused.');
+      return;
+    }
+    if (roundMode === 'lobby-chain' && showScoreSubmissionPanel
+      && !walletHasSubmittedScore && scoreSubmitStatus !== 'submitted' && submissionSecondsRemaining > 0) {
+      setMessage(`FINAL SCORE NOT SUBMITTED. Submit it before the ${formatTime(submissionSecondsRemaining)} deadline. Leaving now would forfeit your score from this match.`);
       return;
     }
     // After a refund is claimed, clear the active match state as well as its saved
@@ -2596,7 +3696,16 @@ export default function WormholeCity({
     setInfoPanel('');
     setSpeedBoostActive(false);
     resetInputs();
-  }, [resetInputs, roundMode, playing, chainPhase, claimStatus, walletMatchStorageKey, activeChainMatchId, liveWalletAddress, dismissedMatchStorageKey]);
+  }, [resetInputs, roundMode, playing, chainPhase, claimStatus, ownPayoutWei, walletMatchStorageKey, activeChainMatchId, liveWalletAddress, dismissedMatchStorageKey, walletHasSubmittedScore, scoreSubmitStatus, submissionSecondsRemaining, showScoreSubmissionPanel]);
+
+  const exitCompetitiveMatch = useCallback(() => {
+    if (roundMode === 'lobby-chain' && chainPhase === 'submitting'
+      && !walletHasSubmittedScore && scoreSubmitStatus !== 'submitted' && submissionSecondsRemaining > 0) {
+      setMessage(`Submit your final score first. ${formatTime(submissionSecondsRemaining)} remain; leaving now would exclude your score.`);
+      return;
+    }
+    onExit();
+  }, [roundMode, showScoreSubmissionPanel, walletHasSubmittedScore, scoreSubmitStatus, submissionSecondsRemaining, onExit]);
 
   const handleMouseMove = useCallback((event) => {
     if (!isPlaying || (event.pointerType && event.pointerType !== 'mouse')) return;
@@ -2636,6 +3745,12 @@ export default function WormholeCity({
     touchInputRef.current = { active: false, x: 0, z: 0 };
     setJoystick({ x: 0, y: 0 });
   }, []);
+
+  const selectZoomOptic = (level) => {
+    if (![2, 4, 8].includes(Number(level))) return;
+    setZoomOptic(Number(level));
+    setMessage(`${level}× tactical optic selected for preview testing. No payment taken.`);
+  };
 
   const buyOnchainBoost = async () => {
     if (!chainReady) { setChainError('The game is still preparing. No payment was taken. Please try again shortly.'); return; }
@@ -2724,9 +3839,9 @@ export default function WormholeCity({
     <div className="wormhole-game wh-root">
       <style>{SHOP_STYLES}</style>
       <div className={`wh-chain-state ${chainStatus === 'ready' ? 'is-ready' : chainStatus === 'paused' ? 'is-warning' : 'is-error'}`}>
-        <strong>{chainStatus === 'ready' ? 'WORMHOLE CITY READY' : chainStatus === 'paused' ? 'GAME TEMPORARILY PAUSED' : chainStatus === 'checking' ? 'PREPARING YOUR GAME…' : 'RECONNECTING TO WORMHOLE CITY…'}</strong>
-        <span>{chainStatus === 'ready' ? `Practice ${chainPolicy?.practiceFeeASE} ASE · arena ${chainPolicy?.entryFeeASE} ASE · minimum ${chainPolicy?.minimumPlayers} players` : chainStatus === 'paused' ? 'New entries are unavailable right now.' : 'Checking game status…'}</span>
-        <span>{walletConnected && liveWalletAddress ? `Wallet connected · ${shortAddress(liveWalletAddress)}` : 'Connect your wallet to play'}</span>
+        <strong>{chainStatus === 'ready' ? 'WORMHOLE CITY READY' : chainStatus === 'paused' ? 'GAME TEMPORARILY PAUSED' : chainStatus === 'checking' ? 'PREPARING YOUR GAME…' : chainStatus === 'policy-mismatch' ? 'CONTRACT UPDATE REQUIRED' : 'RECONNECTING TO WORMHOLE CITY…'}</strong>
+        <span>{chainStatus === 'ready' ? `Practice ${chainPolicy?.practiceFeeASE} ASE · arena ${chainPolicy?.entryFeeASE} ASE · minimum ${chainPolicy?.minimumPlayers} players` : chainStatus === 'paused' ? 'New entries are unavailable right now.' : chainStatus === 'policy-mismatch' ? (Number(chainPolicy?.submitSeconds) !== SCORE_SUBMISSION_SECONDS ? 'The deployed contract score-submission window does not match this build. Keep the game closed until the team-approved contract and matching frontend settings have been verified.' : 'The deployed contract rules do not match this preview.') : 'Checking game status…'}</span>
+        <span>{walletConnected && liveWalletAddress ? `Wallet connected · ${playerName.trim() || 'Player'}` : 'Connect your wallet to play'}</span>
       </div>
       {chainError && !pendingPracticePayment && <div className="wh-chain-error wh-global-chain-error" role="alert"><span>{playerFacingError(chainError)}</span><button type="button" onClick={() => setChainError('')}>DISMISS</button></div>}
       {screen === 'game' ? (
@@ -2746,6 +3861,25 @@ export default function WormholeCity({
         <div className="wormhole-stat"><span>SWALLOWED</span><strong>{hud.swallowed}</strong></div>
         <div className="wormhole-stat"><span>SIZE</span><strong>{hud.radius.toFixed(2)}x</strong></div>
       </div>}
+
+      {screen === 'game' && roundMode === 'lobby-chain' && <section className="wh-arena-live-roster" aria-label="Competitors in this match">
+        <div className="wh-arena-live-roster-head">
+          <strong>PLAYERS IN THIS ARENA</strong>
+          <span>{chainPlayers.length} / {Number(chainPolicy?.maximumPlayers || 16)}</span>
+        </div>
+        <div className="wh-arena-live-roster-list">
+          {chainPlayers.map((address, index) => {
+            const local = sameAddress(address, liveWalletAddress);
+            const profile = liveCompetitors.find((player) => sameAddress(player.wallet, address));
+            return <div className={`wh-arena-live-player${local ? ' is-local' : profile ? ' is-live' : ''}`} key={address}>
+              <span className="wh-arena-live-player-dot" />
+              <span className="wh-arena-live-player-name">{local ? (playerName.trim() || 'You') : (profile?.name || 'Connecting…')}</span>
+              <b>{local ? 'YOU' : profile ? 'LIVE' : 'JOINED'}</b>
+            </div>;
+          })}
+        </div>
+        <small>{realtimeStatus === 'connected' ? 'LIVE MULTIPLAYER SYNC' : realtimeStatus === 'not-configured' ? 'REAL-TIME SERVICE NOT CONFIGURED' : realtimeStatus === 'error' || realtimeStatus === 'disconnected' ? 'RECONNECTING TO LIVE ARENA…' : 'CONNECTING TO LIVE ARENA…'}</small>
+      </section>}
 
       {screen === 'game' && roundMode === 'practice' && <div className="wh-practice-board" aria-label="Practice standings">
         <div className="wh-practice-board-title">PRACTICE STANDINGS <span>LOCAL TRAINING BOTS</span></div>
@@ -2770,7 +3904,11 @@ export default function WormholeCity({
           <div className="wh-player-slots" aria-label="Arena players">
             <div className="wh-player-slots-head"><strong>PLAYERS IN LOBBY</strong><span>{chainPlayers.length} / {Number(chainPolicy?.maximumPlayers || 16)} joined · {Number(chainMatch?.minP || chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS)} minimum</span></div>
             <div className="wh-player-slot-list">
-              {chainPlayers.slice(0, 16).map((address, index) => <div className={`wh-player-slot${sameAddress(address, liveWalletAddress) ? ' is-local' : ''}`} key={`${address}-${index}`}><span className="wh-slot-dot" />{sameAddress(address, liveWalletAddress) ? (playerName.trim() || 'You') : shortAddress(address)}<b>{sameAddress(address, liveWalletAddress) ? 'YOU' : 'PLAYER JOINED'}</b></div>)}
+              {chainPlayers.slice(0, 16).map((address, index) => {
+                const local = sameAddress(address, liveWalletAddress);
+                const profile = liveCompetitors.find((player) => sameAddress(player.wallet, address));
+                return <div className={`wh-player-slot${local ? ' is-local' : ''}`} key={`${address}-${index}`}><span className="wh-slot-dot" />{local ? (playerName.trim() || 'You') : (profile?.name || 'Connecting…')}<b>{local ? 'YOU' : profile ? 'JOINED' : 'SYNCING NAME'}</b></div>;
+              })}
               {Array.from({ length: Math.max(0, Number(chainMatch?.minP || chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS) - chainPlayers.length) }, (_, index) => <div className="wh-player-slot is-waiting" key={`waiting-${index}`}><span className="wh-slot-dot" />Waiting for player {chainPlayers.length + index + 1}<b>MINIMUM REQUIRED</b></div>)}
             </div>
             <p>{lobbyStatus}</p>
@@ -2795,8 +3933,21 @@ export default function WormholeCity({
       </div>}
 
       <div className="wormhole-viewport wh-main-viewport" onPointerMove={handleMouseMove} onPointerLeave={stopMouse}>
+        {screen === 'game' && <div className="wh-optics-control" aria-label="Tactical zoom optics">
+          <span className="wh-optics-label">OPTICS</span>
+          <button type="button" className={`wh-sound-button${soundEnabled ? ' is-active' : ''}`} onClick={toggleGameSound} aria-pressed={soundEnabled} title={soundEnabled ? 'Turn game sounds off' : 'Turn game sounds on'}>
+            <strong>♪</strong><small>SOUND {soundEnabled ? 'ON' : 'OFF'}</small>
+          </button>
+          {ZOOM_OPTIC_OPTIONS.map((option) => {
+            const owned = ownedZoomOptics.includes(option.level);
+            const locked = option.level > 2 && !owned;
+            return <button key={option.level} type="button" className={`wh-optic-button${zoomOptic === option.level ? ' is-active' : ''}${locked ? ' is-locked' : ''}`} onClick={() => selectZoomOptic(option.level)} disabled={locked && !chainOpticsSupported} title={locked ? `${option.price} ASE · V12 optic contract support required` : `${option.level}× tactical view`}>
+              <strong>{option.level}×</strong><small>{option.price === 0 ? 'FREE' : owned ? 'OWNED' : `${option.price} ASE`}</small>
+            </button>;
+          })}
+        </div>}
         <Canvas
-          camera={{ position: [0, 13, 10.5], fov: 42, near: 0.1, far: 240 }}
+          camera={{ position: [0, 26, 21], fov: 42, near: 0.1, far: 520 }}
           dpr={graphicsQuality === 'High' ? [1, 1.12] : graphicsQuality === 'Medium' ? 0.9 : 0.68}
           gl={{ antialias: graphicsQuality === 'High', powerPreference: 'high-performance', alpha: false }}
           shadows={graphicsQuality === 'High'}
@@ -2810,9 +3961,13 @@ export default function WormholeCity({
         >
           <Suspense fallback={null}>
             <RendererQuality quality={graphicsQuality} />
+            <AdaptiveRenderScale quality={graphicsQuality} />
             <Arena
               key={resetToken}
               resetToken={resetToken}
+              worldSeed={roundMode === 'lobby-chain' ? (Number(activeChainMatchId) || 1) : resetToken}
+              spawnX={competitiveSpawnX}
+              spawnZ={competitiveSpawnZ}
               playing={isPlaying}
               onStats={updateStats}
               onMessage={updateMessage}
@@ -2822,6 +3977,14 @@ export default function WormholeCity({
               speedBoostActive={speedBoostActive}
               showBots={roundMode === 'practice'}
               graphicsQuality={graphicsQuality}
+              zoomOptic={zoomOptic}
+              onNetworkState={sendArenaState}
+              onSwallow={sendArenaSwallow}
+              remoteSwallowEventsRef={remoteSwallowEventsRef}
+              localSwallowAcksRef={localSwallowAcksRef}
+              livePlayers={liveCompetitors}
+              livePlayersRef={livePlayersRef}
+              localWalletAddress={liveWalletAddress}
             />
           </Suspense>
         </Canvas>
@@ -2835,13 +3998,45 @@ export default function WormholeCity({
             <input id="wh-player-name" className="wh-player-input" maxLength={18} value={playerName} onChange={(event) => setPlayerName(event.target.value)} placeholder="Enter a name" />
             <div className="wh-menu-actions">
               <button type="button" className="wh-menu-primary" disabled={!chainReady || chainBusy || currentMatchNeedsResolution} onClick={startPractice}>{chainBusy ? 'WAITING FOR WALLET…' : (pendingPracticePayment || chainPractice?.active === true || Number(chainPractice?.availableCredits ?? chainPractice?.credits ?? 0) > 0) ? 'RESUME PRACTICE' : `PLAY PRACTICE · ${chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE`} <span aria-hidden="true">→</span></button>
-              <button type="button" className="wh-menu-secondary" disabled={LOBBY_MAINTENANCE || !chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment)} onClick={joinLobby}>{LOBBY_MAINTENANCE ? 'LOBBY ON MAINTENANCE' : `JOIN LOBBY · ${chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE`}</button>
+              <button type="button" className="wh-menu-secondary" disabled={LOBBY_MAINTENANCE || !chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment)} onClick={joinLobby}>{LOBBY_MAINTENANCE ? 'LOBBY ON MAINTENANCE' : `JOIN PREVIEW LOBBY · ${chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE`}</button>
               <button type="button" className="wh-menu-secondary" onClick={() => setShopOpen(true)}>SHOP &amp; INVENTORY</button>
               {activeChainMatchId && ['lobby', 'playing', 'submitting', 'refunding', 'settled'].includes(chainPhase) && <button type="button" className="wh-menu-secondary" onClick={resumeActiveChainMatch}>RESUME MATCH #{activeChainMatchId}</button>}
               {!contractConfigured && <button type="button" className="wh-menu-secondary" onClick={beginLocalPreviewOnly}>FREE LOCAL MOVEMENT TEST · NO ASE</button>}
             </div>
-            {pendingPracticePayment && <p className="wh-payment-status" role="status">{walletConnected && liveWalletAddress && sameAddress(pendingPracticePayment.address, liveWalletAddress) ? 'Your previous practice payment is being checked. If its credit is available, select RESUME PRACTICE to approve the zero-ASE session start. No new payment will be taken.' : `Reconnect ${shortAddress(pendingPracticePayment.address)} to resume your practice. No new payment is needed.`}</p>}
-            <div className="wh-entry-notice"><strong>HOW TO PLAY</strong><span>Practice: {chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE · 2-minute round · no prize. Your best score is saved on this device.</span><span>Arena: <strong>LOBBY ON MAINTENANCE</strong> · competitive entries are disabled while V12 is being prepared. No lobby payment will be taken.</span><span>Existing match participants can still resume their match or claim an available refund.</span></div>
+            {pendingPracticePayment && <p className="wh-payment-status" role="status">{walletConnected && liveWalletAddress && sameAddress(pendingPracticePayment.address, liveWalletAddress) ? 'Your previous practice payment is being checked. If its credit is available, select RESUME PRACTICE to approve the zero-ASE session start. No new payment will be taken.' : 'Reconnect the wallet used for your pending practice entry. No new payment is needed.'}</p>}
+            <section className="wh-room-browser" aria-label="Live Wormhole City arena rooms">
+              <div className="wh-room-browser-head">
+                <div><small>LIVE MATCHMAKING</small><h3>ARENA ROOM</h3><p>Join the waiting lobby. Once its countdown ends, another lobby can open while that match is playing.</p></div>
+                <button type="button" onClick={() => void refreshArenaRooms()} disabled={arenaRoomsStatus === 'checking'}>↻ REFRESH</button>
+              </div>
+              {arenaRoomsStatus === 'error' && arenaRooms.length === 0 ? (
+                <p className="wh-room-browser-empty">Could not load the open arena. Check your connection and refresh.</p>
+              ) : arenaRooms.length === 0 ? (
+                <p className="wh-room-browser-empty">{arenaRoomsStatus === 'checking' ? 'Checking the live arena…' : 'No open arena yet. Join to create the next shared room.'}</p>
+              ) : arenaRooms.map((room) => {
+                const seconds = Math.max(0, Math.ceil(Number(room.lobbyEndsAt || 0) - roomClockNowMs / 1000));
+                return <article className="wh-room-card is-open" key={room.id}>
+                  <div className="wh-room-card-top"><div><strong>OPEN ARENA</strong><span className="wh-room-state is-waiting">WAITING FOR PLAYERS</span></div><b>STARTS IN {formatTime(seconds)}</b></div>
+                  <div className="wh-room-facts">
+                    <div><small>PLAYERS</small><strong>{room.players.length}/16</strong></div>
+                    <div><small>ENTRY</small><strong>{chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE</strong></div>
+                    <div><small>MINIMUM</small><strong>{room.minPlayers} players</strong></div>
+                  </div>
+                  <div className="wh-room-players">
+                    {room.players.map((address) => {
+                      const local = sameAddress(address, liveWalletAddress);
+                      const profile = liveCompetitors.find((player) => sameAddress(player.wallet, address));
+                      return <span key={address}>{local ? (playerName.trim() || 'You') : (profile?.name || 'Connecting…')}</span>;
+                    })}
+                  </div>
+                  <button type="button" className="wh-room-join" disabled={!chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment) || !room.isOpenLobby || room.players.length >= Number(chainPolicy?.maximumPlayers || 16)} onClick={joinLobby}>
+                    {room.players.length >= Number(chainPolicy?.maximumPlayers || 16) ? 'ROOM FULL' : walletConnected ? `JOIN THIS ROOM · ${chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE` : 'CONNECT WALLET TO JOIN'}
+                  </button>
+                </article>;
+              })}
+              <p className="wh-room-browser-note">Only one waiting lobby is open at a time. When its countdown ends, that match keeps running and a fresh lobby can open. Each wallet must resolve its own active match before entering another.</p>
+            </section>
+            <div className="wh-entry-notice"><strong>PREVIEW TESTING</strong><span>Practice: {chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE · 2-minute round · no prize. Your best score is saved on this device.</span><span>Arena: <strong>PREVIEW LOBBY OPEN</strong> · testnet competitive entries are enabled for this preview only. Entry fee: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE.</span><span>Zoom Optics: 2×, 4× and 8× are unlocked free for preview testing. No optic purchase payment will be taken.</span></div>
             <div className="wh-map-card">
               <div className="wh-map-art"><img src="/cartoon-town-map.webp" alt="Cartoon Town map preview" loading="eager" /><span>MAP 01</span></div>
               <div className="wh-map-meta"><strong>Cartoon Town · Tree-Lined Coast</strong><small>Colourful city blocks · tree-lined streets · pocket parks<br />Coastal map · 2-minute rounds · 4 practice rivals</small></div>
@@ -2861,28 +4056,38 @@ export default function WormholeCity({
             <div className="wh-eyebrow">CARTOON TOWN · {roundMode === 'practice' ? 'PRACTICE ROUND' : roundMode === 'lobby-chain' ? `ARENA MATCH #${activeChainMatchId || '—'}` : 'LOCAL ARENA PREVIEW'}</div>
             <h2>ROUND COMPLETE</h2>
             <div className="wh-final-score"><span>YOUR FINAL SCORE</span><strong>{hud.score.toLocaleString()}</strong><small>{hud.swallowed} OBJECTS SWALLOWED</small></div>
-            <p>{playerName.trim() || 'Player'}, {roundMode === 'practice' ? `your ${PRACTICE_ENTRY_ASE} ASE practice entry is complete. Your best score is ${Math.max(currentPracticeBest, hud.score).toLocaleString()} and is saved on this device.` : roundMode === 'lobby-chain' ? 'Your arena score has been submitted. Check the match status below for the result and prize amount.' : 'This was a free local arena preview. No payment was taken.'}</p>
+            <p>{playerName.trim() || 'Player'}, {roundMode === 'practice' ? `your ${PRACTICE_ENTRY_ASE} ASE practice entry is complete. Your best score is ${Math.max(currentPracticeBest, hud.score).toLocaleString()} and is saved on this device.` : roundMode === 'lobby-chain' ? (walletHasSubmittedScore || scoreSubmitStatus === 'submitted' ? 'Your arena score is submitted. Check the on-chain match result and prize amount below.' : showScoreSubmissionPanel ? `Your match has ended. Submit your final score before the ${formatTime(submissionSecondsRemaining)} on-chain deadline.` : chainPhase === 'settled' ? 'The match has been finalized. Check the on-chain result below.' : 'Your match is finishing. Checking the on-chain score submission window…') : 'This was a free local arena preview. No payment was taken.'}</p>
             {roundMode === 'practice' && <div className="wh-end-standings">{[{ id: 'player', name: playerName.trim() || 'You', score: hud.score }, ...(hud.bots || [])].sort((a, b) => b.score - a.score).map((entry, index) => <div key={entry.id}><span>{index + 1}. {entry.name}{entry.id === 'player' ? ' (YOU)' : ''}</span><strong>{entry.score}</strong></div>)}</div>}
             {roundMode === 'lobby-chain' && <div className="wh-onchain-result-panel">
               <div className="wh-weekly-panel-head"><div><small>MATCH RESULT</small><h3>{chainPhase === 'settled' ? 'WINNER DETERMINED' : chainPhase === 'refunding' ? 'ENTRY REFUND AVAILABLE' : chainPhase === 'submitting' ? 'WAITING FOR SCORES' : 'SUBMISSION STATUS'}</h3></div><span>MATCH #{activeChainMatchId || '—'}</span></div>
+              {showScoreSubmissionPanel && <div className="wh-score-deadline" role="status" aria-live="polite">
+                <div className="wh-score-deadline-head"><span>FINAL SCORE DEADLINE</span><strong>{formatTime(submissionSecondsRemaining)}</strong></div>
+                <p>{walletHasSubmittedScore || scoreSubmitStatus === 'submitted'
+                  ? 'Your score is recorded. The result finalizes when every entrant submits or this timer expires.'
+                  : 'Submit your final score now. Your score is only counted after the on-chain submission confirms.'}</p>
+                <small>When time expires, the highest submitted score wins the 50% prize. Entrants who did not submit are excluded. If nobody submits, the contract makes entry refunds available.</small>
+              </div>}
               {chainPhase === 'settled' ? <>
-                <div className="wh-chain-winner"><span>MATCH WINNER</span><strong>{isChainWinner ? `${playerName.trim() || 'You'} (YOU)` : shortAddress(chainMatch?.winner)}</strong></div>
+                <div className="wh-chain-winner"><span>MATCH WINNER</span><strong>{isChainWinner ? `${playerName.trim() || 'You'} (YOU)` : (Object.entries(chainMatch?.runs || {}).find(([wallet]) => sameAddress(wallet, chainMatch?.winner))?.[1]?.n || 'Winner')}</strong></div>
                 <div className="wh-pool-example"><div><span>Total lobby pool</span><b>{chainMatch?.totalPotASE || '0'} ASE</b></div><div><span>Winner prize (50%)</span><b>{chainMatch?.prizeASE || '0'} ASE</b></div><div><span>Treasury share (50%)</span><b>{chainMatch?.houseASE || '0'} ASE</b></div><div><span>Scores submitted</span><b>{Number(chainMatch?.submitted || Object.keys(chainMatch?.runs || {}).length)}/{chainPlayers.length}</b></div></div>
-                <div className="wh-match-score-list"><div className="wh-match-score-heading">MATCH SCORES</div>{Object.entries(chainMatch?.runs || {}).sort((a, b) => Number(b[1]?.s ?? b[1]?.score ?? 0) - Number(a[1]?.s ?? a[1]?.score ?? 0)).map(([address, record], index) => <div className={sameAddress(address, chainMatch?.winner) ? 'is-match-winner' : ''} key={address}><span>{index + 1}. {sameAddress(address, liveWalletAddress) ? `${playerName.trim() || 'You'} (YOU)` : shortAddress(address)}</span><strong>{Number(record?.s ?? record?.score ?? 0).toLocaleString()}</strong></div>)}</div>
-                {isChainWinner && ownPayoutWei > 0n && claimStatus !== 'claimed' ? <button type="button" className="wh-claim-prize-button" disabled={chainBusy || !chainContractReady} onClick={claimOnchainPrize}>{claimStatus === 'claiming' ? 'CLAIMING PRIZE…' : `CLAIM PRIZE · ${chainMatch?.prizeASE || Number(ownPayoutWei) / Number(WEI_PER_ASE)} ASE`}</button> : isChainWinner ? <p className="wh-lobby-preview-note">Your prize has already been claimed, or no payout is due to this wallet.</p> : <p className="wh-lobby-preview-note">This wallet did not win this match.</p>}
+                <div className="wh-match-score-list"><div className="wh-match-score-heading">MATCH SCORES</div>{Object.entries(chainMatch?.runs || {}).sort((a, b) => Number(b[1]?.s ?? b[1]?.score ?? 0) - Number(a[1]?.s ?? a[1]?.score ?? 0)).map(([address, record], index) => <div className={sameAddress(address, chainMatch?.winner) ? 'is-match-winner' : ''} key={address}><span>{index + 1}. {sameAddress(address, liveWalletAddress) ? `${playerName.trim() || 'You'} (YOU)` : (String(record?.n || '').trim() || 'Player')}</span><strong>{Number(record?.s ?? record?.score ?? 0).toLocaleString()}</strong></div>)}</div>
+                {isChainWinner && ownPayoutWei > 0n && claimStatus !== 'claimed' ? <button type="button" className="wh-claim-prize-button" disabled={chainBusy || !chainContractReady} onClick={claimOnchainPrize}>{claimStatus === 'claiming' ? 'CLAIMING PRIZE…' : `CLAIM PRIZE · ${chainMatch?.prizeASE || Number(ownPayoutWei) / Number(WEI_PER_ASE)} ASE`}</button> : isChainWinner ? <p className="wh-lobby-preview-note">Your prize has already been claimed, or no payout is due to this wallet.</p> : walletHasSubmittedScore ? <p className="wh-lobby-preview-note">Your score was submitted, but another entrant recorded the winning score.</p> : <p className="wh-lobby-preview-note">This wallet did not submit a score before the deadline, so it was excluded from the final ranking.</p>}
                 
               </> : chainPhase === 'refunding' ? <>
                 <p>There weren’t enough players or the match could not be completed. Eligible players can claim their entry refund below.</p>
                 <button type="button" className="wh-claim-prize-button" disabled={chainBusy || ownPayoutWei <= 0n || !isChainParticipant || !chainContractReady} onClick={claimOnchainPrize}>{claimStatus === 'claiming' ? 'CLAIMING REFUND…' : claimStatus === 'claimed' ? 'REFUND CLAIMED' : ownPayoutWei > 0n ? 'CLAIM ENTRY REFUND' : 'NO REFUND OWED'}</button>
               </> : <>
-                <p>{scoreSubmitStatus === 'submitted' ? 'Your score has been submitted. The result will appear after the players finish submitting their scores.' : 'Your two-minute match has ended. Submit your score before the round closes.'}</p>
-                {scoreSubmitStatus !== 'submitted' && <button type="button" className="wh-claim-prize-button" disabled={chainBusy || !chainContractReady} onClick={submitOnchainScore}>{scoreSubmitStatus === 'submitting' ? 'SUBMITTING SCORE…' : scoreSubmitStatus === 'failed' ? 'RETRY SCORE SUBMISSION' : 'SUBMIT SCORE'}</button>}
+                <p>{walletHasSubmittedScore || scoreSubmitStatus === 'submitted'
+                  ? 'Your score is recorded on-chain. The result will finalize when every entrant submits or the submission timer expires.'
+                  : `Your match has ended. Submit your final score within ${formatTime(submissionSecondsRemaining)}. Do not leave before the transaction confirms.`}</p>
+                {!walletHasSubmittedScore && scoreSubmitStatus !== 'submitted' && submissionSecondsRemaining > 0 && <button type="button" className="wh-claim-prize-button" disabled={chainBusy || !chainContractReady || scoreSubmitStatus === 'submitting'} onClick={submitOnchainScore}>{scoreSubmitStatus === 'submitting' ? 'SUBMITTING SCORE…' : scoreSubmitStatus === 'failed' ? `RETRY SUBMISSION · ${formatTime(submissionSecondsRemaining)}` : `SUBMIT SCORE · ${formatTime(submissionSecondsRemaining)} LEFT`}</button>}
+                {!walletHasSubmittedScore && scoreSubmitStatus !== 'submitted' && submissionSecondsRemaining <= 0 && <p className="wh-lobby-preview-note">The submission deadline has expired. This wallet's score was not recorded and cannot be added to the result.</p>}
                 <div className="wh-weekly-entries"><div className="wh-weekly-entry"><span className="wh-weekly-rank">✓</span><span className="wh-weekly-name">Scores submitted</span><strong>{Number(chainMatch?.submitted || Object.keys(chainMatch?.runs || {}).length)}/{chainPlayers.length}</strong></div></div>
               </>}
             </div>}
             {roundMode === 'lobby-preview' && <div className="wh-lobby-preview-note">Local preview only. No payment was taken.</div>}
             {chainError && !pendingPracticePayment && <div className="wh-chain-error" role="alert">{playerFacingError(chainError)}</div>}
-            <div className="wormhole-end-actions"><button type="button" onClick={roundMode === 'practice' ? startPractice : returnToMenu}>{roundMode === 'practice' ? 'PLAY PRACTICE AGAIN · 5 ASE' : 'MAIN MENU'}</button><button type="button" onClick={returnToMenu}>MAIN MENU</button><button type="button" onClick={onExit}>BACK TO ASE-PLAY</button></div>
+            <div className="wormhole-end-actions">{roundMode === 'practice' && <button type="button" onClick={startPractice}>PLAY PRACTICE AGAIN · 5 ASE</button>}<button type="button" onClick={returnToMenu}>MAIN MENU</button><button type="button" onClick={exitCompetitiveMatch}>BACK TO ASE-PLAY</button></div>
           </div>
         </div>}
       </div>
@@ -2902,6 +4107,7 @@ export default function WormholeCity({
           <div className="wormhole-shop-header"><div className="wormhole-shop-title-wrap"><h3>City Shop</h3><div className="wormhole-shop-note">Your owned items and colours stay linked to your connected wallet.</div></div><button type="button" className="wormhole-shop-close" onClick={() => setShopOpen(false)} aria-label="Close shop">×</button></div>
           <div className="wh-inventory"><span>Speed boosts owned</span><strong>{customization.boosts}</strong></div>
           <div className="wormhole-shop-grid">
+            <div className="wormhole-shop-item"><div className="wormhole-shop-item-heading"><h4>Zoom Optics</h4><span className="wormhole-shop-price">PREVIEW TEST · ALL FREE</span></div><p>Expand your tactical view to spot useful targets earlier. Optics change camera visibility only; they do not change movement, swallowing range, size or score.</p><div className="wh-optic-shop-grid">{ZOOM_OPTIC_OPTIONS.map((option) => <button key={option.level} type="button" className={`wh-optic-shop-button${zoomOptic === option.level ? ' is-active' : ''}`} onClick={() => selectZoomOptic(option.level)}>{option.level}× · FREE{zoomOptic === option.level ? ' · ACTIVE' : ''}</button>)}</div><small className="wh-shop-contract-warning">All three optics are unlocked for this preview only. Selecting 4× or 8× does not send an ASE transaction. Paid optic purchases are not enabled.</small></div>
             <div className="wormhole-shop-item"><div className="wormhole-shop-item-heading"><h4>Speed Boost</h4><span className="wormhole-shop-price">10 ASE</span></div><p>Buy one boost, then activate it during a round for 2× movement speed for 30 seconds. Activation uses one owned boost.</p><button type="button" className="wormhole-shop-button" disabled={!chainReady || chainBusy || !chainBoostSupported || Boolean(pendingPracticePayment)} onClick={buyOnchainBoost}>{!chainBoostSupported ? 'BOOST UNAVAILABLE' : chainBusy ? 'WAITING FOR WALLET…' : 'BUY SPEED BOOST · 10 ASE'}</button><small className="wh-shop-contract-warning">{chainBoostSupported ? `${customization.boosts} boost${customization.boosts === 1 ? '' : 's'} owned · activate while playing` : 'Speed Boost is temporarily unavailable.'}</small></div>
             <div className="wormhole-shop-item"><div className="wormhole-shop-item-heading"><h4>Ring Colours</h4><span className="wormhole-shop-price">5 ASE each</span></div><p>Eight colours. Cyan is free; all other colours can be unlocked and equipped. Your chosen colour also tints the rim design.</p><div className="wh-colour-grid">{COLOR_OPTIONS.map((option) => { const owned = customization.ownedColors.includes(option.id); const active = customization.colorId === option.id; return <button key={option.id} type="button" className={`wh-colour-option${active ? ' active' : ''}`} onClick={() => selectColor(option)} title={`${option.name}${option.price === 0 ? ' · Free' : owned ? ' · Owned' : ' · Preview unlock for 5 ASE'}`}><span className="wh-colour-dot" style={{ '--swatch': option.color }} /><span>{option.name}</span><strong>{option.price === 0 ? 'FREE' : owned ? (active ? 'EQUIPPED' : 'OWNED') : '5 ASE'}</strong></button>; })}</div></div>
             <div className="wormhole-shop-item"><div className="wormhole-shop-item-heading"><h4>Rim Designs</h4><span className="wormhole-shop-price">5 ASE each</span></div><p>Decorative details only. Flower, Star, Gear and Halo never affect movement, swallowing, size or score.</p><div className="wh-rim-grid">{RIM_OPTIONS.map((option) => { const owned = customization.ownedRims.includes(option.id); const active = customization.rimStyle === option.id; const icon = { flower: '✿', star: '✦', gear: '⚙', halo: '◎' }[option.id]; return <button key={option.id} type="button" className={`wh-rim-option${active ? ' active' : ''}`} onClick={() => selectRim(option)} title={`${option.name}${owned ? ' · Owned' : ' · Preview unlock for 5 ASE'}`}><span><span className="wh-rim-icon" style={{ '--rim-colour': customization.color }}>{icon}</span> {option.name}</span><strong>{active ? 'ON' : owned ? 'OWNED' : '5 ASE'}</strong></button>; })}</div><button type="button" className="wormhole-shop-button" style={{ marginTop: 9 }} onClick={() => setCustomization((current) => ({ ...current, rimStyle: 'plain' }))}>Use plain rim</button></div>
