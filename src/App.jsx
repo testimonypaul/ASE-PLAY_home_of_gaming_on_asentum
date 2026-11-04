@@ -1167,10 +1167,15 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       </header>
 
       {activePage === 'wormhole' ? (
-        <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 items-stretch justify-center p-2 sm:p-4">
-          <Suspense fallback={<div className="flex min-h-[60vh] w-full items-center justify-center rounded-2xl border border-cyan-400/20 bg-[#08131e] text-sm font-bold text-cyan-100">Loading Wormhole City…</div>}>
-            <WormholeCity onExit={() => navigateTo('lobby')} contract={wormholeContract} contractAddress={WORMHOLE_CONTRACT_ADDRESS} walletConnected={connected} walletAddress={address} walletNativeAddress={walletNativeAddress} openConnect={openConnect} waitForReceipt={waitForWormholeReceipt} refreshBalance={refresh} />
-          </Suspense>
+        <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 items-center justify-center p-3 sm:p-6">
+          <section className="w-full max-w-2xl rounded-3xl border border-cyan-400/25 bg-gradient-to-br from-[#101c32] via-[#0b1020] to-[#080b16] p-7 text-center shadow-2xl sm:p-10" role="status" aria-live="polite">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-300/30 bg-amber-300/10 text-3xl">🛠️</div>
+            <p className="text-[10px] font-black uppercase tracking-[0.28em] text-amber-200">Temporary maintenance</p>
+            <h1 className="mt-3 text-3xl font-black tracking-tight text-white sm:text-4xl">Wormhole City is getting an upgrade</h1>
+            <p className="mx-auto mt-4 max-w-lg text-sm leading-7 text-slate-300">We're temporarily pausing Wormhole City while the Asentum team updates its smart contracts. Your game progress and existing contract records are not being migrated or changed by this maintenance.</p>
+            <p className="mt-3 text-xs font-semibold text-cyan-200">ASE Flip is still online and playable.</p>
+            <button type="button" onClick={() => navigateTo('aseflip')} className="mt-7 rounded-xl border border-cyan-300/40 bg-cyan-300/10 px-6 py-3 text-xs font-black uppercase tracking-wider text-cyan-100 transition hover:border-cyan-200 hover:bg-cyan-300/20">Play ASE Flip <span aria-hidden="true">→</span></button>
+          </section>
         </main>
       ) : activePage === 'minebet' ? (
         <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 flex-col p-2 sm:p-4">
