@@ -396,7 +396,47 @@ function getSurfaceTexture(surface) {
   const random = seededRandom(seeds[surface] || 97);
   context.fillStyle = '#e4e2dc';
   context.fillRect(0, 0, 256, 256);
-  if (surface === 'roof') {
+  if (surface === 'facade') {
+    // Shared architectural atlas: concrete reveals, recessed glazing,
+    // mullions and occasional warm interior windows without extra meshes.
+    const wall = context.createLinearGradient(0, 0, 256, 0);
+    wall.addColorStop(0, '#8799a3');
+    wall.addColorStop(0.48, '#d5dadd');
+    wall.addColorStop(1, '#71848f');
+    context.fillStyle = wall;
+    context.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 5; row += 1) {
+      const y = row * 51.2;
+      context.fillStyle = 'rgba(28,43,54,0.28)';
+      context.fillRect(0, y, 256, 3);
+      context.fillStyle = 'rgba(255,255,255,0.28)';
+      context.fillRect(0, y + 4, 256, 2);
+      for (let column = 0; column < 4; column += 1) {
+        const x = column * 64 + 9;
+        const windowY = y + 10;
+        const lit = random() > 0.79;
+        context.fillStyle = '#334754';
+        context.fillRect(x - 3, windowY - 3, 49, 33);
+        const glass = context.createLinearGradient(x, windowY, x + 43, windowY + 28);
+        glass.addColorStop(0, lit ? '#b9a77e' : '#82b5c9');
+        glass.addColorStop(0.36, lit ? '#6c6b5e' : '#416b80');
+        glass.addColorStop(1, '#172f43');
+        context.fillStyle = glass;
+        context.fillRect(x, windowY, 43, 27);
+        context.fillStyle = 'rgba(235,250,255,0.34)';
+        context.fillRect(x + 3, windowY + 2, 2, 23);
+        context.fillRect(x + 21, windowY, 2, 27);
+        context.fillStyle = 'rgba(17,32,43,0.62)';
+        context.fillRect(x, windowY + 13, 43, 2);
+        context.fillStyle = 'rgba(245,250,250,0.48)';
+        context.fillRect(x - 3, windowY + 30, 49, 3);
+      }
+    }
+    context.fillStyle = 'rgba(244,248,246,0.35)';
+    for (let x = 0; x <= 256; x += 64) context.fillRect(x, 0, 4, 256);
+    context.fillStyle = 'rgba(30,49,61,0.12)';
+    for (let x = 32; x < 256; x += 64) context.fillRect(x, 0, 2, 256);
+  } else if (surface === 'roof') {
     for (let row = 0; row < 17; row += 1) {
       const y = row * 16;
       const start = row % 2 ? -12 : 0;
@@ -448,29 +488,53 @@ function getSurfaceTexture(surface) {
 }
 
 const SHARED_BOX_GEOMETRY = new THREE.BoxGeometry(1, 1, 1);
+const SHARED_BEVELED_BOX_GEOMETRY = (() => {
+  const shape = new THREE.Shape();
+  const radius = 0.075;
+  shape.moveTo(-0.5 + radius, -0.5);
+  shape.lineTo(0.5 - radius, -0.5);
+  shape.quadraticCurveTo(0.5, -0.5, 0.5, -0.5 + radius);
+  shape.lineTo(0.5, 0.5 - radius);
+  shape.quadraticCurveTo(0.5, 0.5, 0.5 - radius, 0.5);
+  shape.lineTo(-0.5 + radius, 0.5);
+  shape.quadraticCurveTo(-0.5, 0.5, -0.5, 0.5 - radius);
+  shape.lineTo(-0.5, -0.5 + radius);
+  shape.quadraticCurveTo(-0.5, -0.5, -0.5 + radius, -0.5);
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.94, steps: 1, bevelEnabled: true, bevelSegments: 2,
+    bevelSize: 0.018, bevelThickness: 0.018, curveSegments: 4,
+  });
+  geometry.translate(0, 0, -0.47);
+  geometry.computeVertexNormals();
+  return geometry;
+})();
 const SHARED_BOX_MATERIALS = new Map();
 function getSharedBoxMaterial(color, surface = 'plain') {
   const key = `${String(color || '#ffffff')}:${surface}`;
   if (!SHARED_BOX_MATERIALS.has(key)) {
     const options = {
       color: String(color || '#ffffff'),
-      roughness: surface === 'paint' ? 0.34 : surface === 'roof' ? 0.82 : 0.9,
-      metalness: surface === 'paint' ? 0.16 : surface === 'stone' ? 0.04 : 0.02,
+      roughness: surface === 'paint' ? 0.31 : surface === 'glass' ? 0.19 : surface === 'facade' ? 0.72 : surface === 'roof' ? 0.82 : 0.9,
+      metalness: surface === 'paint' ? 0.18 : surface === 'glass' ? 0.28 : surface === 'facade' ? 0.08 : surface === 'stone' ? 0.04 : 0.02,
     };
-    const texture = surface === 'plain' ? null : getSurfaceTexture(surface);
+    const texture = ['plain', 'glass'].includes(surface) ? null : getSurfaceTexture(surface);
     if (texture) options.map = texture;
-    const material = surface === 'paint'
-      ? new THREE.MeshPhysicalMaterial({ ...options, clearcoat: 0.55, clearcoatRoughness: 0.24 })
+    const material = surface === 'paint' || surface === 'glass' || surface === 'facade'
+      ? new THREE.MeshPhysicalMaterial({
+        ...options,
+        clearcoat: surface === 'glass' ? 0.92 : surface === 'facade' ? 0.12 : 0.58,
+        clearcoatRoughness: surface === 'glass' ? 0.1 : surface === 'facade' ? 0.42 : 0.22,
+      })
       : new THREE.MeshStandardMaterial(options);
     SHARED_BOX_MATERIALS.set(key, material);
   }
   return SHARED_BOX_MATERIALS.get(key);
 }
 
-function Box({ position, size, color, material = null, surface = 'plain', rotation = [0, 0, 0], castShadow = false, receiveShadow = false }) {
+function Box({ position, size, color, material = null, surface = 'plain', rotation = [0, 0, 0], castShadow = false, receiveShadow = false, beveled = false }) {
   return (
     <mesh position={position} rotation={rotation} scale={size} castShadow={castShadow} receiveShadow={receiveShadow} dispose={null}>
-      <primitive object={SHARED_BOX_GEOMETRY} attach="geometry" />
+      <primitive object={beveled ? SHARED_BEVELED_BOX_GEOMETRY : SHARED_BOX_GEOMETRY} attach="geometry" />
       {material || <primitive object={getSharedBoxMaterial(color, surface)} attach="material" />}
     </mesh>
   );
