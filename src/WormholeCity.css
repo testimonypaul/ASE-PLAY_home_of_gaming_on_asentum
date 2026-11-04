@@ -623,3 +623,32 @@
 .wormhole-game.wh-root .wh-arena-live-roster>small{flex:0 0 auto;max-width:150px;color:#7e9aa8;font-size:8px;line-height:1.35}
 @media(max-width:800px){.wormhole-game.wh-root .wh-arena-live-roster{flex-wrap:wrap;gap:7px 10px}.wormhole-game.wh-root .wh-arena-live-roster-list{flex-basis:100%;order:2}.wormhole-game.wh-root .wh-arena-live-roster>small{margin-left:auto;max-width:125px;text-align:right}}
 @media(max-width:640px){.wormhole-game.wh-root .wh-room-browser{padding:11px}.wormhole-game.wh-root .wh-room-browser-head h3{font-size:12px}.wormhole-game.wh-root .wh-room-card-top{align-items:flex-start}.wormhole-game.wh-root .wh-room-facts strong{font-size:10px}.wormhole-game.wh-root .wh-arena-live-roster{padding:8px}.wormhole-game.wh-root .wh-arena-live-roster>small{flex-basis:100%;max-width:none;margin:0;text-align:left}}
+
+
+/* Stage 5 final presentation polish: restrained motion, clearer focus and mobile-safe overlays. */
+.wormhole-game.wh-root :is(button, input, select, a, [role="button"]){-webkit-tap-highlight-color:transparent}
+.wormhole-game.wh-root :is(button, input, select, a, [role="button"]):focus-visible{outline:2px solid #83eaff;outline-offset:3px;box-shadow:0 0 0 5px rgba(91,219,244,.14)}
+.wormhole-game.wh-root button:not(:disabled){transition:transform .16s ease,border-color .18s ease,background-color .18s ease,box-shadow .18s ease,filter .18s ease}
+.wormhole-game.wh-root button:not(:disabled):active{transform:translateY(1px) scale(.985);filter:brightness(1.12)}
+.wormhole-game.wh-root .wh-menu-primary,.wormhole-game.wh-root .wormhole-end-actions button:first-child,.wormhole-game.wh-root .wh-claim-prize-button{box-shadow:0 8px 24px rgba(0,183,220,.13),inset 0 1px rgba(255,255,255,.13)}
+.wormhole-game.wh-root .wormhole-message{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.wormhole-game.wh-root .wormhole-end-card,.wormhole-game.wh-root .wh-info-card,.wormhole-game.wh-root .wormhole-shop{border-color:rgba(113,224,246,.3);box-shadow:0 24px 80px rgba(0,0,0,.48),0 0 32px rgba(44,190,218,.08)}
+.wormhole-game.wh-root .wormhole-end-card{animation:wh-final-card-enter .38s cubic-bezier(.2,.8,.2,1) both}
+.wormhole-game.wh-root .wh-menu-card{animation:wh-menu-enter .32s ease-out both}
+.wormhole-game.wh-root .wormhole-shop-overlay,.wormhole-game.wh-root .wormhole-info-overlay{padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.wormhole-game.wh-root .wormhole-shop{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);overscroll-behavior:contain}
+.wormhole-game.wh-root .wormhole-joystick{touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 8px 28px rgba(0,0,0,.28),inset 0 0 18px rgba(91,219,244,.08)}
+.wormhole-game.wh-root .wormhole-joystick-knob{will-change:transform;box-shadow:0 3px 14px rgba(0,0,0,.3),0 0 14px rgba(91,219,244,.22)}
+.wormhole-game.wh-root .wh-room-join:not(:disabled):hover,.wormhole-game.wh-root .wh-menu-primary:not(:disabled):hover{filter:brightness(1.13);box-shadow:0 10px 28px rgba(0,183,220,.2),inset 0 1px rgba(255,255,255,.16)}
+.wormhole-game.wh-root :is(.wh-menu-card,.wormhole-end-card,.wormhole-shop,.wh-info-card){scrollbar-color:rgba(91,219,244,.35) rgba(4,16,26,.45);scrollbar-width:thin}
+@keyframes wh-final-card-enter{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes wh-menu-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){
+ .wormhole-game.wh-root .wormhole-end-card{width:min(100% - 20px,520px);max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px);overflow-y:auto}
+ .wormhole-game.wh-root .wh-menu-card{padding-bottom:max(18px,env(safe-area-inset-bottom))}
+ .wormhole-game.wh-root .wormhole-shop{width:min(100%,620px);margin:auto}
+ .wormhole-game.wh-root :is(.wh-menu-primary,.wh-menu-secondary,.wormhole-end-actions button,.wormhole-shop button){min-height:42px}
+}
+@media(prefers-reduced-motion:reduce){
+ .wormhole-game.wh-root *, .wormhole-game.wh-root *::before, .wormhole-game.wh-root *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
