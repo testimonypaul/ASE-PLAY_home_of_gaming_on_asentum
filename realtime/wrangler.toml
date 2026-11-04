@@ -12,4 +12,4 @@ new_sqlite_classes = ["MatchRoom"]
 
 [vars]
 # Preview-only origin. Add production domains only after security hardening.
-ALLOWED_ORIGINS = "https://feature-wormhole-city-rebuil.aseflipgame.pages.dev,https://aseflipgame.pages.dev"
+ALLOWED_ORIGINS = "https://feature-wormhole-city-rebuil.aseflipgame.pages.dev,https://feature-wormhole-city-reacti.aseflipgame.pages.dev,https://aseflipgame.pages.dev"
