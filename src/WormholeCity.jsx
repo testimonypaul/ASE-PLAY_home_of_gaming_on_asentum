@@ -2410,7 +2410,6 @@ export default function WormholeCity({
   const toggleGameSound = useCallback(() => {
     if (soundEnabled) {
       setSoundEnabled(false);
-      try { window.localStorage.setItem('wormhole-city-sound-enabled', 'false'); } catch { /* local preference is optional */ }
       audioContextRef.current?.suspend?.();
       return;
     }
@@ -2423,16 +2422,11 @@ export default function WormholeCity({
       if (!audioContextRef.current) audioContextRef.current = new AudioContextClass();
       audioContextRef.current.resume().then(() => {
         setSoundEnabled(true);
-        try { window.localStorage.setItem('wormhole-city-sound-enabled', 'true'); } catch { /* local preference is optional */ }
       }).catch(() => setMessage('Tap SOUND again to enable audio on this device.'));
     } catch {
       setMessage('Sound could not be enabled on this device.');
     }
   }, [soundEnabled]);
-
-  useEffect(() => {
-    try { setSoundEnabled(window.localStorage.getItem('wormhole-city-sound-enabled') === 'true'); } catch { /* sound defaults off */ }
-  }, []);
 
   useEffect(() => {
     if (!soundEnabled) {
@@ -2444,7 +2438,8 @@ export default function WormholeCity({
   }, [hud.swallowed, isPlaying, soundEnabled, playCollectSound]);
 
   useEffect(() => () => {
-    audioContextRef.current?.close?.().catch?.(() => {});
+    const context = audioContextRef.current;
+    if (context && context.state !== 'closed') context.close().catch(() => {});
     audioContextRef.current = null;
   }, []);
 
