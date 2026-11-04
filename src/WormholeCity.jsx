@@ -1608,7 +1608,7 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
   const remoteRingRefs = useRef({});
   const localSwallowLedgerRef = useRef({});
   const networkSendElapsedRef = useRef(0);
-  const bots = useMemo(() => PRACTICE_BOT_DEFS.map((bot, index) => ({ ...bot, active: true, radius: START_RADIUS, score: 0, swallowed: 0, targetX: bot.x, targetZ: bot.z, targetItemId: null, think: 0.2 + index * 0.17, isEating: false })), [resetToken]);
+  const bots = useMemo(() => PRACTICE_BOT_DEFS.map((bot, index) => ({ ...bot, active: true, radius: START_RADIUS, score: 0, swallowed: 0, targetX: bot.x, targetZ: bot.z, targetItemId: null, targetOpponentId: null, behavior: 'forage', velocityX: 0, velocityZ: 0, think: 0.2 + index * 0.17, isEating: false })), [resetToken]);
   const keysRef = useRef(new Set());
   const timeRef = useRef(0);
   const { camera, raycaster } = useThree();
@@ -1794,8 +1794,10 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
       }
     }
 
-    // Practice-only rivals use lightweight target seeking; they are not online players.
+    // Practice-only rivals use strategic target selection, threat awareness and smoothed movement.
+    // This is client-side practice AI only; online player state and contract rules are unaffected.
     if (playing && showBots) {
+      const activeBots = bots.filter((entry) => entry.active && !entry.isEating);
       for (let index = 0; index < bots.length; index += 1) {
         const bot = bots[index];
         if (!bot.active) continue;
@@ -1805,32 +1807,101 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
           bot.targetX = currentTarget.x;
           bot.targetZ = currentTarget.z;
         }
-        if (!bot.isEating && (bot.think <= 0 || (bot.targetItemId && (!currentTarget || !currentTarget.active || currentTarget.sinking || bot.radius < currentTarget.requiredSize)))) {
-          let best = null;
-          let bestDistance = Infinity;
-          for (const item of items) {
-            if (!item.active || item.sinking || item.requiredSize > bot.radius) continue;
-            const distance = Math.hypot(item.x - bot.x, item.z - bot.z);
-            if (distance < bestDistance) { best = item; bestDistance = distance; }
+
+        const targetInvalid = bot.targetItemId && (!currentTarget || !currentTarget.active || currentTarget.sinking || bot.radius < currentTarget.requiredSize);
+        if (!bot.isEating && (bot.think <= 0 || targetInvalid || (bot.behavior === 'hunt' && !bots.some((other) => other.active && other.id === bot.targetOpponentId)))) {
+          const threats = [];
+          if (data.radius >= bot.radius + 0.22) {
+            const distance = Math.hypot(data.x - bot.x, data.z - bot.z);
+            if (distance < 16) threats.push({ id: 'player', x: data.x, z: data.z, distance });
           }
-          bot.targetItemId = best?.id || null;
-          if (best) { bot.targetX = best.x; bot.targetZ = best.z; }
-          else {
-            const phase = timeRef.current * 0.25 + index * 1.7;
-            bot.targetX = Math.sin(phase) * 29;
-            bot.targetZ = Math.cos(phase * 0.82) * 29;
+          for (const rival of activeBots) {
+            if (rival.id === bot.id || rival.radius < bot.radius + 0.22) continue;
+            const distance = Math.hypot(rival.x - bot.x, rival.z - bot.z);
+            if (distance < 16) threats.push({ id: rival.id, x: rival.x, z: rival.z, distance });
           }
-          bot.think = 0.42 + index * 0.06;
+          threats.sort((left, right) => left.distance - right.distance);
+          const nearestThreat = threats[0];
+
+          if (nearestThreat) {
+            const awayX = bot.x - nearestThreat.x;
+            const awayZ = bot.z - nearestThreat.z;
+            const awayLength = Math.max(0.001, Math.hypot(awayX, awayZ));
+            bot.behavior = 'evade';
+            bot.targetItemId = null;
+            bot.targetOpponentId = null;
+            bot.targetX = THREE.MathUtils.clamp(bot.x + (awayX / awayLength) * 18, -WORLD_EDGE, WORLD_EDGE);
+            bot.targetZ = THREE.MathUtils.clamp(bot.z + (awayZ / awayLength) * 18, -WORLD_EDGE, WORLD_EDGE);
+            bot.think = 0.48 + index * 0.05;
+          } else {
+            const prey = activeBots
+              .filter((other) => other.id !== bot.id && bot.radius >= other.radius + 0.38)
+              .map((other) => ({ other, distance: Math.hypot(other.x - bot.x, other.z - bot.z) }))
+              .filter((entry) => entry.distance < 22)
+              .sort((left, right) => left.distance - right.distance)[0];
+
+            if (prey) {
+              bot.behavior = 'hunt';
+              bot.targetItemId = null;
+              bot.targetOpponentId = prey.other.id;
+              bot.targetX = prey.other.x;
+              bot.targetZ = prey.other.z;
+              bot.think = 0.38 + index * 0.04;
+            } else {
+              let best = null;
+              let bestUtility = -Infinity;
+              for (const item of items) {
+                if (!item.active || item.sinking || item.requiredSize > bot.radius) continue;
+                const distance = Math.hypot(item.x - bot.x, item.z - bot.z);
+                const competingBots = activeBots.filter((other) => other.id !== bot.id && other.targetItemId === item.id).length;
+                const reward = Number(item.points || 0) + Number(item.gain || 0) * 140;
+                const utility = reward / (5 + distance + competingBots * 12);
+                if (utility > bestUtility) {
+                  best = item;
+                  bestUtility = utility;
+                }
+              }
+              bot.behavior = 'forage';
+              bot.targetOpponentId = null;
+              bot.targetItemId = best?.id || null;
+              if (best) {
+                bot.targetX = best.x;
+                bot.targetZ = best.z;
+              } else {
+                const phase = timeRef.current * 0.25 + index * 1.7;
+                bot.targetX = Math.sin(phase) * 29;
+                bot.targetZ = Math.cos(phase * 0.82) * 29;
+              }
+              bot.think = 0.72 + index * 0.08;
+            }
+          }
         }
+
         if (!bot.isEating) {
+          if (bot.behavior === 'hunt' && bot.targetOpponentId) {
+            const prey = bots.find((other) => other.active && other.id === bot.targetOpponentId);
+            if (prey) {
+              bot.targetX = prey.x;
+              bot.targetZ = prey.z;
+            } else {
+              bot.targetOpponentId = null;
+              bot.think = 0;
+            }
+          }
+
           const vx = bot.targetX - bot.x;
           const vz = bot.targetZ - bot.z;
           const distance = Math.hypot(vx, vz);
-          if (distance > 0.08) {
-            const botSpeed = Math.max(3.0, 4.05 - bot.radius * 0.16);
-            bot.x = THREE.MathUtils.clamp(bot.x + (vx / distance) * botSpeed * delta, -WORLD_EDGE, WORLD_EDGE);
-            bot.z = THREE.MathUtils.clamp(bot.z + (vz / distance) * botSpeed * delta, -WORLD_EDGE, WORLD_EDGE);
-          } else bot.think = 0;
+          const botSpeed = Math.max(3.0, 4.05 - bot.radius * 0.16);
+          const wantsToMove = distance > (bot.behavior === 'evade' ? 0.45 : 0.12);
+          const desiredVX = wantsToMove ? (vx / Math.max(distance, 0.001)) * botSpeed : 0;
+          const desiredVZ = wantsToMove ? (vz / Math.max(distance, 0.001)) * botSpeed : 0;
+          const movementBlend = 1 - Math.exp(-5.8 * delta);
+          bot.velocityX = THREE.MathUtils.lerp(Number(bot.velocityX) || 0, desiredVX, movementBlend);
+          bot.velocityZ = THREE.MathUtils.lerp(Number(bot.velocityZ) || 0, desiredVZ, movementBlend);
+          bot.x = THREE.MathUtils.clamp(bot.x + bot.velocityX * delta, -WORLD_EDGE, WORLD_EDGE);
+          bot.z = THREE.MathUtils.clamp(bot.z + bot.velocityZ * delta, -WORLD_EDGE, WORLD_EDGE);
+
           const target = bot.targetItemId ? items.find((item) => item.id === bot.targetItemId) : null;
           if (target && target.active && !target.sinking && bot.radius >= target.requiredSize) {
             const targetDistance = Math.hypot(target.x - bot.x, target.z - bot.z);
@@ -1843,6 +1914,8 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
               target.sinkStartX = target.x;
               target.sinkStartZ = target.z;
               bot.isEating = true;
+              bot.velocityX = 0;
+              bot.velocityZ = 0;
             }
           }
         }
