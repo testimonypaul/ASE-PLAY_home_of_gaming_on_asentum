@@ -716,15 +716,28 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
   } else if (item.kind === 'car') {
     content = (
       <>
-        <Box position={[0, 0.3, 0]} size={[item.width, 0.36, item.depth]} color={item.color} surface="paint" />
-        <Box position={[-0.03, 0.54, 0]} size={[item.width * 0.52, 0.28, item.depth * 0.78]} color="#9bdced" />
-        <Box position={[item.width * 0.49, 0.31, 0]} size={[0.035, 0.12, item.depth * 0.45]} color="#ffe9ab" />
-        <Box position={[-item.width * 0.49, 0.31, 0]} size={[0.035, 0.12, item.depth * 0.45]} color="#ff6868" />
+        <Box position={[0, 0.29, 0]} size={[item.width, 0.34, item.depth]} color={item.color} surface="paint" beveled castShadow={highQuality} />
+        <Box position={[-0.035, 0.51, 0]} size={[item.width * 0.55, 0.27, item.depth * 0.76]} color="#29485a" surface="glass" beveled />
+        <Box position={[-0.035, 0.66, 0]} size={[item.width * 0.39, 0.055, item.depth * 0.69]} color={item.color} surface="paint" beveled />
+        <Box position={[item.width * 0.34, 0.31, 0]} size={[0.055, 0.09, item.depth * 0.38]} color="#1c2b36" beveled />
+        <Box position={[item.width * 0.49, 0.31, 0]} size={[0.035, 0.12, item.depth * 0.42]} color="#ffe9ab" />
+        <Box position={[-item.width * 0.49, 0.31, 0]} size={[0.035, 0.12, item.depth * 0.42]} color="#ff6868" />
+        <Box position={[0, 0.19, item.depth * 0.5 + 0.025]} size={[item.width * 0.72, 0.075, 0.07]} color="#303b43" beveled />
+        <Box position={[0, 0.19, -item.depth * 0.5 - 0.025]} size={[item.width * 0.72, 0.075, 0.07]} color="#303b43" beveled />
+        {highQuality && [-1, 1].map((side) => (
+          <Box key={side} position={[-0.04, 0.54, side * (item.depth * 0.48)]} size={[0.13, 0.075, 0.11]} color="#243d4c" surface="glass" beveled />
+        ))}
         {[-1, 1].map((side) => [-1, 1].map((front) => (
-          <mesh key={`${side}-${front}`} position={[front * item.width * 0.31, 0.19, side * item.depth * 0.48]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.15, 0.15, 0.1, 10]} />
-            <meshStandardMaterial color="#171b22" roughness={1} />
-          </mesh>
+          <React.Fragment key={`${side}-${front}`}>
+            <mesh position={[front * item.width * 0.31, 0.19, side * item.depth * 0.48]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.15, 0.15, 0.1, highQuality ? 20 : 12]} />
+              <meshStandardMaterial color="#171b22" roughness={0.92} metalness={0.02} />
+            </mesh>
+            {highQuality && <mesh position={[front * item.width * 0.31, 0.19, side * (item.depth * 0.48 + 0.055)]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.082, 0.082, 0.018, 16]} />
+              <meshStandardMaterial color="#aab8c0" metalness={0.78} roughness={0.24} />
+            </mesh>}
+          </React.Fragment>
         )))}
       </>
     );
