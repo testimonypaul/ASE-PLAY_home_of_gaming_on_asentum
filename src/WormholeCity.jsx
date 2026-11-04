@@ -5,6 +5,7 @@ import './WormholeCity.css';
 
 // Cartoon Town frontend connected to the deployed Wormhole City testnet contract when VITE_WORMHOLE_CITY_CONTRACT_ADDRESS is configured.
 const ROUND_SECONDS = 2 * 60;
+const SCORE_SUBMISSION_SECONDS = 30;
 const LOBBY_COUNTDOWN_SECONDS = 60;
 const PRACTICE_ENTRY_ASE = 5;
 const LOBBY_ENTRY_ASE = 10;
@@ -1192,8 +1193,23 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
     for (const [wallet, remote] of Object.entries(remoteStateMap)) {
       const group = remoteGroupRefs.current[wallet];
       if (!group || !remote || !Number.isFinite(Number(remote.x)) || !Number.isFinite(Number(remote.z))) continue;
-      group.position.x = Number(remote.x); group.position.z = Number(remote.z);
-      group.scale.setScalar(Math.max(START_RADIUS, Number(remote.radius) || START_RADIUS));
+      const sampleAge = THREE.MathUtils.clamp((performance.now() - Number(remote._receivedAt || performance.now())) / 1000, 0, 0.12);
+      const targetX = THREE.MathUtils.clamp(Number(remote.x) + Number(remote._velocityX || 0) * sampleAge, -WORLD_EDGE, WORLD_EDGE);
+      const targetZ = THREE.MathUtils.clamp(Number(remote.z) + Number(remote._velocityZ || 0) * sampleAge, -WORLD_EDGE, WORLD_EDGE);
+      const targetRadius = Math.max(START_RADIUS, Number(remote.radius) || START_RADIUS);
+      const error = Math.hypot(targetX - group.position.x, targetZ - group.position.z);
+      if (!group.userData.remoteInitialized || error > 12) {
+        group.position.x = targetX;
+        group.position.z = targetZ;
+        group.scale.setScalar(targetRadius);
+        group.userData.remoteInitialized = true;
+      } else {
+        const positionAlpha = 1 - Math.exp(-18 * delta);
+        group.position.x = THREE.MathUtils.lerp(group.position.x, targetX, positionAlpha);
+        group.position.z = THREE.MathUtils.lerp(group.position.z, targetZ, positionAlpha);
+        const scaleAlpha = 1 - Math.exp(-12 * delta);
+        group.scale.setScalar(THREE.MathUtils.lerp(group.scale.x, targetRadius, scaleAlpha));
+      }
       const ring = remoteRingRefs.current[wallet];
       if (ring && playing) ring.rotation.z = Math.sin(timeRef.current * 1.1) * 0.015;
     }
@@ -1389,7 +1405,7 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
     }
     if (playing && !showBots && onNetworkState) {
       networkSendElapsedRef.current += delta;
-      if (networkSendElapsedRef.current >= 0.1) {
+      if (networkSendElapsedRef.current >= 0.05) {
         networkSendElapsedRef.current = 0;
         onNetworkState({ x: data.x, z: data.z, radius: data.radius, score: data.score, swallowed: data.swallowed, color: customization.color });
       }
@@ -1728,7 +1744,7 @@ export default function WormholeCity({
     try { if (!id || window.sessionStorage.getItem(dismissedMatchStorageKey) === id) window.sessionStorage.removeItem(dismissedMatchStorageKey); } catch { /* session storage is optional */ }
   };
   const contractConfigured = Boolean(String(contractAddress || '').trim() && contract && typeof contract.view === 'function' && typeof contract.call === 'function');
-  const policyMatchesRequestedRules = Boolean(chainPolicy && chainPolicy.initialized === true && Number(chainPolicy.entryFeeASE) === LOBBY_ENTRY_ASE && Number(chainPolicy.practiceFeeASE) === PRACTICE_ENTRY_ASE && Number(chainPolicy.minimumPlayers) === MIN_LOBBY_PLAYERS);
+  const policyMatchesRequestedRules = Boolean(chainPolicy && chainPolicy.initialized === true && Number(chainPolicy.entryFeeASE) === LOBBY_ENTRY_ASE && Number(chainPolicy.practiceFeeASE) === PRACTICE_ENTRY_ASE && Number(chainPolicy.minimumPlayers) === MIN_LOBBY_PLAYERS && Number(chainPolicy.submitSeconds) === SCORE_SUBMISSION_SECONDS);
   const chainContractReady = contractConfigured && chainPolicy?.initialized === true;
   const chainBoostSupported = chainPolicy?.boostActivationMethod === 'activateBoost' && Number(chainPolicy?.boostDurationSeconds) === 30 && Number(chainPolicy?.boostSpeedMultiplier) === 2;
   // Preview testing only: unlock all camera optics locally without sending optic purchase transactions.
@@ -1759,7 +1775,7 @@ export default function WormholeCity({
   const chainMatchCountdown = chainMatch?.lobbyEndsAt ? Math.max(0, Math.ceil(Number(chainMatch.lobbyEndsAt) - Date.now() / 1000)) : lobbySeconds;
   const submissionSecondsRemaining = chainMatch?.submitEndsAt
     ? Math.max(0, Math.ceil(Number(chainMatch.submitEndsAt) - submissionClockNow))
-    : Math.max(0, Number(chainPolicy?.submitSeconds || 120));
+    : Math.max(0, Number(chainPolicy?.submitSeconds || SCORE_SUBMISSION_SECONDS));
   const scoreSubmissionWindowOpen = Boolean(chainMatch?.endsAt && chainMatch?.submitEndsAt
     && submissionClockNow >= Number(chainMatch.endsAt) && submissionSecondsRemaining > 0);
   const showScoreSubmissionPanel = chainPhase === 'submitting'
@@ -1898,7 +1914,7 @@ export default function WormholeCity({
 
       if (!profileSyncFailed) setChainError('');
       if (!policy?.initialized) setChainStatus('not-initialized');
-      else if (Number(policy.entryFeeASE) !== LOBBY_ENTRY_ASE || Number(policy.practiceFeeASE) !== PRACTICE_ENTRY_ASE || Number(policy.minimumPlayers) !== MIN_LOBBY_PLAYERS) setChainStatus('policy-mismatch');
+      else if (Number(policy.entryFeeASE) !== LOBBY_ENTRY_ASE || Number(policy.practiceFeeASE) !== PRACTICE_ENTRY_ASE || Number(policy.minimumPlayers) !== MIN_LOBBY_PLAYERS || Number(policy.submitSeconds) !== SCORE_SUBMISSION_SECONDS) setChainStatus('policy-mismatch');
       else if (policy.paused) setChainStatus('paused');
       else setChainStatus('ready');
       return policy;
@@ -2275,7 +2291,12 @@ export default function WormholeCity({
         const map = {};
         for (const player of Array.isArray(message.players) ? message.players : []) {
           if (!player?.wallet || sameAddress(player.wallet, liveWalletAddress)) continue;
-          map[String(player.wallet).toLowerCase()] = player;
+          map[String(player.wallet).toLowerCase()] = {
+            ...player,
+            _receivedAt: performance.now(),
+            _velocityX: 0,
+            _velocityZ: 0,
+          };
         }
         livePlayersRef.current = map;
         for (const itemId of Array.isArray(message.swallowedItemIds) ? message.swallowedItemIds : []) {
@@ -2287,8 +2308,28 @@ export default function WormholeCity({
         if (wallet !== String(liveWalletAddress).toLowerCase()) {
           const previous = livePlayersRef.current[wallet];
           const hadPosition = Number.isFinite(Number(previous?.x)) && Number.isFinite(Number(previous?.z));
-          livePlayersRef.current[wallet] = { ...previous, ...message.player };
           const hasPosition = Number.isFinite(Number(message.player.x)) && Number.isFinite(Number(message.player.z));
+          const receivedAt = performance.now();
+          let velocityX = Number(previous?._velocityX || 0);
+          let velocityZ = Number(previous?._velocityZ || 0);
+          if (hasPosition) {
+            const elapsed = (receivedAt - Number(previous?._receivedAt || 0)) / 1000;
+            const deltaX = hadPosition ? Number(message.player.x) - Number(previous.x) : 0;
+            const deltaZ = hadPosition ? Number(message.player.z) - Number(previous.z) : 0;
+            const distance = Math.hypot(deltaX, deltaZ);
+            if (elapsed >= 0.025 && elapsed <= 0.35 && distance <= 8) {
+              velocityX = THREE.MathUtils.clamp(deltaX / elapsed, -14, 14);
+              velocityZ = THREE.MathUtils.clamp(deltaZ / elapsed, -14, 14);
+            } else if (distance > 8 || elapsed > 0.35) {
+              velocityX = 0;
+              velocityZ = 0;
+            }
+          }
+          livePlayersRef.current[wallet] = {
+            ...previous,
+            ...message.player,
+            ...(hasPosition ? { _receivedAt: receivedAt, _velocityX: velocityX, _velocityZ: velocityZ } : {}),
+          };
           if (!previous || previous.name !== message.player.name || (!hadPosition && hasPosition) || message.type === 'profile') publishPlayers();
         }
       } else if (message.type === 'presence' && message.action === 'left' && message.wallet) {
@@ -3080,8 +3121,8 @@ export default function WormholeCity({
     <div className="wormhole-game wh-root">
       <style>{SHOP_STYLES}</style>
       <div className={`wh-chain-state ${chainStatus === 'ready' ? 'is-ready' : chainStatus === 'paused' ? 'is-warning' : 'is-error'}`}>
-        <strong>{chainStatus === 'ready' ? 'WORMHOLE CITY READY' : chainStatus === 'paused' ? 'GAME TEMPORARILY PAUSED' : chainStatus === 'checking' ? 'PREPARING YOUR GAME…' : 'RECONNECTING TO WORMHOLE CITY…'}</strong>
-        <span>{chainStatus === 'ready' ? `Practice ${chainPolicy?.practiceFeeASE} ASE · arena ${chainPolicy?.entryFeeASE} ASE · minimum ${chainPolicy?.minimumPlayers} players` : chainStatus === 'paused' ? 'New entries are unavailable right now.' : 'Checking game status…'}</span>
+        <strong>{chainStatus === 'ready' ? 'WORMHOLE CITY READY' : chainStatus === 'paused' ? 'GAME TEMPORARILY PAUSED' : chainStatus === 'checking' ? 'PREPARING YOUR GAME…' : chainStatus === 'policy-mismatch' ? 'CONTRACT UPDATE REQUIRED' : 'RECONNECTING TO WORMHOLE CITY…'}</strong>
+        <span>{chainStatus === 'ready' ? `Practice ${chainPolicy?.practiceFeeASE} ASE · arena ${chainPolicy?.entryFeeASE} ASE · minimum ${chainPolicy?.minimumPlayers} players` : chainStatus === 'paused' ? 'New entries are unavailable right now.' : chainStatus === 'policy-mismatch' ? (Number(chainPolicy?.submitSeconds) !== SCORE_SUBMISSION_SECONDS ? 'This preview requires a 30-second score window. V12 uses 120 seconds; finish its active matches before switching to V13.' : 'The deployed contract rules do not match this preview.') : 'Checking game status…'}</span>
         <span>{walletConnected && liveWalletAddress ? `Wallet connected · ${playerName.trim() || 'Player'}` : 'Connect your wallet to play'}</span>
       </div>
       {chainError && !pendingPracticePayment && <div className="wh-chain-error wh-global-chain-error" role="alert"><span>{playerFacingError(chainError)}</span><button type="button" onClick={() => setChainError('')}>DISMISS</button></div>}
@@ -3243,7 +3284,7 @@ export default function WormholeCity({
             {pendingPracticePayment && <p className="wh-payment-status" role="status">{walletConnected && liveWalletAddress && sameAddress(pendingPracticePayment.address, liveWalletAddress) ? 'Your previous practice payment is being checked. If its credit is available, select RESUME PRACTICE to approve the zero-ASE session start. No new payment will be taken.' : 'Reconnect the wallet used for your pending practice entry. No new payment is needed.'}</p>}
             <section className="wh-room-browser" aria-label="Live Wormhole City arena rooms">
               <div className="wh-room-browser-head">
-                <div><small>LIVE MATCHMAKING</small><h3>ARENA ROOM</h3><p>Join the existing shared countdown. Everyone in this room starts together.</p></div>
+                <div><small>LIVE MATCHMAKING</small><h3>ARENA ROOM</h3><p>Join the waiting lobby. Once its countdown ends, another lobby can open while that match is playing.</p></div>
                 <button type="button" onClick={() => void refreshArenaRooms()} disabled={arenaRoomsStatus === 'checking'}>↻ REFRESH</button>
               </div>
               {arenaRoomsStatus === 'error' && arenaRooms.length === 0 ? (
@@ -3271,7 +3312,7 @@ export default function WormholeCity({
                   </button>
                 </article>;
               })}
-              <p className="wh-room-browser-note">V12 uses one shared waiting lobby at a time. Joining this room does not create a separate countdown.</p>
+              <p className="wh-room-browser-note">Only one waiting lobby is open at a time. When its countdown ends, that match keeps running and a fresh lobby can open. Each wallet must resolve its own active match before entering another.</p>
             </section>
             <div className="wh-entry-notice"><strong>PREVIEW TESTING</strong><span>Practice: {chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE · 2-minute round · no prize. Your best score is saved on this device.</span><span>Arena: <strong>PREVIEW LOBBY OPEN</strong> · testnet competitive entries are enabled for this preview only. Entry fee: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE.</span><span>Zoom Optics: 2×, 4× and 8× are unlocked free for preview testing. No optic purchase payment will be taken.</span></div>
             <div className="wh-map-card">
