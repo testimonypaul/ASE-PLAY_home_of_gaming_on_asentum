@@ -614,6 +614,7 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
       </>
     );
   } else if (item.kind === 'tower') {
+    // Keep facade glass and cornices on the same axis as each stepped tower tier.
     const tiers = [
       { y: 1.05, w: 2.8, h: 2.1 }, { y: 2.75, w: 2.25, h: 1.6 },
       { y: 4.15, w: 1.8, h: 1.25 }, { y: 5.35, w: 1.4, h: 1.1 },
