@@ -85,6 +85,23 @@ function readCustomization() {
   }
 }
 
+function getInitialGraphicsQuality() {
+  // Respect a saved player choice. Otherwise start with a device-aware preset so
+  // lower-memory phones do not begin by rendering the heaviest scene.
+  try {
+    const saved = window.localStorage.getItem(GRAPHICS_KEY);
+    if (['High', 'Medium', 'Low'].includes(saved)) return saved;
+    const cores = Number(navigator.hardwareConcurrency || 0);
+    const memory = Number(navigator.deviceMemory || 0);
+    const compactScreen = window.matchMedia?.('(max-width: 760px)').matches || window.innerWidth <= 760;
+    if ((memory > 0 && memory <= 3) || (cores > 0 && cores <= 4)) return 'Low';
+    if (compactScreen || (memory > 0 && memory <= 6) || (cores > 0 && cores <= 6)) return 'Medium';
+    return 'High';
+  } catch {
+    return 'Medium';
+  }
+}
+
 function seededRandom(seed) {
   let value = seed >>> 0;
   return () => {
@@ -714,7 +731,7 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
 const InstancedRoadMarkings = React.memo(function InstancedRoadMarkings({ marks }) {
   const meshRef = useRef(null);
   const geometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
-  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: '#f1d48a' }), []);
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, toneMapped: false }), []);
   useEffect(() => {
     const mesh = meshRef.current;
     if (!mesh) return;
@@ -725,8 +742,10 @@ const InstancedRoadMarkings = React.memo(function InstancedRoadMarkings({ marks 
       transform.rotation.set(0, 0, 0);
       transform.updateMatrix();
       mesh.setMatrixAt(index, transform.matrix);
+      mesh.setColorAt(index, new THREE.Color(mark.color || '#f1d48a'));
     });
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }, [marks]);
   return <instancedMesh ref={meshRef} args={[geometry, material, marks.length]} frustumCulled={false} />;
 });
@@ -868,9 +887,34 @@ const CityFloor = React.memo(function CityFloor({ highQuality = false, items = [
     ROAD_COORDS.forEach((road, index) => {
       for (let segment = -8; segment <= 8; segment += 1) {
         const along = segment * 7.55;
-        marks.push({ id: `h-${index}-${segment}`, position: [along, 0.035, road], size: [1.7, 0.012, 0.055], color: '#f1d48a' });
-        marks.push({ id: `v-${index}-${segment}`, position: [road, 0.035, along], size: [0.055, 0.012, 1.7], color: '#f1d48a' });
+        marks.push({ id: `h-${index}-${segment}`, position: [along, 0.035, road], size: [1.7, 0.012, 0.055], color: '#e8c979' });
+        marks.push({ id: `v-${index}-${segment}`, position: [road, 0.035, along], size: [0.055, 0.012, 1.7], color: '#e8c979' });
       }
+    });
+
+    // Clearly marked pedestrian crossings at the busier intersections. These
+    // are one instanced batch, not hundreds of individual React meshes.
+    const mainRoads = ROAD_COORDS.filter((_, index) => index % 2 === 0);
+    mainRoads.forEach((crossX) => {
+      mainRoads.forEach((crossZ) => {
+        [-1, 1].forEach((side) => {
+          for (let stripe = -2; stripe <= 2; stripe += 1) {
+            const offset = stripe * 0.43;
+            marks.push({
+              id: `cross-v-${crossX}-${crossZ}-${side}-${stripe}`,
+              position: [crossX + offset, 0.047, crossZ + side * 2.58],
+              size: [0.23, 0.018, 3.15],
+              color: '#f4f6f2',
+            });
+            marks.push({
+              id: `cross-h-${crossX}-${crossZ}-${side}-${stripe}`,
+              position: [crossX + side * 2.58, 0.047, crossZ + offset],
+              size: [3.15, 0.018, 0.23],
+              color: '#f4f6f2',
+            });
+          }
+        });
+      });
     });
     return marks;
   }, []);
@@ -1504,11 +1548,12 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
 
   return (
     <>
-      <ambientLight intensity={1.0} />
-      <hemisphereLight args={['#e7f6ff', '#596957', 1.25]} />
-      <directionalLight position={[36, 50, 24]} intensity={2.05} color="#fff4df" castShadow={graphicsQuality === 'High' && zoomOptic !== 8} shadow-mapSize-width={512} shadow-mapSize-height={512} shadow-camera-left={-88} shadow-camera-right={88} shadow-camera-top={88} shadow-camera-bottom={-88} shadow-bias={-0.0002} />
-      <directionalLight position={[-40, 26, -36]} intensity={0.58} color="#87dfff" />
-      <fog attach="fog" args={[graphicsQuality === 'High' ? '#a6c0c5' : '#93b5bd', 210, 450]} />
+      <ambientLight intensity={0.72} />
+      <hemisphereLight args={['#eaf7ff', '#536b58', 1.05]} />
+      <directionalLight position={[36, 50, 24]} intensity={2.25} color="#fff1d8" castShadow={graphicsQuality === 'High' && zoomOptic !== 8} shadow-mapSize-width={512} shadow-mapSize-height={512} shadow-camera-left={-88} shadow-camera-right={88} shadow-camera-top={88} shadow-camera-bottom={-88} shadow-bias={-0.0002} />
+      <directionalLight position={[-40, 26, -36]} intensity={0.72} color="#83dfff" />
+      <directionalLight position={[8, 18, 48]} intensity={0.28} color="#d7f3ff" />
+      <fog attach="fog" args={[graphicsQuality === 'High' ? '#b1cbd0' : '#9ebdc3', 190, 410]} />
       <group scale={WORLD_SCALE}>
         <CityFloor highQuality={graphicsQuality === 'High'} items={items} graphicsQuality={graphicsQuality} />
         {items.map((item) => <CityObject key={item.id} item={item} highQuality={graphicsQuality === 'High' && zoomOptic !== 8} />)}
@@ -1713,9 +1758,7 @@ export default function WormholeCity({
   const [playerName, setPlayerName] = useState(() => {
     try { return window.localStorage.getItem(PLAYER_NAME_KEY) || 'Player'; } catch { return 'Player'; }
   });
-  const [graphicsQuality, setGraphicsQuality] = useState(() => {
-    try { return window.localStorage.getItem(GRAPHICS_KEY) || 'High'; } catch { return 'High'; }
-  });
+  const [graphicsQuality, setGraphicsQuality] = useState(getInitialGraphicsQuality);
   const [zoomOptic, setZoomOptic] = useState(2);
   const [joystick, setJoystick] = useState({ x: 0, y: 0 });
   const touchInputRef = useRef({ active: false, x: 0, z: 0 });
