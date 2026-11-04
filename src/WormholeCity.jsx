@@ -1618,7 +1618,7 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
   const cameraTarget = useMemo(() => new THREE.Vector3(), []);
   const desiredPosition = useMemo(() => new THREE.Vector3(), []);
   const opticFactor = Math.max(1, Number(zoomOptic) || 2) / 2;
-  const player = useRef({ x: Number(spawnX) || -1.4, z: Number(spawnZ) || 1.4, radius: START_RADIUS, score: 0, swallowed: 0 });
+  const player = useRef({ x: Number(spawnX) || -1.4, z: Number(spawnZ) || 1.4, velocityX: 0, velocityZ: 0, radius: START_RADIUS, score: 0, swallowed: 0 });
 
 
   useEffect(() => {
@@ -1755,13 +1755,18 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
 
     const inputLength = Math.hypot(dx, dz);
     if (inputLength > 1) { dx /= inputLength; dz /= inputLength; }
+    const baseSpeed = Math.max(5.6, 10.2 - data.radius * 0.25);
+    // Keep the established top speed and boost multiplier, but ease velocity toward
+    // the current input so mouse, keyboard and touch all feel smooth and responsive.
+    const speed = baseSpeed * 0.45 * (speedBoostActive ? 2 : 1);
+    const targetVelocityX = playing ? dx * speed : 0;
+    const targetVelocityZ = playing ? dz * speed : 0;
+    const velocityBlend = 1 - Math.exp(-16 * delta);
+    data.velocityX = THREE.MathUtils.lerp(Number(data.velocityX) || 0, targetVelocityX, velocityBlend);
+    data.velocityZ = THREE.MathUtils.lerp(Number(data.velocityZ) || 0, targetVelocityZ, velocityBlend);
     if (playing) {
-      const baseSpeed = Math.max(5.6, 10.2 - data.radius * 0.25);
-      // Unified movement across mouse, keyboard and joystick. Normal pace is now
-      // 50% slower than the previous 0.90 multiplier; an active boost is exactly 2× normal speed.
-      const speed = baseSpeed * 0.45 * (speedBoostActive ? 2 : 1);
-      data.x = THREE.MathUtils.clamp(data.x + dx * speed * delta, -WORLD_EDGE, WORLD_EDGE);
-      data.z = THREE.MathUtils.clamp(data.z + dz * speed * delta, -WORLD_EDGE, WORLD_EDGE);
+      data.x = THREE.MathUtils.clamp(data.x + data.velocityX * delta, -WORLD_EDGE, WORLD_EDGE);
+      data.z = THREE.MathUtils.clamp(data.z + data.velocityZ * delta, -WORLD_EDGE, WORLD_EDGE);
     }
 
     // Lightweight moving traffic: cars follow fixed lanes, wrap around the map, and pause
@@ -1898,6 +1903,8 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
           data.score = Math.max(0, data.score - 25);
           data.x = -1.4;
           data.z = 1.4;
+          data.velocityX = 0;
+          data.velocityZ = 0;
           botCollisionChanged = true;
           onMessage(`${bot.name} swallowed your smaller hole! You respawned near the city centre.`);
         }
