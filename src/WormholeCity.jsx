@@ -606,6 +606,11 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
         <Box position={[0, item.height * 0.62, item.depth / 2 + 0.018]} size={[item.width * 0.66, 0.22, 0.035]} color="#fff1c7" />
         <Box position={[0, 0.22, item.depth / 2 + 0.02]} size={[item.width * 0.7, 0.36, 0.035]} color="#72543f" />
         <Box position={[0, item.height + 0.2, 0]} size={[item.width * 0.58, 0.07, item.depth * 0.6]} color="#fff0c8" />
+        {/* A projecting striped-style canopy and bright fascia make the kiosk read as a game shop. */}
+        <Box position={[0, item.height * 0.78, item.depth / 2 + 0.19]} size={[item.width * 1.18, 0.13, 0.48]} color={item.roofColor} surface="roof" rotation={[-0.12, 0, 0]} beveled castShadow={castBuildingShadow} />
+        <Box position={[0, item.height * 0.69, item.depth / 2 + 0.42]} size={[item.width * 1.08, 0.12, 0.055]} color="#fff1c7" beveled />
+        <Box position={[-item.width * 0.34, item.height * 0.69, item.depth / 2 + 0.455]} size={[0.035, 0.12, 0.018]} color="#e86b62" />
+        <Box position={[item.width * 0.34, item.height * 0.69, item.depth / 2 + 0.455]} size={[0.035, 0.12, 0.018]} color="#e86b62" />
       </>
     );
   } else if (item.kind === 'tower') {
@@ -890,6 +895,132 @@ const InstancedBuildingWindows = React.memo(function InstancedBuildingWindows({ 
       <instancedMesh ref={frameRef} args={[geometry, frameMaterial, windows.length]} frustumCulled={false} />
       <instancedMesh ref={glassRef} args={[geometry, glassMaterial, windows.length]} frustumCulled={false} />
       <instancedMesh ref={mullionRef} args={[geometry, mullionMaterial, windows.length]} frustumCulled={false} />
+    </>
+  );
+});
+
+// Stylised balconies and rooftop equipment give apartment blocks a recognisable game-city silhouette.
+// Every detail is instanced into a handful of batches so the added geometry remains inexpensive.
+const InstancedBuildingAccents = React.memo(function InstancedBuildingAccents({ items, enabled = true }) {
+  const platformRef = useRef(null);
+  const railRef = useRef(null);
+  const postRef = useRef(null);
+  const roofUnitRef = useRef(null);
+  const roofVentRef = useRef(null);
+  const geometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
+  const platformMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e9e5d9', roughness: 0.82 }), []);
+  const railMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f6f3e9', roughness: 0.58, metalness: 0.04 }), []);
+  const postMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#78949a', roughness: 0.68, metalness: 0.12 }), []);
+  const roofUnitMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#dce8e8', roughness: 0.76, metalness: 0.08 }), []);
+  const roofVentMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#526b78', roughness: 0.8, metalness: 0.12 }), []);
+
+  const details = useMemo(() => {
+    const platforms = [];
+    const rails = [];
+    const posts = [];
+    const roofUnits = [];
+    const roofVents = [];
+    if (!enabled) return { platforms, rails, posts, roofUnits, roofVents };
+
+    const buildings = items.filter((item) => item.kind === 'building');
+    const worldPoint = (item, x, z) => {
+      const yaw = Number(item.rotationY) || 0;
+      const cos = Math.cos(yaw);
+      const sin = Math.sin(yaw);
+      return [item.x + x * cos + z * sin, item.z - x * sin + z * cos];
+    };
+
+    buildings.forEach((item, buildingIndex) => {
+      const yaw = Number(item.rotationY) || 0;
+      const faces = [
+        { normalX: 0, normalZ: 1, faceYaw: 0, axis: 'x', extent: item.width, depth: item.depth },
+        { normalX: 0, normalZ: -1, faceYaw: Math.PI, axis: 'x', extent: item.width, depth: item.depth },
+        { normalX: 1, normalZ: 0, faceYaw: Math.PI / 2, axis: 'z', extent: item.depth, depth: item.width },
+        { normalX: -1, normalZ: 0, faceYaw: -Math.PI / 2, axis: 'z', extent: item.depth, depth: item.width },
+      ];
+
+      // Two balcony levels are enough to break up the tall rectangular facade without clutter.
+      const balconyLevels = Math.max(1, Math.min(3, Math.floor((item.height - 0.45) / 0.9)));
+      for (let level = 0; level < balconyLevels; level += 1) {
+        const y = 0.64 + level * ((item.height - 0.92) / Math.max(1, balconyLevels));
+        faces.forEach((face, faceIndex) => {
+          // Rear and front balconies appear on every level; side balconies alternate for a varied skyline.
+          if (faceIndex >= 2 && (level + buildingIndex) % 2 !== 0) return;
+          const along = ((level + faceIndex + buildingIndex) % 2 === 0 ? -1 : 1) * face.extent * 0.19;
+          const normalOffset = face.depth / 2 + 0.12;
+          const localX = face.axis === 'x' ? along : face.normalX * normalOffset;
+          const localZ = face.axis === 'x' ? face.normalZ * normalOffset : along;
+          const [worldX, worldZ] = worldPoint(item, localX, localZ);
+          const rotation = yaw + face.faceYaw;
+          platforms.push({ position: [worldX, y, worldZ], rotation, scale: [0.62, 0.085, 0.30] });
+
+          const railLocalX = localX + face.normalX * 0.14;
+          const railLocalZ = localZ + face.normalZ * 0.14;
+          const [railX, railZ] = worldPoint(item, railLocalX, railLocalZ);
+          rails.push({ position: [railX, y + 0.16, railZ], rotation, scale: [0.62, 0.045, 0.045] });
+
+          [-1, 1].forEach((side) => {
+            const postAlong = along + side * 0.275;
+            const postX = face.axis === 'x' ? postAlong : face.normalX * (normalOffset + 0.14);
+            const postZ = face.axis === 'x' ? face.normalZ * (normalOffset + 0.14) : postAlong;
+            const [px, pz] = worldPoint(item, postX, postZ);
+            posts.push({ position: [px, y + 0.075, pz], rotation, scale: [0.045, 0.20, 0.045] });
+          });
+        });
+      }
+
+      // Paired rooftop service units add a little readable roofline detail.
+      [-1, 1].forEach((side) => {
+        const localX = side * item.width * 0.25;
+        const localZ = -item.depth * 0.17;
+        const [unitX, unitZ] = worldPoint(item, localX, localZ);
+        roofUnits.push({
+          position: [unitX, item.height + 0.24, unitZ],
+          rotation: yaw,
+          scale: [0.30, 0.22, 0.29],
+        });
+        const [ventX, ventZ] = worldPoint(item, localX, localZ + item.depth * 0.15);
+        roofVents.push({
+          position: [ventX, item.height + 0.24, ventZ],
+          rotation: yaw,
+          scale: [0.18, 0.12, 0.025],
+        });
+      });
+    });
+    return { platforms, rails, posts, roofUnits, roofVents };
+  }, [items, enabled]);
+
+  const writeInstances = useCallback((ref, entries) => {
+    const mesh = ref.current;
+    if (!mesh || !entries.length) return;
+    const transform = new THREE.Object3D();
+    entries.forEach((entry, index) => {
+      transform.position.set(...entry.position);
+      transform.rotation.set(0, entry.rotation || 0, 0);
+      transform.scale.set(...entry.scale);
+      transform.updateMatrix();
+      mesh.setMatrixAt(index, transform.matrix);
+    });
+    mesh.count = entries.length;
+    mesh.instanceMatrix.needsUpdate = true;
+  }, []);
+
+  useEffect(() => {
+    writeInstances(platformRef, details.platforms);
+    writeInstances(railRef, details.rails);
+    writeInstances(postRef, details.posts);
+    writeInstances(roofUnitRef, details.roofUnits);
+    writeInstances(roofVentRef, details.roofVents);
+  }, [details, writeInstances]);
+
+  if (!enabled || !details.platforms.length) return null;
+  return (
+    <>
+      <instancedMesh ref={platformRef} args={[geometry, platformMaterial, details.platforms.length]} frustumCulled={false} />
+      <instancedMesh ref={railRef} args={[geometry, railMaterial, details.rails.length]} frustumCulled={false} />
+      <instancedMesh ref={postRef} args={[geometry, postMaterial, details.posts.length]} frustumCulled={false} />
+      <instancedMesh ref={roofUnitRef} args={[geometry, roofUnitMaterial, details.roofUnits.length]} frustumCulled={false} />
+      <instancedMesh ref={roofVentRef} args={[geometry, roofVentMaterial, details.roofVents.length]} frustumCulled={false} />
     </>
   );
 });
@@ -1771,6 +1902,7 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
         <CityFloor highQuality={graphicsQuality === 'High'} items={items} graphicsQuality={graphicsQuality} />
         {items.map((item) => <CityObject key={item.id} item={item} highQuality={graphicsQuality === 'High' && zoomOptic !== 8} />)}
         <InstancedBuildingWindows items={items} />
+        <InstancedBuildingAccents items={items} enabled={graphicsQuality !== 'Low'} />
         <InstancedTreeCrowns items={items} quality={graphicsQuality} />
         {showBots && bots.map((bot, index) => bot.active ? (
           <Wormhole key={bot.id} color={bot.color} radius={bot.radius} groupRef={(node) => { botGroupRefs.current[index] = node; if (node) { node.position.x = bot.x; node.position.z = bot.z; node.scale.setScalar(bot.radius); } }} ringRef={(node) => { botRingRefs.current[index] = node; }} />
