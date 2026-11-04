@@ -847,60 +847,68 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
   );
 });
 
+// Apply every shared detail through its owning object's live transform.
+// This keeps decorations attached while an object sinks, is culled or is restored.
+function swallowableTransformKey(item) {
+  const group = item.group;
+  if (!group) return 'no-group';
+  return [group.visible ? 1 : 0, item.active ? 1 : 0, item.sinking ? 1 : 0,
+    group.position.x, group.position.y, group.position.z,
+    group.rotation.x, group.rotation.y, group.rotation.z,
+    group.scale.x, group.scale.y, group.scale.z].join('|');
+}
+function writeSwallowableInstance(mesh, index, item, position, rotation, scale, dummy, matrix) {
+  const group = item.group;
+  if (!group) return;
+  group.updateMatrix();
+  dummy.position.set(position[0], position[1], position[2]);
+  dummy.rotation.set(0, rotation || 0, 0);
+  if (group.visible && item.active) dummy.scale.set(scale[0], scale[1], scale[2]);
+  else dummy.scale.set(0, 0, 0);
+  dummy.updateMatrix();
+  matrix.multiplyMatrices(group.matrix, dummy.matrix);
+  mesh.setMatrixAt(index, matrix);
+}
+function groupInstancesByItem(entries) {
+  const grouped = new Map();
+  entries.forEach((entry, index) => {
+    if (!grouped.has(entry.item)) grouped.set(entry.item, []);
+    grouped.get(entry.item).push({ ...entry, index });
+  });
+  return grouped;
+}
+
 // Shared, instanced facade details: thousands of windows are drawn in only a few batches.
 const InstancedBuildingWindows = React.memo(function InstancedBuildingWindows({ items }) {
-  const frameRef = useRef(null);
-  const glassRef = useRef(null);
-  const mullionRef = useRef(null);
+  const frameRef = useRef(null), glassRef = useRef(null), mullionRef = useRef(null);
   const geometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
-  const frameMaterial = useMemo(() => new THREE.MeshStandardMaterial({
-    color: '#263f52', roughness: 0.78, metalness: 0.08,
-  }), []);
+  const frameMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#263f52', roughness: 0.78, metalness: 0.08 }), []);
   const glassMaterial = useMemo(() => new THREE.MeshPhysicalMaterial({
-    color: '#9ce8f7', roughness: 0.2, metalness: 0.12,
-    clearcoat: 0.9, clearcoatRoughness: 0.14,
-    emissive: '#1b6079', emissiveIntensity: 0.12,
+    color: '#9ce8f7', roughness: 0.2, metalness: 0.12, clearcoat: 0.9,
+    clearcoatRoughness: 0.14, emissive: '#1b6079', emissiveIntensity: 0.12,
   }), []);
-  const mullionMaterial = useMemo(() => new THREE.MeshStandardMaterial({
-    color: '#e4f7f6', roughness: 0.5, metalness: 0.04,
-  }), []);
-
+  const mullionMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e4f7f6', roughness: 0.5, metalness: 0.04 }), []);
   const windows = useMemo(() => {
     const output = [];
-    const buildings = items.filter((item) => item.kind === 'building');
-    buildings.forEach((item) => {
-      const yaw = Number(item.rotationY) || 0;
-      const cos = Math.cos(yaw);
-      const sin = Math.sin(yaw);
+    items.filter((item) => item.kind === 'building').forEach((item) => {
       const rows = Math.max(2, Math.min(4, Math.floor(item.height / 0.82)));
       const faces = [
-        { normalX: 0, normalZ: 1, faceYaw: 0, axis: 'x', extent: item.width, depth: item.depth },
-        { normalX: 0, normalZ: -1, faceYaw: Math.PI, axis: 'x', extent: item.width, depth: item.depth },
-        { normalX: 1, normalZ: 0, faceYaw: Math.PI / 2, axis: 'z', extent: item.depth, depth: item.width },
-        { normalX: -1, normalZ: 0, faceYaw: -Math.PI / 2, axis: 'z', extent: item.depth, depth: item.width },
+        { nx: 0, nz: 1, yaw: 0, axis: 'x', extent: item.width },
+        { nx: 0, nz: -1, yaw: Math.PI, axis: 'x', extent: item.width },
+        { nx: 1, nz: 0, yaw: Math.PI / 2, axis: 'z', extent: item.depth },
+        { nx: -1, nz: 0, yaw: -Math.PI / 2, axis: 'z', extent: item.depth },
       ];
       faces.forEach((face) => {
         const columns = Math.max(2, Math.min(3, Math.floor(face.extent / 0.7)));
         for (let row = 0; row < rows; row += 1) {
-          const y = 0.56 + ((row + 0.5) / rows) * (item.height - 0.56);
+          const y = 0.56 + ((row + 0.5) / rows) * (item.height - 0.56) - 0.02;
           for (let column = 0; column < columns; column += 1) {
             const along = -face.extent / 2 + ((column + 1) / (columns + 1)) * face.extent;
-            const localX = face.axis === 'x' ? along : face.normalX * (item.width / 2);
-            const localZ = face.axis === 'x' ? face.normalZ * (item.depth / 2) : along;
-            const frameX = localX + face.normalX * 0.035;
-            const frameZ = localZ + face.normalZ * 0.035;
-            const glassX = localX + face.normalX * 0.064;
-            const glassZ = localZ + face.normalZ * 0.064;
-            const world = (x, z) => ({
-              x: item.x + x * cos + z * sin,
-              z: item.z - x * sin + z * cos,
-            });
-            const frame = world(frameX, frameZ);
-            const glass = world(glassX, glassZ);
+            const x = face.axis === 'x' ? along : face.nx * item.width / 2;
+            const z = face.axis === 'x' ? face.nz * item.depth / 2 : along;
             output.push({
-              frame: [frame.x, y, frame.z],
-              glass: [glass.x, y, glass.z],
-              rotation: yaw + face.faceYaw,
+              item, frame: [x + face.nx * 0.035, y, z + face.nz * 0.035],
+              glass: [x + face.nx * 0.064, y, z + face.nz * 0.064], rotation: face.yaw,
             });
           }
         }
@@ -908,172 +916,134 @@ const InstancedBuildingWindows = React.memo(function InstancedBuildingWindows({ 
     });
     return output;
   }, [items]);
-
+  const grouped = useMemo(() => groupInstancesByItem(windows), [windows]);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const matrix = useMemo(() => new THREE.Matrix4(), []);
+  const lastState = useRef(new Map());
   useEffect(() => {
-    const frames = frameRef.current;
-    const glass = glassRef.current;
-    const mullions = mullionRef.current;
-    if (!frames || !glass || !mullions) return;
-    const transform = new THREE.Object3D();
-    windows.forEach((window, index) => {
-      transform.position.set(...window.frame);
-      transform.rotation.set(0, window.rotation, 0);
-      transform.scale.set(0.43, 0.49, 0.055);
-      transform.updateMatrix();
-      frames.setMatrixAt(index, transform.matrix);
-
-      transform.position.set(...window.glass);
-      transform.scale.set(0.34, 0.38, 0.018);
-      transform.updateMatrix();
-      glass.setMatrixAt(index, transform.matrix);
-
-      transform.position.set(...window.glass);
-      transform.scale.set(0.022, 0.38, 0.022);
-      transform.updateMatrix();
-      mullions.setMatrixAt(index, transform.matrix);
-    });
-    frames.count = windows.length;
-    glass.count = windows.length;
-    mullions.count = windows.length;
-    frames.instanceMatrix.needsUpdate = true;
-    glass.instanceMatrix.needsUpdate = true;
-    mullions.instanceMatrix.needsUpdate = true;
+    if (frameRef.current) frameRef.current.count = windows.length;
+    if (glassRef.current) glassRef.current.count = windows.length;
+    if (mullionRef.current) mullionRef.current.count = windows.length;
   }, [windows]);
-
+  useFrame(() => {
+    const frames = frameRef.current, glass = glassRef.current, mullions = mullionRef.current;
+    if (!frames || !glass || !mullions) return;
+    let changed = false;
+    for (const [item, entries] of grouped) {
+      if (!item.group) continue;
+      const signature = swallowableTransformKey(item);
+      if (lastState.current.get(item) === signature) continue;
+      lastState.current.set(item, signature);
+      for (const entry of entries) {
+        writeSwallowableInstance(frames, entry.index, item, entry.frame, entry.rotation, [0.43, 0.49, 0.055], dummy, matrix);
+        writeSwallowableInstance(glass, entry.index, item, entry.glass, entry.rotation, [0.34, 0.38, 0.018], dummy, matrix);
+        writeSwallowableInstance(mullions, entry.index, item, entry.glass, entry.rotation, [0.022, 0.38, 0.022], dummy, matrix);
+      }
+      changed = true;
+    }
+    if (changed) {
+      frames.instanceMatrix.needsUpdate = true;
+      glass.instanceMatrix.needsUpdate = true;
+      mullions.instanceMatrix.needsUpdate = true;
+    }
+  });
   if (!windows.length) return null;
-  return (
-    <>
-      <instancedMesh ref={frameRef} args={[geometry, frameMaterial, windows.length]} frustumCulled={false} />
-      <instancedMesh ref={glassRef} args={[geometry, glassMaterial, windows.length]} frustumCulled={false} />
-      <instancedMesh ref={mullionRef} args={[geometry, mullionMaterial, windows.length]} frustumCulled={false} />
-    </>
-  );
+  return <>
+    <instancedMesh ref={frameRef} args={[geometry, frameMaterial, windows.length]} frustumCulled={false} />
+    <instancedMesh ref={glassRef} args={[geometry, glassMaterial, windows.length]} frustumCulled={false} />
+    <instancedMesh ref={mullionRef} args={[geometry, mullionMaterial, windows.length]} frustumCulled={false} />
+  </>;
 });
 
 // Stylised balconies and rooftop equipment give apartment blocks a recognisable game-city silhouette.
 // Every detail is instanced into a handful of batches so the added geometry remains inexpensive.
 const InstancedBuildingAccents = React.memo(function InstancedBuildingAccents({ items, enabled = true }) {
-  const platformRef = useRef(null);
-  const railRef = useRef(null);
-  const postRef = useRef(null);
-  const roofUnitRef = useRef(null);
-  const roofVentRef = useRef(null);
+  const platformRef = useRef(null), railRef = useRef(null), postRef = useRef(null), roofUnitRef = useRef(null), roofVentRef = useRef(null);
   const geometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
   const platformMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e9e5d9', roughness: 0.82 }), []);
   const railMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f6f3e9', roughness: 0.58, metalness: 0.04 }), []);
   const postMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#78949a', roughness: 0.68, metalness: 0.12 }), []);
   const roofUnitMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#dce8e8', roughness: 0.76, metalness: 0.08 }), []);
   const roofVentMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#526b78', roughness: 0.8, metalness: 0.12 }), []);
-
   const details = useMemo(() => {
-    const platforms = [];
-    const rails = [];
-    const posts = [];
-    const roofUnits = [];
-    const roofVents = [];
+    const platforms = [], rails = [], posts = [], roofUnits = [], roofVents = [];
     if (!enabled) return { platforms, rails, posts, roofUnits, roofVents };
-
     const buildings = items.filter((item) => item.kind === 'building');
-    const worldPoint = (item, x, z) => {
-      const yaw = Number(item.rotationY) || 0;
-      const cos = Math.cos(yaw);
-      const sin = Math.sin(yaw);
-      return [item.x + x * cos + z * sin, item.z - x * sin + z * cos];
-    };
-
     buildings.forEach((item, buildingIndex) => {
-      const yaw = Number(item.rotationY) || 0;
       const faces = [
-        { normalX: 0, normalZ: 1, faceYaw: 0, axis: 'x', extent: item.width, depth: item.depth },
-        { normalX: 0, normalZ: -1, faceYaw: Math.PI, axis: 'x', extent: item.width, depth: item.depth },
-        { normalX: 1, normalZ: 0, faceYaw: Math.PI / 2, axis: 'z', extent: item.depth, depth: item.width },
-        { normalX: -1, normalZ: 0, faceYaw: -Math.PI / 2, axis: 'z', extent: item.depth, depth: item.width },
+        { nx: 0, nz: 1, yaw: 0, axis: 'x', extent: item.width, depth: item.depth },
+        { nx: 0, nz: -1, yaw: Math.PI, axis: 'x', extent: item.width, depth: item.depth },
+        { nx: 1, nz: 0, yaw: Math.PI / 2, axis: 'z', extent: item.depth, depth: item.width },
+        { nx: -1, nz: 0, yaw: -Math.PI / 2, axis: 'z', extent: item.depth, depth: item.width },
       ];
-
-      // Two balcony levels are enough to break up the tall rectangular facade without clutter.
-      const balconyLevels = Math.max(1, Math.min(3, Math.floor((item.height - 0.45) / 0.9)));
-      for (let level = 0; level < balconyLevels; level += 1) {
-        const y = 0.64 + level * ((item.height - 0.92) / Math.max(1, balconyLevels));
+      const levels = Math.max(1, Math.min(3, Math.floor((item.height - 0.45) / 0.9)));
+      for (let level = 0; level < levels; level += 1) {
+        const y = 0.64 + level * ((item.height - 0.92) / Math.max(1, levels)) - 0.02;
         faces.forEach((face, faceIndex) => {
-          // Rear and front balconies appear on every level; side balconies alternate for a varied skyline.
           if (faceIndex >= 2 && (level + buildingIndex) % 2 !== 0) return;
           const along = ((level + faceIndex + buildingIndex) % 2 === 0 ? -1 : 1) * face.extent * 0.19;
-          const normalOffset = face.depth / 2 + 0.12;
-          const localX = face.axis === 'x' ? along : face.normalX * normalOffset;
-          const localZ = face.axis === 'x' ? face.normalZ * normalOffset : along;
-          const [worldX, worldZ] = worldPoint(item, localX, localZ);
-          const rotation = yaw + face.faceYaw;
-          platforms.push({ position: [worldX, y, worldZ], rotation, scale: [0.62, 0.085, 0.30] });
-
-          const railLocalX = localX + face.normalX * 0.14;
-          const railLocalZ = localZ + face.normalZ * 0.14;
-          const [railX, railZ] = worldPoint(item, railLocalX, railLocalZ);
-          rails.push({ position: [railX, y + 0.16, railZ], rotation, scale: [0.62, 0.045, 0.045] });
-
+          const offset = face.depth / 2 + 0.12;
+          const x = face.axis === 'x' ? along : face.nx * offset;
+          const z = face.axis === 'x' ? face.nz * offset : along;
+          platforms.push({ item, position: [x, y, z], rotation: face.yaw, scale: [0.62, 0.085, 0.30] });
+          rails.push({ item, position: [x + face.nx * 0.14, y + 0.16, z + face.nz * 0.14], rotation: face.yaw, scale: [0.62, 0.045, 0.045] });
           [-1, 1].forEach((side) => {
-            const postAlong = along + side * 0.275;
-            const postX = face.axis === 'x' ? postAlong : face.normalX * (normalOffset + 0.14);
-            const postZ = face.axis === 'x' ? face.normalZ * (normalOffset + 0.14) : postAlong;
-            const [px, pz] = worldPoint(item, postX, postZ);
-            posts.push({ position: [px, y + 0.075, pz], rotation, scale: [0.045, 0.20, 0.045] });
+            const alongPost = along + side * 0.275;
+            const postX = face.axis === 'x' ? alongPost : face.nx * (offset + 0.14);
+            const postZ = face.axis === 'x' ? face.nz * (offset + 0.14) : alongPost;
+            posts.push({ item, position: [postX, y + 0.075, postZ], rotation: face.yaw, scale: [0.045, 0.20, 0.045] });
           });
         });
       }
-
-      // Paired rooftop service units add a little readable roofline detail.
       [-1, 1].forEach((side) => {
-        const localX = side * item.width * 0.25;
-        const localZ = -item.depth * 0.17;
-        const [unitX, unitZ] = worldPoint(item, localX, localZ);
-        roofUnits.push({
-          position: [unitX, item.height + 0.24, unitZ],
-          rotation: yaw,
-          scale: [0.30, 0.22, 0.29],
-        });
-        const [ventX, ventZ] = worldPoint(item, localX, localZ + item.depth * 0.15);
-        roofVents.push({
-          position: [ventX, item.height + 0.24, ventZ],
-          rotation: yaw,
-          scale: [0.18, 0.12, 0.025],
-        });
+        const x = side * item.width * 0.25, z = -item.depth * 0.17;
+        roofUnits.push({ item, position: [x, item.height + 0.22, z], rotation: 0, scale: [0.30, 0.22, 0.29] });
+        roofVents.push({ item, position: [x, item.height + 0.22, z + item.depth * 0.15], rotation: 0, scale: [0.18, 0.12, 0.025] });
       });
     });
     return { platforms, rails, posts, roofUnits, roofVents };
   }, [items, enabled]);
-
-  const writeInstances = useCallback((ref, entries) => {
-    const mesh = ref.current;
-    if (!mesh || !entries.length) return;
-    const transform = new THREE.Object3D();
-    entries.forEach((entry, index) => {
-      transform.position.set(...entry.position);
-      transform.rotation.set(0, entry.rotation || 0, 0);
-      transform.scale.set(...entry.scale);
-      transform.updateMatrix();
-      mesh.setMatrixAt(index, transform.matrix);
-    });
-    mesh.count = entries.length;
-    mesh.instanceMatrix.needsUpdate = true;
-  }, []);
-
+  const batches = useMemo(() => [
+    { ref: platformRef, entries: groupInstancesByItem(details.platforms) },
+    { ref: railRef, entries: groupInstancesByItem(details.rails) },
+    { ref: postRef, entries: groupInstancesByItem(details.posts) },
+    { ref: roofUnitRef, entries: groupInstancesByItem(details.roofUnits) },
+    { ref: roofVentRef, entries: groupInstancesByItem(details.roofVents) },
+  ], [details]);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const matrix = useMemo(() => new THREE.Matrix4(), []);
+  const lastState = useRef(new Map());
   useEffect(() => {
-    writeInstances(platformRef, details.platforms);
-    writeInstances(railRef, details.rails);
-    writeInstances(postRef, details.posts);
-    writeInstances(roofUnitRef, details.roofUnits);
-    writeInstances(roofVentRef, details.roofVents);
-  }, [details, writeInstances]);
-
+    const counts = [details.platforms.length, details.rails.length, details.posts.length, details.roofUnits.length, details.roofVents.length];
+    [platformRef, railRef, postRef, roofUnitRef, roofVentRef].forEach((ref, index) => {
+      if (ref.current) ref.current.count = counts[index];
+    });
+  }, [details]);
+  useFrame(() => {
+    let changed = false;
+    batches.forEach((batch, batchIndex) => {
+      const mesh = batch.ref.current;
+      if (!mesh) return;
+      for (const [item, entries] of batch.entries) {
+        if (!item.group) continue;
+        const signature = `${batchIndex}:${swallowableTransformKey(item)}`;
+        if (lastState.current.get(item) === signature) continue;
+        lastState.current.set(item, signature);
+        entries.forEach((entry) => writeSwallowableInstance(mesh, entry.index, item, entry.position, entry.rotation, entry.scale, dummy, matrix));
+        changed = true;
+      }
+      if (changed) mesh.instanceMatrix.needsUpdate = true;
+      changed = false;
+    });
+  });
   if (!enabled || !details.platforms.length) return null;
-  return (
-    <>
-      <instancedMesh ref={platformRef} args={[geometry, platformMaterial, details.platforms.length]} frustumCulled={false} />
-      <instancedMesh ref={railRef} args={[geometry, railMaterial, details.rails.length]} frustumCulled={false} />
-      <instancedMesh ref={postRef} args={[geometry, postMaterial, details.posts.length]} frustumCulled={false} />
-      <instancedMesh ref={roofUnitRef} args={[geometry, roofUnitMaterial, details.roofUnits.length]} frustumCulled={false} />
-      <instancedMesh ref={roofVentRef} args={[geometry, roofVentMaterial, details.roofVents.length]} frustumCulled={false} />
-    </>
-  );
+  return <>
+    <instancedMesh ref={platformRef} args={[geometry, platformMaterial, details.platforms.length]} frustumCulled={false} />
+    <instancedMesh ref={railRef} args={[geometry, railMaterial, details.rails.length]} frustumCulled={false} />
+    <instancedMesh ref={postRef} args={[geometry, postMaterial, details.posts.length]} frustumCulled={false} />
+    <instancedMesh ref={roofUnitRef} args={[geometry, roofUnitMaterial, details.roofUnits.length]} frustumCulled={false} />
+    <instancedMesh ref={roofVentRef} args={[geometry, roofVentMaterial, details.roofVents.length]} frustumCulled={false} />
+  </>;
 });
 
 // Lush, clustered cartoon crowns replace the single low-poly blob used for each tree.
@@ -1082,45 +1052,111 @@ const InstancedTreeCrowns = React.memo(function InstancedTreeCrowns({ items, qua
   const meshRef = useRef(null);
   const trees = useMemo(() => items.filter((item) => item.kind === 'tree'), [items]);
   const clusters = useMemo(() => [
-    { x: 0, y: 1.52, z: 0, scale: [0.68, 0.57, 0.64], shade: 1.02 },
-    { x: -0.34, y: 1.35, z: 0.03, scale: [0.48, 0.46, 0.48], shade: 0.88 },
-    { x: 0.34, y: 1.37, z: 0.02, scale: [0.48, 0.47, 0.48], shade: 1.12 },
-    { x: 0, y: 1.32, z: -0.29, scale: [0.52, 0.46, 0.5], shade: 0.95 },
+    { x: 0, y: 1.50, z: 0, scale: [0.68, 0.57, 0.64], shade: 1.02 },
+    { x: -0.34, y: 1.33, z: 0.03, scale: [0.48, 0.46, 0.48], shade: 0.88 },
+    { x: 0.34, y: 1.35, z: 0.02, scale: [0.48, 0.47, 0.48], shade: 1.12 },
+    { x: 0, y: 1.30, z: -0.29, scale: [0.52, 0.46, 0.5], shade: 0.95 },
   ], []);
   const geometry = useMemo(() => new THREE.IcosahedronGeometry(1, quality === 'High' ? 2 : 1), [quality]);
-  const material = useMemo(() => new THREE.MeshStandardMaterial({
-    color: '#ffffff', vertexColors: true, roughness: 0.9, metalness: 0.01,
-  }), []);
-
+  const material = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.9, metalness: 0.01 }), []);
+  const entries = useMemo(() => trees.flatMap((item, treeIndex) => clusters.map((cluster, clusterIndex) => ({
+    item, position: [cluster.x, cluster.y, cluster.z],
+    rotation: (treeIndex + clusterIndex) % 5 * 0.19, scale: cluster.scale, shade: cluster.shade,
+  }))), [trees, clusters]);
+  const grouped = useMemo(() => groupInstancesByItem(entries), [entries]);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const matrix = useMemo(() => new THREE.Matrix4(), []);
+  const lastState = useRef(new Map());
   useEffect(() => {
     const mesh = meshRef.current;
     if (!mesh) return;
-    const transform = new THREE.Object3D();
-    let index = 0;
-    trees.forEach((tree) => {
-      const yaw = Number(tree.rotationY) || 0;
-      const cos = Math.cos(yaw);
-      const sin = Math.sin(yaw);
-      const base = new THREE.Color(tree.color || '#58ad70');
-      clusters.forEach((cluster) => {
-        const x = cluster.x * cos + cluster.z * sin;
-        const z = -cluster.x * sin + cluster.z * cos;
-        transform.position.set(tree.x + x, cluster.y, tree.z + z);
-        transform.rotation.set(0, yaw + (index % 5) * 0.19, 0);
-        transform.scale.set(...cluster.scale);
-        transform.updateMatrix();
-        mesh.setMatrixAt(index, transform.matrix);
-        mesh.setColorAt(index, base.clone().multiplyScalar(cluster.shade));
-        index += 1;
-      });
+    mesh.count = entries.length;
+    const color = new THREE.Color();
+    entries.forEach((entry, index) => {
+      color.set(entry.item.color || '#58ad70').multiplyScalar(entry.shade);
+      mesh.setColorAt(index, color);
     });
-    mesh.count = index;
-    mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [trees, clusters]);
+  }, [entries]);
+  useFrame(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    let changed = false;
+    for (const [item, itemEntries] of grouped) {
+      if (!item.group) continue;
+      const signature = swallowableTransformKey(item);
+      if (lastState.current.get(item) === signature) continue;
+      lastState.current.set(item, signature);
+      itemEntries.forEach((entry) => writeSwallowableInstance(mesh, entry.index, item, entry.position, entry.rotation, entry.scale, dummy, matrix));
+      changed = true;
+    }
+    if (changed) mesh.instanceMatrix.needsUpdate = true;
+  });
+  if (!entries.length) return null;
+  return <instancedMesh ref={meshRef} args={[geometry, material, entries.length]} frustumCulled={false} castShadow={false} receiveShadow={false} />;
+});
 
-  if (!trees.length) return null;
-  return <instancedMesh ref={meshRef} args={[geometry, material, trees.length * clusters.length]} frustumCulled={false} castShadow receiveShadow={false} />;
+const CityAtmosphere = React.memo(function CityAtmosphere({ quality = 'High' }) {
+  const cloudRef = useRef(null), hazeRef = useRef(null);
+  const cloudGeometry = useMemo(() => new THREE.SphereGeometry(1, 12, 8), []);
+  const cloudMaterial = useMemo(() => new THREE.MeshBasicMaterial({
+    color: '#f4fbff', transparent: true, opacity: quality === 'Low' ? 0.15 : 0.24,
+    depthWrite: false, fog: true,
+  }), [quality]);
+  const hazeGeometry = useMemo(() => new THREE.SphereGeometry(1, 12, 7), []);
+  const hazeMaterial = useMemo(() => new THREE.MeshBasicMaterial({
+    color: '#e2f2ef', transparent: true, opacity: quality === 'Low' ? 0.025 : 0.045,
+    depthWrite: false, fog: true,
+  }), [quality]);
+  const clouds = useMemo(() => [
+    { x: -82, y: 16.5, z: -47, phase: 0.2, puffs: [[0,0,0,4.2,1.15,2.1],[-2.7,-0.25,0.1,2.7,0.9,1.8],[2.8,-0.18,-0.15,3.1,0.95,1.9],[0.8,0.35,-0.45,2.6,1.1,1.8]] },
+    { x: 78, y: 17.5, z: -62, phase: 1.7, puffs: [[0,0,0,4.4,1.1,2.0],[-2.9,-0.2,0.1,2.7,0.85,1.7],[2.7,-0.12,0.2,3.0,0.9,1.8],[0.2,0.34,-0.35,2.8,1.0,1.8]] },
+    { x: -70, y: 15.2, z: 77, phase: 3.1, puffs: [[0,0,0,4.0,1.1,2.0],[-2.8,-0.15,0.1,2.6,0.85,1.8],[2.7,-0.12,-0.1,2.9,0.9,1.8],[0,0.3,-0.4,2.6,0.95,1.7]] },
+    { x: 73, y: 16.2, z: 82, phase: 4.4, puffs: [[0,0,0,4.0,1.05,2.0],[-2.6,-0.15,0.1,2.5,0.82,1.7],[2.8,-0.12,-0.1,2.9,0.9,1.8]] },
+    { x: 8, y: 18.5, z: -88, phase: 5.2, puffs: [[0,0,0,4.1,1.1,2.0],[-2.7,-0.2,0.1,2.7,0.85,1.8],[2.8,-0.15,-0.2,2.8,0.9,1.8]] },
+  ], []);
+  const cloudInstances = useMemo(() => clouds.flatMap((cloud, cloudIndex) => cloud.puffs.map((puff) => ({ cloudIndex, puff }))), [clouds]);
+  const haze = useMemo(() => [
+    { position: [0, 0.28, -73], scale: [27, 1.15, 3.2] },
+    { position: [0, 0.25, 73], scale: [25, 1.05, 3.0] },
+    { position: [-73, 0.24, 0], scale: [3.1, 1.0, 24] },
+    { position: [73, 0.26, 0], scale: [3.0, 1.0, 24] },
+  ], []);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  useEffect(() => {
+    if (cloudRef.current) cloudRef.current.count = cloudInstances.length;
+    if (hazeRef.current) {
+      hazeRef.current.count = haze.length;
+      haze.forEach((entry, index) => {
+        dummy.position.set(...entry.position);
+        dummy.scale.set(...entry.scale);
+        dummy.updateMatrix();
+        hazeRef.current.setMatrixAt(index, dummy.matrix);
+      });
+      hazeRef.current.instanceMatrix.needsUpdate = true;
+    }
+  }, [cloudInstances, haze]);
+  useFrame(({ clock }) => {
+    const mesh = cloudRef.current;
+    if (!mesh) return;
+    const time = clock.elapsedTime;
+    cloudInstances.forEach((entry, index) => {
+      const cloud = clouds[entry.cloudIndex];
+      const driftX = Math.sin(time * 0.055 + cloud.phase) * 1.25;
+      const driftZ = Math.cos(time * 0.043 + cloud.phase) * 0.8;
+      const [ox, oy, oz, sx, sy, sz] = entry.puff;
+      dummy.position.set(cloud.x + driftX + ox, cloud.y + oy, cloud.z + driftZ + oz);
+      dummy.scale.set(sx, sy, sz);
+      dummy.rotation.set(0, Math.sin(time * 0.025 + cloud.phase) * 0.025, 0);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(index, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  return <>
+    <instancedMesh ref={cloudRef} args={[cloudGeometry, cloudMaterial, cloudInstances.length]} frustumCulled={false} />
+    <instancedMesh ref={hazeRef} args={[hazeGeometry, hazeMaterial, haze.length]} frustumCulled={false} />
+  </>;
 });
 
 const InstancedRoadMarkings = React.memo(function InstancedRoadMarkings({ marks }) {
@@ -1948,13 +1984,14 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
       <directionalLight position={[36, 50, 24]} intensity={2.25} color="#fff1d8" castShadow={graphicsQuality === 'High' && zoomOptic !== 8} shadow-mapSize-width={512} shadow-mapSize-height={512} shadow-camera-left={-88} shadow-camera-right={88} shadow-camera-top={88} shadow-camera-bottom={-88} shadow-bias={-0.0002} />
       <directionalLight position={[-40, 26, -36]} intensity={0.72} color="#83dfff" />
       <directionalLight position={[8, 18, 48]} intensity={0.28} color="#d7f3ff" />
-      <fog attach="fog" args={[graphicsQuality === 'High' ? '#b1cbd0' : '#9ebdc3', 190, 410]} />
+      <fog attach="fog" args={[graphicsQuality === 'High' ? '#b1cbd0' : '#a9c3c8', 155, 350]} />
       <group scale={WORLD_SCALE}>
         <CityFloor highQuality={graphicsQuality === 'High'} items={items} graphicsQuality={graphicsQuality} />
         {items.map((item) => <CityObject key={item.id} item={item} highQuality={graphicsQuality === 'High' && zoomOptic !== 8} />)}
         <InstancedBuildingWindows items={items} />
         <InstancedBuildingAccents items={items} enabled={graphicsQuality !== 'Low'} />
         <InstancedTreeCrowns items={items} quality={graphicsQuality} />
+        <CityAtmosphere quality={graphicsQuality} />
         {showBots && bots.map((bot, index) => bot.active ? (
           <Wormhole key={bot.id} color={bot.color} radius={bot.radius} groupRef={(node) => { botGroupRefs.current[index] = node; if (node) { node.position.x = bot.x; node.position.z = bot.z; node.scale.setScalar(bot.radius); } }} ringRef={(node) => { botRingRefs.current[index] = node; }} />
         ) : null)}
