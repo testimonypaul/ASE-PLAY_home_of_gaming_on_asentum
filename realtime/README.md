@@ -23,7 +23,7 @@ Replace the example host with the actual Worker host. Redeploy the preview after
 
 ## Important boundaries
 
-- The currently deployed Asentum V12 contract remains authoritative for paid entry, lobby/match deadlines, submitted scores, and prize/refund claims until a separately deployed V13 is validated and deliberately selected. V13 source is prepared in `contracts/wormhole_city_v13.js`; it is not deployed by this Worker.
+- The currently deployed Asentum V12 contract remains authoritative for paid entry, lobby/match deadlines, submitted scores, and prize/refund claims until the Asentum team provides and validates its replacement. This Worker does not deploy or change contracts.
 - Player movement is sent at up to 20 updates per second (50 ms) and rendered with client-side interpolation/prediction to reduce visible jitter.
 - The relay synchronizes visual gameplay state. It does not settle matches, authorise payments, or provide payout evidence.
 - Names and movement are browser-supplied preview data. The current Worker accepts wallet and match IDs supplied in WebSocket query parameters and does not verify signed wallet ownership or on-chain match membership.
