@@ -2376,6 +2376,9 @@ export default function WormholeCity({
     try { return window.localStorage.getItem(PLAYER_NAME_KEY) || 'Player'; } catch { return 'Player'; }
   });
   const [graphicsQuality, setGraphicsQuality] = useState(getInitialGraphicsQuality);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const audioContextRef = useRef(null);
+  const lastSoundSwallowRef = useRef(0);
   const [zoomOptic, setZoomOptic] = useState(2);
   const [joystick, setJoystick] = useState({ x: 0, y: 0 });
   const touchInputRef = useRef({ active: false, x: 0, z: 0 });
@@ -2385,6 +2388,66 @@ export default function WormholeCity({
   const recordedRoundRef = useRef('');
   const currentPracticeBest = Number(practiceBests[normalizePlayerKey(playerName)] || 0);
   const isPlaying = screen === 'game' && playing;
+  const playCollectSound = useCallback(() => {
+    const context = audioContextRef.current;
+    if (!context || context.state !== 'running') return;
+    const now = context.currentTime;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(390, now);
+    oscillator.frequency.exponentialRampToValueAtTime(760, now + 0.11);
+    oscillator.frequency.exponentialRampToValueAtTime(610, now + 0.19);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.065, now + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.23);
+  }, []);
+
+  const toggleGameSound = useCallback(() => {
+    if (soundEnabled) {
+      setSoundEnabled(false);
+      try { window.localStorage.setItem('wormhole-city-sound-enabled', 'false'); } catch { /* local preference is optional */ }
+      audioContextRef.current?.suspend?.();
+      return;
+    }
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      setMessage('Sound is not supported by this browser.');
+      return;
+    }
+    try {
+      if (!audioContextRef.current) audioContextRef.current = new AudioContextClass();
+      audioContextRef.current.resume().then(() => {
+        setSoundEnabled(true);
+        try { window.localStorage.setItem('wormhole-city-sound-enabled', 'true'); } catch { /* local preference is optional */ }
+      }).catch(() => setMessage('Tap SOUND again to enable audio on this device.'));
+    } catch {
+      setMessage('Sound could not be enabled on this device.');
+    }
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    try { setSoundEnabled(window.localStorage.getItem('wormhole-city-sound-enabled') === 'true'); } catch { /* sound defaults off */ }
+  }, []);
+
+  useEffect(() => {
+    if (!soundEnabled) {
+      lastSoundSwallowRef.current = hud.swallowed;
+      return;
+    }
+    if (isPlaying && hud.swallowed > lastSoundSwallowRef.current) playCollectSound();
+    lastSoundSwallowRef.current = hud.swallowed;
+  }, [hud.swallowed, isPlaying, soundEnabled, playCollectSound]);
+
+  useEffect(() => () => {
+    audioContextRef.current?.close?.().catch?.(() => {});
+    audioContextRef.current = null;
+  }, []);
+
   const liveWalletAddress = String(walletNativeAddress || walletAddress || '').trim();
   const pendingPracticePayment = pendingPracticeRaw && liveWalletAddress
     && sameAddress(pendingPracticeRaw.address, liveWalletAddress)
@@ -3877,6 +3940,9 @@ export default function WormholeCity({
       <div className="wormhole-viewport wh-main-viewport" onPointerMove={handleMouseMove} onPointerLeave={stopMouse}>
         {screen === 'game' && <div className="wh-optics-control" aria-label="Tactical zoom optics">
           <span className="wh-optics-label">OPTICS</span>
+          <button type="button" className={`wh-sound-button${soundEnabled ? ' is-active' : ''}`} onClick={toggleGameSound} aria-pressed={soundEnabled} title={soundEnabled ? 'Turn game sounds off' : 'Turn game sounds on'}>
+            <strong>♪</strong><small>SOUND {soundEnabled ? 'ON' : 'OFF'}</small>
+          </button>
           {ZOOM_OPTIC_OPTIONS.map((option) => {
             const owned = ownedZoomOptics.includes(option.level);
             const locked = option.level > 2 && !owned;
