@@ -1635,6 +1635,8 @@ function AdaptiveRenderScale({ quality }) {
 const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ, playing, onStats, onMessage, onNetworkState, onSwallow, remoteSwallowEventsRef, localSwallowAcksRef, livePlayers, livePlayersRef, localWalletAddress, touchInputRef, mouseInputRef, customization, speedBoostActive, showBots, graphicsQuality, zoomOptic }) {
   const citySeed = Number.isFinite(Number(worldSeed)) ? Number(worldSeed) : resetToken;
   const items = useMemo(() => buildCity(citySeed + 2026), [citySeed]);
+  const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
+  const movingTraffic = useMemo(() => items.filter((item) => item.kind === 'car' && item.moving), [items]);
   const playerGroupRef = useRef(null);
   const playerRingRef = useRef(null);
   const botGroupRefs = useRef([]);
@@ -1690,7 +1692,7 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
     const localAcks = localSwallowAcksRef?.current || [];
     while (localAcks.length) {
       const ack = localAcks.shift();
-      const item = items.find((entry) => entry.id === ack.itemId);
+      const item = itemById.get(ack.itemId);
       const ledger = localSwallowLedgerRef.current[ack.itemId];
       if (!item || !ledger) continue;
       if (ack.accepted === true) {
@@ -1715,7 +1717,7 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
     const remoteEvents = remoteSwallowEventsRef?.current || [];
     while (remoteEvents.length) {
       const event = remoteEvents.shift();
-      const target = items.find((item) => item.id === event.itemId);
+      const target = itemById.get(event.itemId);
       if (!target) continue;
       if (event.rejected) {
         target.active = true; target.sinking = false; target.sinkingBy = null; target.sinkElapsed = 0;
@@ -1809,8 +1811,8 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
     // Lightweight moving traffic: cars follow fixed lanes, wrap around the map, and pause
     // when an edible player/bot gets close so the catch feels intentional instead of frustrating.
     if (playing) {
-      for (const item of items) {
-        if (!item.active || item.sinking || item.kind !== 'car' || !item.moving) continue;
+      for (const item of movingTraffic) {
+        if (!item.active || item.sinking) continue;
         let stoppingDistance = Math.max(2.8, data.radius * 2.05 + 1.05);
         let stopForHole = data.radius >= item.requiredSize && Math.hypot(item.x - data.x, item.z - data.z) <= stoppingDistance;
         if (!stopForHole && showBots) {
@@ -1839,7 +1841,7 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
         const bot = bots[index];
         if (!bot.active) continue;
         bot.think -= delta;
-        const currentTarget = bot.targetItemId ? items.find((item) => item.id === bot.targetItemId) : null;
+        const currentTarget = bot.targetItemId ? itemById.get(bot.targetItemId) : null;
         if (currentTarget?.moving && currentTarget.active && !currentTarget.sinking) {
           bot.targetX = currentTarget.x;
           bot.targetZ = currentTarget.z;
@@ -1939,7 +1941,7 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
           bot.x = THREE.MathUtils.clamp(bot.x + bot.velocityX * delta, -WORLD_EDGE, WORLD_EDGE);
           bot.z = THREE.MathUtils.clamp(bot.z + bot.velocityZ * delta, -WORLD_EDGE, WORLD_EDGE);
 
-          const target = bot.targetItemId ? items.find((item) => item.id === bot.targetItemId) : null;
+          const target = bot.targetItemId ? itemById.get(bot.targetItemId) : null;
           if (target && target.active && !target.sinking && bot.radius >= target.requiredSize) {
             const targetDistance = Math.hypot(target.x - bot.x, target.z - bot.z);
             const captureExtra = target.kind === 'lamp' ? 1.0 : target.kind === 'car' ? 1.55 : target.kind === 'tree' ? 0.92 : target.kind === 'person' ? 0.86 : target.kind === 'palm' ? 0.98 : target.kind === 'rock' ? 0.78 : target.kind === 'tyre' ? 0.92 : target.kind === 'log' ? 0.88 : 0.32;
