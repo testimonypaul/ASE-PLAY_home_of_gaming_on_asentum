@@ -1597,6 +1597,41 @@ function RendererQuality({ quality }) {
   return null;
 }
 
+function AdaptiveRenderScale({ quality }) {
+  const { setDpr } = useThree();
+  const monitor = useRef({ elapsed: 0, averageMs: 16.7, current: 1, min: 0.68, max: 1.12 });
+
+  useEffect(() => {
+    const limits = quality === 'High'
+      ? { start: 1.0, min: 0.68, max: 1.12 }
+      : quality === 'Medium'
+        ? { start: 0.9, min: 0.66, max: 0.9 }
+        : { start: 0.68, min: 0.54, max: 0.68 };
+    monitor.current = { elapsed: 0, averageMs: 16.7, current: limits.start, min: limits.min, max: limits.max };
+    setDpr(limits.start);
+  }, [quality, setDpr]);
+
+  useFrame((_, delta) => {
+    const state = monitor.current;
+    // Ignore extreme tab-resume pauses; they are not a useful measure of render load.
+    const frameMs = Math.max(8, Math.min(50, delta * 1000));
+    state.averageMs += (frameMs - state.averageMs) * 0.06;
+    state.elapsed += Math.min(delta, 0.05);
+    if (state.elapsed < 1.5) return;
+    state.elapsed = 0;
+
+    let next = state.current;
+    if (state.averageMs > 21.5) next = Math.max(state.min, state.current - 0.08);
+    else if (state.averageMs < 15.5) next = Math.min(state.max, state.current + 0.04);
+
+    if (Math.abs(next - state.current) >= 0.03) {
+      state.current = Number(next.toFixed(2));
+      setDpr(state.current);
+    }
+  });
+  return null;
+}
+
 const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ, playing, onStats, onMessage, onNetworkState, onSwallow, remoteSwallowEventsRef, localSwallowAcksRef, livePlayers, livePlayersRef, localWalletAddress, touchInputRef, mouseInputRef, customization, speedBoostActive, showBots, graphicsQuality, zoomOptic }) {
   const citySeed = Number.isFinite(Number(worldSeed)) ? Number(worldSeed) : resetToken;
   const items = useMemo(() => buildCity(citySeed + 2026), [citySeed]);
@@ -1608,6 +1643,8 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
   const remoteRingRefs = useRef({});
   const localSwallowLedgerRef = useRef({});
   const networkSendElapsedRef = useRef(0);
+  const cullingElapsedRef = useRef(0);
+  const cullingInitializedRef = useRef(false);
   const bots = useMemo(() => PRACTICE_BOT_DEFS.map((bot, index) => ({ ...bot, active: true, radius: START_RADIUS, score: 0, swallowed: 0, targetX: bot.x, targetZ: bot.z, targetItemId: null, targetOpponentId: null, behavior: 'forage', velocityX: 0, velocityZ: 0, think: 0.2 + index * 0.17, isEating: false })), [resetToken]);
   const keysRef = useRef(new Set());
   const timeRef = useRef(0);
@@ -2011,16 +2048,23 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
       }
     }
 
-    // Distance culling: keep far-away city props in the world simulation but stop drawing them.
-    // The radius is larger in High quality to avoid visible pop-in around the closer camera.
+    // Distance culling keeps far-away city props out of the draw list. Refresh it
+    // several times per second rather than scanning the full city on every rendered frame.
     const visibleRange = Math.min(75, (graphicsQuality === 'High' ? 35 : graphicsQuality === 'Medium' ? 29 : 23) * opticFactor);
-    const visibleRangeSq = visibleRange * visibleRange;
-    for (const item of items) {
-      if (!item.group) continue;
-      const vx = item.x - data.x;
-      const vz = item.z - data.z;
-      const withinRenderRange = (vx * vx + vz * vz) <= visibleRangeSq;
-      item.group.visible = item.active && (item.sinking || withinRenderRange);
+    cullingElapsedRef.current += delta;
+    const cullingInterval = graphicsQuality === 'High' ? 0.1 : 0.14;
+    if (!cullingInitializedRef.current || cullingElapsedRef.current >= cullingInterval) {
+      cullingElapsedRef.current = 0;
+      cullingInitializedRef.current = true;
+      for (const item of items) {
+        if (!item.group) continue;
+        const vx = item.x - data.x;
+        const vz = item.z - data.z;
+        const wasVisible = item.group.visible;
+        const range = visibleRange + (wasVisible ? 2.0 : 0);
+        const withinRenderRange = (vx * vx + vz * vz) <= range * range;
+        item.group.visible = item.active && (item.sinking || withinRenderRange);
+      }
     }
 
     if (playing) {
@@ -3854,6 +3898,7 @@ export default function WormholeCity({
         >
           <Suspense fallback={null}>
             <RendererQuality quality={graphicsQuality} />
+            <AdaptiveRenderScale quality={graphicsQuality} />
             <Arena
               key={resetToken}
               resetToken={resetToken}
