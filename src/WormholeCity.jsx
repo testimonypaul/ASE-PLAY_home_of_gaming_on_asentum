@@ -622,13 +622,63 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
     ];
     content = (
       <>
-        {tiers.map((tier, index) => <React.Fragment key={index}>
-          <Box position={[0, tier.y, 0]} size={[tier.w, tier.h, tier.w]} color={index % 2 ? '#d4edf4' : item.color} />
-          <Box position={[0, tier.y + tier.h * 0.2, tier.w / 2 + 0.012]} size={[tier.w * 0.68, 0.07, 0.025]} color="#7ec9e1" />
-        </React.Fragment>)}
-        <mesh position={[0, 9.2, 0]}>
-          <cylinderGeometry args={[0.055, 0.14, 1.55, 6]} />
-          <meshStandardMaterial color="#d8f3fb" metalness={0.45} roughness={0.35} />
+        {tiers.map((tier, index) => (
+          <React.Fragment key={index}>
+            <Box
+              position={[0, tier.y, 0]}
+              size={[tier.w, tier.h, tier.w]}
+              color={index % 2 ? '#d4edf4' : item.color}
+              surface="facade"
+              beveled
+              castShadow={castBuildingShadow}
+              receiveShadow={castBuildingShadow}
+              rotation={[0, index % 2 === 0 ? Math.PI / 4 : 0, 0]}
+            />
+            {/* A bold upper cornice separates each stepped tier. */}
+            <Box
+              position={[0, tier.y + tier.h * 0.49, 0]}
+              size={[tier.w + 0.08, 0.065, tier.w + 0.08]}
+              color={index === 0 ? '#ffc857' : index % 2 ? '#5bdbf4' : '#f4f0df'}
+              beveled
+            />
+            {/* Deep blue glass bay with three bright panes on the front face. */}
+            <Box
+              position={[0, tier.y, tier.w / 2 + 0.025]}
+              size={[tier.w * 0.76, tier.h * 0.48, 0.045]}
+              color="#234b61"
+              surface="glass"
+              beveled
+            />
+            {[-1, 0, 1].map((pane) => (
+              <Box
+                key={pane}
+                position={[pane * tier.w * 0.22, tier.y, tier.w / 2 + 0.054]}
+                size={[tier.w * 0.16, tier.h * 0.34, 0.022]}
+                color={index % 2 ? '#a5e9f4' : '#71cde8'}
+                surface="glass"
+                beveled
+              />
+            ))}
+            <Box
+              position={[0, tier.y - tier.h * 0.34, tier.w / 2 + 0.052]}
+              size={[tier.w * 0.78, 0.055, 0.035]}
+              color="#fff0c5"
+              beveled
+            />
+          </React.Fragment>
+        ))}
+        {/* Faceted crown and luminous beacon finish the skyline landmark. */}
+        <mesh position={[0, 8.92, 0]} rotation={[0, Math.PI / 4, 0]} castShadow={castBuildingShadow}>
+          <coneGeometry args={[0.42, 0.72, 4, 1]} />
+          <meshStandardMaterial color="#f0c56a" roughness={0.52} metalness={0.12} />
+        </mesh>
+        <mesh position={[0, 9.45, 0]}>
+          <cylinderGeometry args={[0.055, 0.11, 0.82, 8]} />
+          <meshStandardMaterial color="#e7f8fa" emissive="#66dcf4" emissiveIntensity={0.24} metalness={0.38} roughness={0.3} />
+        </mesh>
+        <mesh position={[0, 9.88, 0]}>
+          <sphereGeometry args={[0.12, 12, 8]} />
+          <meshStandardMaterial color="#78e6f5" emissive="#46d9f4" emissiveIntensity={0.9} />
         </mesh>
       </>
     );
