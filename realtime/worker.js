@@ -1,4 +1,4 @@
-const MAX_COORDINATE=65,MAX_RADIUS=8,STATE_INTERVAL_MS=80,PLAYER_TTL_MS=15000;
+const MAX_COORDINATE=65,MAX_RADIUS=8,STATE_INTERVAL_MS=50,PLAYER_TTL_MS=15000;
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}})}
 function validWallet(value){const wallet=String(value||"").trim().toLowerCase();return /^ase1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}$/.test(wallet)?wallet:""}
 function validMatchId(value){const id=String(value||"").trim();return /^[1-9][0-9]{0,15}$/.test(id)?id:""}
