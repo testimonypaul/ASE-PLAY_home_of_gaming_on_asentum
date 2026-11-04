@@ -1956,8 +1956,10 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
           const ease = t * t * (3 - 2 * t);
           const pullX = sinkTarget.x - item.sinkStartX;
           const pullZ = sinkTarget.z - item.sinkStartZ;
-          const pullDistance = Math.max(0.001, Math.hypot(pullX, pullZ));
-          const orbitRadius = Math.sin(Math.PI * ease) * Math.max(0.14, Math.min(0.42, item.footprint * 0.22));
+          const pullDistance = Math.hypot(pullX, pullZ);
+          const orbitRadius = Math.sin(Math.PI * ease)
+            * Math.max(0.14, Math.min(0.42, item.footprint * 0.22))
+            * Math.min(1, Math.max(0.35, pullDistance / 5));
           const spiralAngle = ease * Math.PI * 3.2 + item.randomSeed * Math.PI * 2;
           const baseX = THREE.MathUtils.lerp(item.sinkStartX, sinkTarget.x, ease);
           const baseZ = THREE.MathUtils.lerp(item.sinkStartZ, sinkTarget.z, ease);
