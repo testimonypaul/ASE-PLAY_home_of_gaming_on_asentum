@@ -729,11 +729,11 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
         </mesh>
         <mesh position={[0, item.height * 0.84, 0]}>
           <sphereGeometry args={[0.22, 7, 5]} />
-          <meshStandardMaterial color="#527d43" roughness={1} />
+          <meshStandardMaterial color="#4eae5d" emissive="#174b22" emissiveIntensity={0.16} roughness={0.92} />
         </mesh>
         {fronds.map((angle) => <mesh key={angle} position={[Math.cos(angle) * 0.34, item.height * 0.84, Math.sin(angle) * 0.34]} rotation={[Math.cos(angle) * 0.78, -angle, Math.sin(angle) * 0.78]}>
           <coneGeometry args={[0.16, 1.38, 5]} />
-          <meshStandardMaterial color={item.color} roughness={0.92} flatShading />
+          <meshStandardMaterial color="#58c96b" emissive="#174b25" emissiveIntensity={0.24} roughness={0.84} side={THREE.DoubleSide} />
         </mesh>)}
       </group>
     );
@@ -1072,8 +1072,10 @@ const InstancedTreeCrowns = React.memo(function InstancedTreeCrowns({ items, qua
     if (!mesh) return;
     mesh.count = entries.length;
     const color = new THREE.Color();
+    const vividLeafGreen = new THREE.Color('#58d56b');
     entries.forEach((entry, index) => {
-      color.set(entry.item.color || '#58ad70').multiplyScalar(entry.shade);
+      // Lift every canopy towards a fresh green so shaded foliage never reads as black.
+      color.set(entry.item.color || '#58ad70').lerp(vividLeafGreen, 0.42).multiplyScalar(Math.max(0.98, entry.shade));
       mesh.setColorAt(index, color);
     });
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -1427,6 +1429,8 @@ const CityFloor = React.memo(function CityFloor({ highQuality = false, items = [
 });
 
 function Wormhole({ color, radius, groupRef, ringRef, rimStyle = 'plain' }) {
+  const energyArcARef = useRef(null);
+  const energyArcBRef = useRef(null);
   const points = useMemo(() => Array.from({ length: 16 }, (_, index) => {
     const angle = (index / 16) * Math.PI * 2;
     return { angle, x: Math.cos(angle), z: Math.sin(angle) };
@@ -1481,11 +1485,21 @@ function Wormhole({ color, radius, groupRef, ringRef, rimStyle = 'plain' }) {
         float horizonFalloff = smoothstep(0.015, 0.30, depthRadius);
         colour *= horizonFalloff;
 
+        // Three slow energy streams spiral down the inner funnel. They stay
+        // on the wall so the centre remains a genuine dark void.
+        float spiralPhase = angle * 3.0 + depthRadius * 22.0 - uTime * 1.15;
+        float spiralLines = pow(max(0.0, sin(spiralPhase) * 0.5 + 0.5), 8.0);
+        float spiralMask = smoothstep(0.32, 0.55, depthRadius)
+                         * (1.0 - smoothstep(0.84, 0.985, depthRadius));
+        float innerCurrent = pow(max(0.0, sin(angle * 2.0 - uTime * 0.72 + depthRadius * 12.0) * 0.5 + 0.5), 5.0);
+        colour += ringColor * spiralLines * spiralMask * 0.16;
+        colour += ringColor * innerCurrent * spiralMask * 0.035;
+
         // A tiny reflected tint lives only near the far inner wall, never in
         // the centre; the bright custom colour stays on the external rim.
         float reflectedEdge = smoothstep(0.76, 0.985, depthRadius)
                             * (1.0 - smoothstep(0.985, 1.0, depthRadius));
-        colour += ringColor * reflectedEdge * 0.012;
+        colour += ringColor * reflectedEdge * 0.018;
         gl_FragColor = vec4(colour, 1.0);
       }
     `,
@@ -1494,7 +1508,18 @@ function Wormhole({ color, radius, groupRef, ringRef, rimStyle = 'plain' }) {
     toneMapped: false,
   }), [color]);
   useFrame(({ clock }) => {
-    if (wellMaterial.uniforms.uTime) wellMaterial.uniforms.uTime.value = clock.elapsedTime;
+    const time = clock.elapsedTime;
+    if (wellMaterial.uniforms.uTime) wellMaterial.uniforms.uTime.value = time;
+    if (ringRef?.current?.material) ringRef.current.material.emissiveIntensity = 0.42 + Math.sin(time * 2.2) * 0.10;
+    if (energyArcARef.current) {
+      energyArcARef.current.rotation.y = time * 0.72;
+      energyArcARef.current.rotation.z = Math.sin(time * 0.55) * 0.035;
+      energyArcARef.current.material.opacity = 0.38 + (Math.sin(time * 1.8) + 1) * 0.08;
+    }
+    if (energyArcBRef.current) {
+      energyArcBRef.current.rotation.y = -time * 0.48 + 1.4;
+      energyArcBRef.current.rotation.z = Math.cos(time * 0.62) * 0.025;
+    }
   });
   useEffect(() => () => wellMaterial.dispose(), [wellMaterial]);
 
@@ -1519,6 +1544,14 @@ function Wormhole({ color, radius, groupRef, ringRef, rimStyle = 'plain' }) {
       <mesh ref={ringRef} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.075, 0]} renderOrder={10}>
         <torusGeometry args={[0.86, 0.06, 8, 40]} />
         <meshPhysicalMaterial color={color} emissive={color} emissiveIntensity={0.46} roughness={0.26} metalness={0.14} clearcoat={0.52} />
+      </mesh>
+      <mesh ref={energyArcARef} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.055, 0]} renderOrder={9}>
+        <torusGeometry args={[1.015, 0.018, 5, 56, Math.PI * 1.24]} />
+        <meshBasicMaterial color={color} transparent opacity={0.46} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh ref={energyArcBRef} rotation={[Math.PI / 2, 0.02, 0.8]} position={[0, 0.052, 0]} renderOrder={9}>
+        <torusGeometry args={[1.105, 0.009, 4, 48, Math.PI * 0.92]} />
+        <meshBasicMaterial color={color} transparent opacity={0.34} depthWrite={false} toneMapped={false} />
       </mesh>
       {rimStyle === 'flower' && petals.map(({ angle, x, z }) => (
         <mesh key={`flower-${angle}`} position={[x, 0.07, z]} rotation={[0, -angle - Math.PI / 2, 0]} scale={[0.085, 0.035, 0.13]} renderOrder={11}>
@@ -1876,8 +1909,20 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
       playerGroupRef.current.position.x = data.x;
       playerGroupRef.current.position.z = data.z;
       playerGroupRef.current.scale.setScalar(data.radius);
-      if (playerRingRef.current && playing) playerRingRef.current.rotation.z = Math.sin(timeRef.current * 1.35) * 0.015;
+      if (playerRingRef.current) {
+        const pulse = Math.max(0, Number(data.growthPulse) || 0);
+        playerRingRef.current.scale.setScalar(1 + Math.sin((1 - pulse) * Math.PI) * 0.19);
+        if (pulse > 0) data.growthPulse = Math.max(0, pulse - delta * 2.4);
+        if (playing) playerRingRef.current.rotation.z = Math.sin(timeRef.current * 1.35) * 0.015;
+      }
     }
+    bots.forEach((bot, index) => {
+      const ring = botRingRefs.current[index];
+      if (!ring) return;
+      const pulse = Math.max(0, Number(bot.growthPulse) || 0);
+      ring.scale.setScalar(1 + Math.sin((1 - pulse) * Math.PI) * 0.19);
+      if (pulse > 0) bot.growthPulse = Math.max(0, pulse - delta * 2.4);
+    });
     if (playing && !showBots && onNetworkState) {
       networkSendElapsedRef.current += delta;
       if (networkSendElapsedRef.current >= 0.05) {
@@ -1907,14 +1952,22 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
           const ownerRemote = remoteWallet ? remoteStateMap[remoteWallet] : null;
           const sinkTarget = ownerBot || ownerRemote || data;
           item.sinkElapsed += delta;
-          const t = Math.min(1, item.sinkElapsed / 0.52);
+          const t = Math.min(1, item.sinkElapsed / 0.68);
           const ease = t * t * (3 - 2 * t);
-          item.group.position.x = THREE.MathUtils.lerp(item.sinkStartX, sinkTarget.x, ease);
-          item.group.position.z = THREE.MathUtils.lerp(item.sinkStartZ, sinkTarget.z, ease);
-          item.group.position.y = 0.02 - ease * 0.62;
-          item.group.rotation.z = ease * 0.72;
-          item.group.rotation.x = ease * 0.3;
-          item.group.scale.setScalar(Math.max(0.001, 1 - ease * 0.98));
+          const pullX = sinkTarget.x - item.sinkStartX;
+          const pullZ = sinkTarget.z - item.sinkStartZ;
+          const pullDistance = Math.max(0.001, Math.hypot(pullX, pullZ));
+          const orbitRadius = Math.sin(Math.PI * ease) * Math.max(0.14, Math.min(0.42, item.footprint * 0.22));
+          const spiralAngle = ease * Math.PI * 3.2 + item.randomSeed * Math.PI * 2;
+          const baseX = THREE.MathUtils.lerp(item.sinkStartX, sinkTarget.x, ease);
+          const baseZ = THREE.MathUtils.lerp(item.sinkStartZ, sinkTarget.z, ease);
+          item.group.position.x = baseX + Math.cos(spiralAngle) * orbitRadius;
+          item.group.position.z = baseZ + Math.sin(spiralAngle) * orbitRadius;
+          item.group.position.y = 0.02 + Math.sin(Math.PI * ease) * 0.13 - ease * (0.72 + Math.min(0.24, item.height * 0.025));
+          item.group.rotation.y = spiralAngle * 0.72;
+          item.group.rotation.z = ease * 0.48;
+          item.group.rotation.x = ease * 0.24;
+          item.group.scale.setScalar(Math.max(0.001, 1 - Math.pow(ease, 1.08) * 0.985));
           if (t >= 1) {
             const wasLocalPlayer = item.sinkingBy === 'player';
             const localLedger = wasLocalPlayer ? localSwallowLedgerRef.current[item.id] : null;
@@ -1928,6 +1981,7 @@ const Arena = React.memo(function Arena({ resetToken, worldSeed, spawnX, spawnZ,
             item.active = false; item.sinking = false; item.sinkingBy = null; item.group.visible = false;
             const radiusBefore = sinkTarget.radius;
             sinkTarget.radius = Math.min(4.8, sinkTarget.radius + item.gain * 0.85);
+            sinkTarget.growthPulse = 1;
             sinkTarget.score += item.points; sinkTarget.swallowed += 1;
             if (wasLocalPlayer && localLedger) {
               localLedger.completed = true; localLedger.radiusDelta = sinkTarget.radius - radiusBefore; localLedger.scoreDelta = item.points;
