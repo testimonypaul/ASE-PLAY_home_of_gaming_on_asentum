@@ -554,21 +554,13 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
 
   let content = null;
   if (item.kind === 'building') {
-    const windowRows = Math.max(1, Math.min(highQuality ? 3 : 2, Math.floor(item.height * (highQuality ? 1.0 : 0.8))));
-    const windows = [];
-    for (let row = 0; row < windowRows; row += 1) {
-      for (let column = -1; column <= 1; column += 1) {
-        windows.push(
-          <Box key={`w-${row}-${column}`} position={[column * item.width * 0.29, 0.34 + row * 0.53, item.depth / 2 + 0.008]} size={[0.16, 0.22, 0.025]} color="#c8f3ff" />,
-        );
-      }
-    }
     content = (
       <>
-        <Box position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="plaster" castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
-        <Box position={[0, item.height + 0.06, 0]} size={[item.width + 0.12, 0.12, item.depth + 0.12]} color={item.roofColor} surface="roof" castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
-        {windows}
-        <Box position={[0, 0.4, item.depth / 2 + 0.014]} size={[0.24, 0.42, 0.03]} color="#855d46" />
+        <Box position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="facade" beveled castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
+        <Box position={[0, item.height + 0.06, 0]} size={[item.width + 0.16, 0.13, item.depth + 0.16]} color={item.roofColor} surface="roof" beveled castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
+        <Box position={[item.width * 0.25, item.height + 0.17, -item.depth * 0.18]} size={[0.34, 0.20, 0.30]} color="#89969b" beveled />
+        <Box position={[-item.width * 0.23, item.height + 0.17, -item.depth * 0.18]} size={[0.22, 0.20, 0.22]} color="#667984" beveled />
+        <Box position={[0, 0.4, item.depth / 2 + 0.014]} size={[0.24, 0.42, 0.03]} color="#855d46" beveled />
       </>
     );
   } else if (item.kind === 'house') {
@@ -576,7 +568,7 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
       <>
         {/* Grounded foundation and textured-looking facade layers add depth without image textures. */}
         <Box position={[0, 0.08, 0]} size={[item.width + 0.12, 0.16, item.depth + 0.12]} color="#b9b6a9" surface="stone" castShadow={castBuildingShadow} />
-        <Box position={[0, item.height / 2 + 0.05, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="plaster" castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
+        <Box position={[0, item.height / 2 + 0.05, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="plaster" beveled castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
         {/* Two pitched roof slabs make a gable roof rather than a simple pyramid. */}
         <Box position={[0, item.height + 0.21, item.depth * 0.205]} size={[item.width + 0.22, 0.13, item.depth * 0.61]} color={item.roofColor} surface="roof" rotation={[0.48, 0, 0]} castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
         <Box position={[0, item.height + 0.21, -item.depth * 0.205]} size={[item.width + 0.22, 0.13, item.depth * 0.61]} color={item.roofColor} surface="roof" rotation={[-0.48, 0, 0]} castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
@@ -599,7 +591,7 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
   } else if (item.kind === 'bungalow') {
     content = (
       <>
-        <Box position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="plaster" castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
+        <Box position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="plaster" beveled castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
         <Box position={[0, item.height + 0.06, 0]} size={[item.width + 0.18, 0.12, item.depth + 0.18]} color={item.roofColor} surface="roof" castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
         {highQuality && <Box position={[0, item.height + 0.14, 0]} size={[item.width + 0.2, 0.045, item.depth + 0.2]} color="#e3dfd2" />}
         <Box position={[0, 0.36, item.depth / 2 + 0.016]} size={[0.27, 0.58, 0.04]} color="#8c6248" />
@@ -609,8 +601,8 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
   } else if (item.kind === 'kiosk') {
     content = (
       <>
-        <Box position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="plaster" castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
-        <Box position={[0, item.height + 0.08, 0]} size={[item.width + 0.16, 0.16, item.depth + 0.16]} color={item.roofColor} surface="roof" />
+        <Box position={[0, item.height / 2, 0]} size={[item.width, item.height, item.depth]} color={item.color} surface="plaster" beveled castShadow={castBuildingShadow} receiveShadow={castBuildingShadow} />
+        <Box position={[0, item.height + 0.08, 0]} size={[item.width + 0.16, 0.16, item.depth + 0.16]} color={item.roofColor} surface="roof" beveled />
         <Box position={[0, item.height * 0.62, item.depth / 2 + 0.018]} size={[item.width * 0.66, 0.22, 0.035]} color="#fff1c7" />
         <Box position={[0, 0.22, item.depth / 2 + 0.02]} size={[item.width * 0.7, 0.36, 0.035]} color="#72543f" />
         <Box position={[0, item.height + 0.2, 0]} size={[item.width * 0.58, 0.07, item.depth * 0.6]} color="#fff0c8" />
@@ -642,9 +634,9 @@ const CityObject = React.memo(function CityObject({ item, highQuality = false })
           <cylinderGeometry args={[0.13, 0.19, 1.04, 7]} />
           <meshStandardMaterial color="#765039" roughness={1} />
         </mesh>
-        <mesh position={[0, 1.55, 0]}>
-          <coneGeometry args={[0.7, item.height * 0.7, 8]} />
-          <meshStandardMaterial color={item.color} roughness={1} />
+        <mesh position={[0, 1.48, 0]} scale={[1.0, 0.82, 0.96]} castShadow={highQuality} receiveShadow={highQuality}>
+          <icosahedronGeometry args={[0.66, highQuality ? 2 : 1]} />
+          <meshStandardMaterial color={item.color} roughness={0.88} metalness={0.01} />
         </mesh>
       </>
     );
