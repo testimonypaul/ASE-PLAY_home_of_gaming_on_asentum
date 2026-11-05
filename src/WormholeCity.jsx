@@ -2805,7 +2805,7 @@ export default function WormholeCity({
       `Experience: ${lobbyFeedbackRating}`,
       `Player: ${playerName.trim() || 'Anonymous'}`,
       `Details: ${lobbyFeedbackDetails.trim() || 'No extra details supplied.'}`,
-    ].join('\\n');
+    ].join('\n');
 
     // Open the community group directly from the user gesture, then copy a
     // ready-to-send report. Nothing is uploaded or sent without the player's action.
@@ -3377,7 +3377,7 @@ export default function WormholeCity({
       autoPracticeRecoveryRef.current = '';
       return;
     }
-    if (PRACTICE_MAINTENANCE) return;
+    // Continue reconciling any already-paid practice transaction safely during maintenance.
     if (!walletConnected || !liveWalletAddress || !chainContractReady || chainBusy) return;
     if (!sameAddress(pending.address, liveWalletAddress)) return;
     if (pending.contractAddress && !sameAddress(pending.contractAddress, contractAddress)) return;
@@ -4034,7 +4034,7 @@ export default function WormholeCity({
               {activeChainMatchId && ['lobby', 'playing', 'submitting', 'refunding', 'settled'].includes(chainPhase) && <button type="button" className="wh-menu-secondary" onClick={resumeActiveChainMatch}>RESUME MATCH #{activeChainMatchId}</button>}
               {!contractConfigured && <button type="button" className="wh-menu-secondary" onClick={beginLocalPreviewOnly}>FREE LOCAL MOVEMENT TEST · NO ASE</button>}
             </div>
-            {PRACTICE_MAINTENANCE && <div className="wh-practice-maintenance" role="status"><strong>PRACTICE PLAY IS UNDER MAINTENANCE</strong><span>We're temporarily pausing Practice Play while we gather feedback on the live arena experience. No new practice entry payment will be requested. The competitive lobby remains open.</span></div>}
+            {PRACTICE_MAINTENANCE && <div className="wh-practice-maintenance" role="status"><strong>PRACTICE PLAY IS UNDER MAINTENANCE</strong><span>New Practice Play starts are paused while we gather feedback on the live arena experience. Existing paid entries will still be safely reconciled without another charge. The competitive lobby remains open.</span></div>}
             {pendingPracticePayment && <p className="wh-payment-status" role="status">{walletConnected && liveWalletAddress && sameAddress(pendingPracticePayment.address, liveWalletAddress) ? 'Your previous practice payment is being checked. If its credit is available, select RESUME PRACTICE to approve the zero-ASE session start. No new payment will be taken.' : 'Reconnect the wallet used for your pending practice entry. No new payment is needed.'}</p>}
             <section className="wh-room-browser" aria-label="Live Wormhole City arena rooms">
               <div className="wh-room-browser-head">
