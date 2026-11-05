@@ -225,7 +225,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
       preview: '/worm_hole_city.png',
       status: 'AVAILABLE',
       type: 'ASE-PLAY ORIGINAL',
-      description: 'Play Cartoon Town. Practice costs 5 ASE; arena entries cost 10 ASE and require at least three players. Guide your wormhole, build your score, and compete for the winner’s share.',
+      description: 'Practice Play is temporarily under maintenance. The live arena lobby remains open for testing: 10 ASE entry, minimum three players. Guide your wormhole, compete, and share your lobby feedback.',
       action: 'Open game',
       tags: ['Cartoon Town', 'Testnet'],
     },
