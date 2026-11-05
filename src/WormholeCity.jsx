@@ -3957,6 +3957,7 @@ export default function WormholeCity({
             {chainPhase === 'refunding' && <button type="button" className="wh-menu-primary" disabled={chainBusy || ownPayoutWei <= 0n || !chainContractReady || !isChainParticipant} onClick={claimOnchainPrize}>{claimStatus === 'claiming' ? 'CLAIMING REFUND…' : ownPayoutWei > 0n ? `CLAIM ${chainMatch?.feeASE || LOBBY_ENTRY_ASE} ASE REFUND` : claimStatus === 'claimed' ? 'REFUND CLAIMED' : 'NO REFUND OWED'}</button>}
             {chainPhase === 'settled' && <button type="button" className="wh-menu-primary" onClick={() => { setRoundMode('lobby-chain'); setPlaying(false); setTimeLeft(0); setScreen('game'); }}>VIEW MATCH RESULT</button>}
             {chainPhase === 'lobby' && <button type="button" className="wh-menu-secondary" disabled={chainBusy} onClick={() => refreshCurrentChainMatch(activeChainMatchId).catch((error) => setChainError(String(error?.message || error)))}>REFRESH LOBBY STATUS</button>}
+            <a className="wh-feedback-submit" href="https://t.me/Pcaofweb3" target="_blank" rel="noopener noreferrer">SHARE LOBBY FEEDBACK <span aria-hidden="true">↗</span></a>
             <button type="button" className="wh-menu-secondary" onClick={returnToMenu}>BACK TO MENU · MATCH CONTINUES</button>
             <button type="button" className="wh-menu-secondary" onClick={onExit}>BACK TO ASE-PLAY</button>
           </div>
@@ -4138,6 +4139,7 @@ export default function WormholeCity({
             </div>}
             {roundMode === 'lobby-preview' && <div className="wh-lobby-preview-note">Local preview only. No payment was taken.</div>}
             {chainError && !pendingPracticePayment && <div className="wh-chain-error" role="alert">{playerFacingError(chainError)}</div>}
+            {roundMode === 'lobby-chain' && <a className="wh-feedback-submit" href="https://t.me/Pcaofweb3" target="_blank" rel="noopener noreferrer">SHARE YOUR ARENA FEEDBACK <span aria-hidden="true">↗</span></a>}
             <div className="wormhole-end-actions">{roundMode === 'practice' && <button type="button" disabled={PRACTICE_MAINTENANCE} onClick={startPractice}>{PRACTICE_MAINTENANCE ? 'PRACTICE PLAY ON MAINTENANCE' : 'PLAY PRACTICE AGAIN · 5 ASE'}</button>}<button type="button" onClick={returnToMenu}>MAIN MENU</button><button type="button" onClick={exitCompetitiveMatch}>BACK TO ASE-PLAY</button></div>
           </div>
         </div>}
