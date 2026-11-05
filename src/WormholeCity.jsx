@@ -11,7 +11,7 @@ const PRACTICE_ENTRY_ASE = 5;
 const PRACTICE_MAINTENANCE = true; // Temporarily disable paid Practice Play while the arena lobby is tested.
 const LOBBY_ENTRY_ASE = 10;
 const LOBBY_MAINTENANCE = false;
-const MIN_LOBBY_PLAYERS = 2;
+const MIN_LOBBY_PLAYERS = 3;
 const WORMHOLE_REALTIME_URL = String(import.meta.env.VITE_WORMHOLE_REALTIME_URL || '').trim();
 const WEEKLY_LEADERBOARD_KEY = 'wormhole-city-weekly-top3-v1';
 const PRACTICE_BEST_KEY = 'wormhole-city-practice-best-v1';
@@ -4091,7 +4091,7 @@ export default function WormholeCity({
             <div className="wh-entry-notice"><strong>ARENA TESTING</strong><span>Practice Play: <strong>UNDER MAINTENANCE</strong> · no new practice entry payments will be requested.</span><span>Arena: <strong>LIVE LOBBY OPEN</strong> · testnet competitive entries remain available. Entry fee: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE · minimum {chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS} players.</span><span>Zoom Optics: 2×, 4× and 8× are unlocked free for preview testing. No optic purchase payment will be taken.</span></div>
             <div className="wh-map-card">
               <div className="wh-map-art"><img src="/cartoon-town-map.webp" alt="Cartoon Town map preview" loading="eager" /><span>MAP 01</span></div>
-              <div className="wh-map-meta"><strong>Cartoon Town · Tree-Lined Coast</strong><small>Colourful city blocks · tree-lined streets · pocket parks<br />Coastal map · shared multiplayer arena · minimum 2 players</small></div>
+              <div className="wh-map-meta"><strong>Cartoon Town · Tree-Lined Coast</strong><small>Colourful city blocks · tree-lined streets · pocket parks<br />Coastal map · shared multiplayer arena · minimum 3 players</small></div>
             </div>
             <section className="wh-weekly-panel" aria-label="Weekly top three high scores"><div className="wh-weekly-panel-head"><div><small>THIS WEEK</small><h3>TOP 3 HIGH SCORES</h3></div><span>{chainContractReady ? 'ARENA SCORES' : 'PRACTICE PREVIEW'}</span></div>{weeklyTop3.length ? <div className="wh-weekly-entries">{weeklyTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? 'No scores for this week yet.' : 'No practice scores yet.'}</p>}<p className="wh-weekly-disclaimer">The Top 3 players share 10% of the Treasury Pool contributions added during that week: 1st place receives 60%, 2nd place 25%, and 3rd place 15%. Scores reset at the start of each new week. Weekly payouts will begin once the on-chain reward system is enabled.</p></section>
             <div className="wh-personal-best"><span>PREVIOUS PRACTICE PERSONAL BEST</span><strong>{currentPracticeBest.toLocaleString()}</strong><small>Saved on this device · Practice Play is temporarily under maintenance.</small></div>
