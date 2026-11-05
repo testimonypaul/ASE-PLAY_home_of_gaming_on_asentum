@@ -3946,7 +3946,7 @@ export default function WormholeCity({
           </div>
           <div className="wh-lobby-rules-grid">
             <div><small>ENTRY PER PLAYER</small><strong>{chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE</strong><span>Charged when you join</span></div>
-            <div><small>MINIMUM PLAYERS</small><strong>{chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS} real players</strong><span>2 real players required</span></div>
+            <div><small>MINIMUM PLAYERS</small><strong>{chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS} real players</strong><span>{chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS} real players required to start</span></div>
             <div><small>WINNER SHARE</small><strong>50% of pool</strong><span>Winner can claim the prize</span></div>
             <div><small>TREASURY SHARE</small><strong>50% of pool</strong><span>Retained by the house</span></div>
           </div>
