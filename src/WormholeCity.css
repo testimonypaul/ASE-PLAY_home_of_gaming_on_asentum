@@ -739,6 +739,7 @@
 }
 .wh-feedback-submit {
   display: flex;
+  text-decoration: none;
   min-height: 43px;
   align-items: center;
   justify-content: center;
