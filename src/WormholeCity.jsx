@@ -8,6 +8,7 @@ const ROUND_SECONDS = 2 * 60;
 const SCORE_SUBMISSION_SECONDS = 120;
 const LOBBY_COUNTDOWN_SECONDS = 60;
 const PRACTICE_ENTRY_ASE = 5;
+const PRACTICE_MAINTENANCE = true; // Temporarily disable paid Practice Play while the arena lobby is tested.
 const LOBBY_ENTRY_ASE = 10;
 const LOBBY_MAINTENANCE = false;
 const MIN_LOBBY_PLAYERS = 3;
@@ -2336,6 +2337,9 @@ export default function WormholeCity({
   const [arenaRooms, setArenaRooms] = useState([]);
   const [roomClockNowMs, setRoomClockNowMs] = useState(() => Date.now());
   const [arenaRoomsStatus, setArenaRoomsStatus] = useState('checking');
+  const [lobbyFeedbackRating, setLobbyFeedbackRating] = useState('Smooth');
+  const [lobbyFeedbackDetails, setLobbyFeedbackDetails] = useState('');
+  const [lobbyFeedbackStatus, setLobbyFeedbackStatus] = useState('');
   const arenaRoomsRefreshBusyRef = useRef(false);
   const [weeklyTop3, setWeeklyTop3] = useState(readWeeklyTop3);
   const [practiceBests, setPracticeBests] = useState(readPracticeBests);
@@ -2795,6 +2799,26 @@ export default function WormholeCity({
   const updateStats = useCallback((next) => setHud(next), []);
   const updateMessage = useCallback((next) => setMessage(next), []);
 
+  const shareLobbyFeedback = useCallback(async () => {
+    const feedback = [
+      'ASE-PLAY · Wormhole City Arena Lobby Feedback',
+      `Experience: ${lobbyFeedbackRating}`,
+      `Player: ${playerName.trim() || 'Anonymous'}`,
+      `Details: ${lobbyFeedbackDetails.trim() || 'No extra details supplied.'}`,
+    ].join('\\n');
+
+    // Open the community group directly from the user gesture, then copy a
+    // ready-to-send report. Nothing is uploaded or sent without the player's action.
+    window.open('https://t.me/Pcaofweb3', '_blank', 'noopener,noreferrer');
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(feedback);
+      setLobbyFeedbackStatus('Feedback copied. Paste it as a message in the ASE-PLAY Telegram group.');
+    } catch {
+      setLobbyFeedbackStatus('Telegram opened. Please describe your lobby experience in the group.');
+    }
+  }, [lobbyFeedbackRating, lobbyFeedbackDetails, playerName]);
+
   const resetInputs = useCallback(() => {
     touchInputRef.current = { active: false, x: 0, z: 0 };
     mouseInputRef.current = { active: false, x: 0, y: 0 };
@@ -3098,6 +3122,12 @@ export default function WormholeCity({
   }, [screen]);
 
   const startPractice = useCallback(async () => {
+    if (PRACTICE_MAINTENANCE) {
+      const text = 'Practice Play is temporarily under maintenance while we collect feedback on the live Arena Lobby. No new practice payment will be requested. The Arena Lobby remains open.';
+      setChainError('');
+      setMessage(text);
+      return;
+    }
     // A saved payment must never block a manual retry. We first read the on-chain credit
     // and only send startPractice when that credit is confirmed.
     if (currentMatchNeedsResolution) {
@@ -3347,6 +3377,7 @@ export default function WormholeCity({
       autoPracticeRecoveryRef.current = '';
       return;
     }
+    if (PRACTICE_MAINTENANCE) return;
     if (!walletConnected || !liveWalletAddress || !chainContractReady || chainBusy) return;
     if (!sameAddress(pending.address, liveWalletAddress)) return;
     if (pending.contractAddress && !sameAddress(pending.contractAddress, contractAddress)) return;
@@ -3829,8 +3860,8 @@ export default function WormholeCity({
   };
 
   const infoContent = {
-    lobby: { title: 'Arena lobby maintenance', body: 'The competitive lobby is temporarily unavailable while the V12 rollout is being prepared. No lobby entry payment can be made during maintenance. Existing matches and any available refunds can still be accessed.' },
-    about: { title: 'About Wormhole City', body: 'Explore Cartoon Town, swallow city objects to grow, and beat your best score. Practice costs 5 ASE for a 2-minute round. Arena entry costs 10 ASE per player.' },
+    lobby: { title: 'Arena lobby', body: 'Join the shared Cartoon Town lobby, wait for the player countdown, and compete in a live arena match. Arena entry costs 10 ASE per player and requires at least three players.' },
+    about: { title: 'About Wormhole City', body: 'Explore Cartoon Town, swallow city objects to grow, and compete in the shared arena. Practice Play is temporarily under maintenance. The live Arena Lobby remains open with a 10 ASE entry and a minimum of three players.' },
     privacy: { title: 'Privacy', body: 'Your player name, graphics quality and practice best are saved in this browser. Wallet actions require your approval.' },
     contact: { title: 'Contact', body: 'Community contact details will be added here soon.' },
   };
@@ -3840,7 +3871,7 @@ export default function WormholeCity({
       <style>{SHOP_STYLES}</style>
       <div className={`wh-chain-state ${chainStatus === 'ready' ? 'is-ready' : chainStatus === 'paused' ? 'is-warning' : 'is-error'}`}>
         <strong>{chainStatus === 'ready' ? 'WORMHOLE CITY READY' : chainStatus === 'paused' ? 'GAME TEMPORARILY PAUSED' : chainStatus === 'checking' ? 'PREPARING YOUR GAME…' : chainStatus === 'policy-mismatch' ? 'CONTRACT UPDATE REQUIRED' : 'RECONNECTING TO WORMHOLE CITY…'}</strong>
-        <span>{chainStatus === 'ready' ? `Practice ${chainPolicy?.practiceFeeASE} ASE · arena ${chainPolicy?.entryFeeASE} ASE · minimum ${chainPolicy?.minimumPlayers} players` : chainStatus === 'paused' ? 'New entries are unavailable right now.' : chainStatus === 'policy-mismatch' ? (Number(chainPolicy?.submitSeconds) !== SCORE_SUBMISSION_SECONDS ? 'The deployed contract score-submission window does not match this build. Keep the game closed until the team-approved contract and matching frontend settings have been verified.' : 'The deployed contract rules do not match this preview.') : 'Checking game status…'}</span>
+        <span>{chainStatus === 'ready' ? `${PRACTICE_MAINTENANCE ? 'Practice Play · UNDER MAINTENANCE' : `Practice ${chainPolicy?.practiceFeeASE} ASE`} · arena ${chainPolicy?.entryFeeASE} ASE · minimum ${chainPolicy?.minimumPlayers} players` : chainStatus === 'paused' ? 'New entries are unavailable right now.' : chainStatus === 'policy-mismatch' ? (Number(chainPolicy?.submitSeconds) !== SCORE_SUBMISSION_SECONDS ? 'The deployed contract score-submission window does not match this build. Keep the game closed until the team-approved contract and matching frontend settings have been verified.' : 'The deployed contract rules do not match this preview.') : 'Checking game status…'}</span>
         <span>{walletConnected && liveWalletAddress ? `Wallet connected · ${playerName.trim() || 'Player'}` : 'Connect your wallet to play'}</span>
       </div>
       {chainError && !pendingPracticePayment && <div className="wh-chain-error wh-global-chain-error" role="alert"><span>{playerFacingError(chainError)}</span><button type="button" onClick={() => setChainError('')}>DISMISS</button></div>}
@@ -3997,12 +4028,13 @@ export default function WormholeCity({
             <label className="wh-player-label" htmlFor="wh-player-name">PLAYER NAME</label>
             <input id="wh-player-name" className="wh-player-input" maxLength={18} value={playerName} onChange={(event) => setPlayerName(event.target.value)} placeholder="Enter a name" />
             <div className="wh-menu-actions">
-              <button type="button" className="wh-menu-primary" disabled={!chainReady || chainBusy || currentMatchNeedsResolution} onClick={startPractice}>{chainBusy ? 'WAITING FOR WALLET…' : (pendingPracticePayment || chainPractice?.active === true || Number(chainPractice?.availableCredits ?? chainPractice?.credits ?? 0) > 0) ? 'RESUME PRACTICE' : `PLAY PRACTICE · ${chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE`} <span aria-hidden="true">→</span></button>
+              <button type="button" className="wh-menu-primary" disabled={PRACTICE_MAINTENANCE || !chainReady || chainBusy || currentMatchNeedsResolution} onClick={startPractice}>{PRACTICE_MAINTENANCE ? 'PRACTICE PLAY · UNDER MAINTENANCE' : chainBusy ? 'WAITING FOR WALLET…' : (pendingPracticePayment || chainPractice?.active === true || Number(chainPractice?.availableCredits ?? chainPractice?.credits ?? 0) > 0) ? 'RESUME PRACTICE' : `PLAY PRACTICE · ${chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE`}</button>
               <button type="button" className="wh-menu-secondary" disabled={LOBBY_MAINTENANCE || !chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment)} onClick={joinLobby}>{LOBBY_MAINTENANCE ? 'LOBBY ON MAINTENANCE' : `JOIN PREVIEW LOBBY · ${chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE`}</button>
               <button type="button" className="wh-menu-secondary" onClick={() => setShopOpen(true)}>SHOP &amp; INVENTORY</button>
               {activeChainMatchId && ['lobby', 'playing', 'submitting', 'refunding', 'settled'].includes(chainPhase) && <button type="button" className="wh-menu-secondary" onClick={resumeActiveChainMatch}>RESUME MATCH #{activeChainMatchId}</button>}
               {!contractConfigured && <button type="button" className="wh-menu-secondary" onClick={beginLocalPreviewOnly}>FREE LOCAL MOVEMENT TEST · NO ASE</button>}
             </div>
+            {PRACTICE_MAINTENANCE && <div className="wh-practice-maintenance" role="status"><strong>PRACTICE PLAY IS UNDER MAINTENANCE</strong><span>We're temporarily pausing Practice Play while we gather feedback on the live arena experience. No new practice entry payment will be requested. The competitive lobby remains open.</span></div>}
             {pendingPracticePayment && <p className="wh-payment-status" role="status">{walletConnected && liveWalletAddress && sameAddress(pendingPracticePayment.address, liveWalletAddress) ? 'Your previous practice payment is being checked. If its credit is available, select RESUME PRACTICE to approve the zero-ASE session start. No new payment will be taken.' : 'Reconnect the wallet used for your pending practice entry. No new payment is needed.'}</p>}
             <section className="wh-room-browser" aria-label="Live Wormhole City arena rooms">
               <div className="wh-room-browser-head">
@@ -4036,13 +4068,32 @@ export default function WormholeCity({
               })}
               <p className="wh-room-browser-note">Only one waiting lobby is open at a time. When its countdown ends, that match keeps running and a fresh lobby can open. Each wallet must resolve its own active match before entering another.</p>
             </section>
-            <div className="wh-entry-notice"><strong>PREVIEW TESTING</strong><span>Practice: {chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE · 2-minute round · no prize. Your best score is saved on this device.</span><span>Arena: <strong>PREVIEW LOBBY OPEN</strong> · testnet competitive entries are enabled for this preview only. Entry fee: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE.</span><span>Zoom Optics: 2×, 4× and 8× are unlocked free for preview testing. No optic purchase payment will be taken.</span></div>
+            <section className="wh-lobby-feedback" aria-label="Arena lobby feedback">
+              <div className="wh-lobby-feedback-heading">
+                <small>HELP US TEST THE LIVE ARENA</small>
+                <h3>How was your lobby experience?</h3>
+                <p>Tell us how matchmaking, the shared countdown, player sync and match start worked for you.</p>
+              </div>
+              <label htmlFor="wh-lobby-feedback-rating">YOUR EXPERIENCE</label>
+              <select id="wh-lobby-feedback-rating" className="wh-feedback-select" value={lobbyFeedbackRating} onChange={(event) => { setLobbyFeedbackRating(event.target.value); setLobbyFeedbackStatus(''); }}>
+                <option value="Smooth">Everything worked smoothly</option>
+                <option value="Some issues">I experienced some issues</option>
+                <option value="Could not join">I could not join the lobby</option>
+                <option value="Match did not start">The match did not start correctly</option>
+              </select>
+              <label htmlFor="wh-lobby-feedback-details">DETAILS (OPTIONAL)</label>
+              <textarea id="wh-lobby-feedback-details" className="wh-feedback-textarea" rows={3} maxLength={700} value={lobbyFeedbackDetails} onChange={(event) => { setLobbyFeedbackDetails(event.target.value); setLobbyFeedbackStatus(''); }} placeholder="What happened? What should we improve? Please don't include private keys or recovery phrases." />
+              <button type="button" className="wh-feedback-submit" onClick={shareLobbyFeedback}>COPY FEEDBACK &amp; OPEN TELEGRAM <span aria-hidden="true">↗</span></button>
+              {lobbyFeedbackStatus && <p className="wh-feedback-status" role="status">{lobbyFeedbackStatus}</p>}
+              <small className="wh-feedback-disclaimer">Your feedback is not sent automatically. We'll copy it for you to paste into the ASE-PLAY Telegram group. Never include wallet seed phrases or private keys.</small>
+            </section>
+            <div className="wh-entry-notice"><strong>ARENA TESTING</strong><span>Practice Play: <strong>UNDER MAINTENANCE</strong> · no new practice entry payments will be requested.</span><span>Arena: <strong>LIVE LOBBY OPEN</strong> · testnet competitive entries remain available. Entry fee: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE · minimum {chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS} players.</span><span>Zoom Optics: 2×, 4× and 8× are unlocked free for preview testing. No optic purchase payment will be taken.</span></div>
             <div className="wh-map-card">
               <div className="wh-map-art"><img src="/cartoon-town-map.webp" alt="Cartoon Town map preview" loading="eager" /><span>MAP 01</span></div>
-              <div className="wh-map-meta"><strong>Cartoon Town · Tree-Lined Coast</strong><small>Colourful city blocks · tree-lined streets · pocket parks<br />Coastal map · 2-minute rounds · 4 practice rivals</small></div>
+              <div className="wh-map-meta"><strong>Cartoon Town · Tree-Lined Coast</strong><small>Colourful city blocks · tree-lined streets · pocket parks<br />Coastal map · shared multiplayer arena · minimum 3 players</small></div>
             </div>
             <section className="wh-weekly-panel" aria-label="Weekly top three high scores"><div className="wh-weekly-panel-head"><div><small>THIS WEEK</small><h3>TOP 3 HIGH SCORES</h3></div><span>{chainContractReady ? 'ARENA SCORES' : 'PRACTICE PREVIEW'}</span></div>{weeklyTop3.length ? <div className="wh-weekly-entries">{weeklyTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? 'No scores for this week yet.' : 'No practice scores yet.'}</p>}<p className="wh-weekly-disclaimer">The Top 3 players share 10% of the Treasury Pool contributions added during that week: 1st place receives 60%, 2nd place 25%, and 3rd place 15%. Scores reset at the start of each new week. Weekly payouts will begin once the on-chain reward system is enabled.</p></section>
-            <div className="wh-personal-best"><span>YOUR PRACTICE PERSONAL BEST</span><strong>{currentPracticeBest.toLocaleString()}</strong><small>Saved on this device · keep playing to beat your best.</small></div>
+            <div className="wh-personal-best"><span>PREVIOUS PRACTICE PERSONAL BEST</span><strong>{currentPracticeBest.toLocaleString()}</strong><small>Saved on this device · Practice Play is temporarily under maintenance.</small></div>
             <div className="wh-menu-utility">
               <div><label htmlFor="wh-graphics">GRAPHICS QUALITY</label><select id="wh-graphics" className="wh-quality-select" value={graphicsQuality} onChange={(event) => setGraphicsQuality(event.target.value)}><option>High</option><option>Medium</option><option>Low</option></select></div>
               <div><label>YOUR INVENTORY</label><div className="wh-inventory"><span>Speed boosts</span><strong>{customization.boosts}</strong></div></div>
@@ -4087,7 +4138,7 @@ export default function WormholeCity({
             </div>}
             {roundMode === 'lobby-preview' && <div className="wh-lobby-preview-note">Local preview only. No payment was taken.</div>}
             {chainError && !pendingPracticePayment && <div className="wh-chain-error" role="alert">{playerFacingError(chainError)}</div>}
-            <div className="wormhole-end-actions">{roundMode === 'practice' && <button type="button" onClick={startPractice}>PLAY PRACTICE AGAIN · 5 ASE</button>}<button type="button" onClick={returnToMenu}>MAIN MENU</button><button type="button" onClick={exitCompetitiveMatch}>BACK TO ASE-PLAY</button></div>
+            <div className="wormhole-end-actions">{roundMode === 'practice' && <button type="button" disabled={PRACTICE_MAINTENANCE} onClick={startPractice}>{PRACTICE_MAINTENANCE ? 'PRACTICE PLAY ON MAINTENANCE' : 'PLAY PRACTICE AGAIN · 5 ASE'}</button>}<button type="button" onClick={returnToMenu}>MAIN MENU</button><button type="button" onClick={exitCompetitiveMatch}>BACK TO ASE-PLAY</button></div>
           </div>
         </div>}
       </div>
@@ -4118,7 +4169,7 @@ export default function WormholeCity({
 
       {infoPanel && infoContent[infoPanel] && <div className="wormhole-info-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setInfoPanel(''); }}><section className="wh-info-card" role="dialog" aria-modal="true" aria-label={infoContent[infoPanel].title}><h2>{infoContent[infoPanel].title}</h2><p>{infoContent[infoPanel].body}</p><button type="button" onClick={() => setInfoPanel('')}>GOT IT</button></section></div>}
 
-      <footer className="wormhole-footnote">Cartoon Town · Practice {PRACTICE_ENTRY_ASE} ASE · Arena {LOBBY_ENTRY_ASE} ASE · minimum {MIN_LOBBY_PLAYERS} players · lobby {formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} · 2-minute match · winner 50% / house 50%.</footer>
+      <footer className="wormhole-footnote">Cartoon Town · Practice Play: under maintenance · Arena {LOBBY_ENTRY_ASE} ASE · minimum {MIN_LOBBY_PLAYERS} players · lobby {formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} · 2-minute match · winner 50% / house 50%.</footer>
     </div>
   );
 }
