@@ -1,0 +1,34 @@
+# ASE-PLAY Names Marketplace
+
+This folder contains the first testnet implementation draft for the native Asentum @-Names marketplace.
+
+## Design
+
+- Only already-registered Asentum names are accepted.
+- A seller creates a listing intent, transfers the name to this contract with the native wallet `transferName(name, marketplace)` method, then finalizes the listing.
+- Finalization calls the registry's `transfer(name, marketplace)` from the marketplace contract itself. This is a no-op ownership check: it only succeeds if the registry now recognizes this contract as the owner.
+- A buyer's exact ASE payment, the registry transfer to the buyer, and the 95% seller / 5% treasury payout happen in the same contract call. A failure reverts the entire sale.
+- Offers are escrowed in ASE. The seller can accept or reject them; buyers can cancel open offers or withdraw rejected / no-longer-live offers.
+- Sellers can cancel an active listing and receive the name back.
+- No listing fee. The 5% fee is charged only on completed sales.
+
+## Contract interface
+
+- `init(treasuryHex)`
+- `createListingIntent(name, priceWei)`
+- `finalizeListing(name)`
+- `cancelListingIntent(name)` — for a name already deposited in escrow
+- `buyNow(listingId)`
+- `makeOffer(listingId)` — send offer amount as `msg.value`
+- `acceptOffer(offerId)`
+- `rejectOffer(offerId)`
+- `cancelOffer(offerId)`
+- `withdrawOffer(offerId)`
+- `cancelListing(listingId)`
+- Read methods: `getConfig`, `getListings`, `getListing`, `getOffers`, `getMyOffers`, `getMyListings`
+
+## Before deployment
+
+This source is not approved for production deployment yet. Validate it against the live Asentum VM and the actual Name Registry implementation first. In particular, test the registry self-transfer used as the escrow-ownership check, the native ASE transfer primitive, all failure/revert paths, and the wallet's 0.3.1 `transferName` method. Do not configure the frontend address until these tests pass.
+
+The contract is intended for Asentum testnet chain 1423 first. Deploy and initialize it with the treasury's hex address, then set `VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS` in the ASE-PLAY Pages environment. Never use a wallet private key in the frontend or source code.
