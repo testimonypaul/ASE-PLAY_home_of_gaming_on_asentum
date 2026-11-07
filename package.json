@@ -10,7 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@asentum/connect": "^0.1.9",
+    "@asentum/connect": "^0.2.0",
     "@asevault/connect": "^0.3.3",
     "@react-three/fiber": "^9.8.2",
     "lucide-react": "^1.55.0",
