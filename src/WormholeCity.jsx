@@ -2485,6 +2485,9 @@ export default function WormholeCity({
   const realtimeTargetMatchId = activeChainMatchId && ['lobby', 'playing'].includes(chainPhase)
     ? String(activeChainMatchId)
     : (screen === 'menu' ? String(activeOpenRoom?.id || '') : '');
+  // Keep one socket for the same match while the player moves between menu, lobby,
+  // and game. Reconnecting on each screen transition can trigger stale close events.
+  const realtimeScreenActive = ['menu', 'lobby', 'game'].includes(screen);
   const walletHasSubmittedScore = Boolean(liveWalletAddress && Object.keys(chainMatch?.runs || {}).some((address) => sameAddress(address, liveWalletAddress)));
   const isChainParticipant = Boolean(liveWalletAddress && chainPlayers.some((address) => sameAddress(address, liveWalletAddress)));
   const isChainWinner = Boolean(chainMatch?.winner && liveWalletAddress && sameAddress(chainMatch.winner, liveWalletAddress));
@@ -2655,19 +2658,38 @@ export default function WormholeCity({
       // returns the exact same current top three and submitted names as the admin.
       const result = await readChain('getLeaderboards');
       const records = Array.isArray(result?.weeklyTop3) ? result.weeklyTop3 : [];
-      const entries = records.map((record, index) => {
+      const entries = await Promise.all(records.map(async (record, index) => {
         const wallet = String(record?.wallet || '').trim();
         const score = Number(record?.score);
         const submittedName = String(record?.name || '').trim();
+        const matchId = String(record?.matchId || '');
+        let savedProfileName = '';
+        // The contract's score/name remains authoritative for ranking. The realtime
+        // room can provide a newer display name for that same wallet and match.
+        if (WORMHOLE_REALTIME_URL && wallet && matchId) {
+          try {
+            const profileUrl = new URL(WORMHOLE_REALTIME_URL);
+            profileUrl.protocol = profileUrl.protocol === 'wss:' ? 'https:' : profileUrl.protocol === 'ws:' ? 'http:' : profileUrl.protocol;
+            profileUrl.pathname = '/profile';
+            profileUrl.search = '';
+            profileUrl.searchParams.set('matchId', matchId);
+            profileUrl.searchParams.set('wallet', wallet);
+            const response = await fetch(profileUrl.toString(), { method: 'GET', cache: 'no-store' });
+            if (response.ok) {
+              const profile = await response.json();
+              savedProfileName = String(profile?.name || '').trim();
+            }
+          } catch { /* use the submitted on-chain name when profile lookup is unavailable */ }
+        }
         return {
           playerKey: wallet.toLowerCase() || `weekly-rank-${index + 1}`,
           wallet,
-          name: submittedName || (sameAddress(wallet, liveWalletAddress) ? (playerName.trim() || 'You') : 'Unnamed player'),
+          name: savedProfileName || submittedName || (sameAddress(wallet, liveWalletAddress) ? (playerName.trim() || 'You') : 'Unnamed player'),
           score,
-          matchId: String(record?.matchId || ''),
+          matchId,
           updatedAt: record?.achievedAt ? new Date(Number(record.achievedAt) * 1000).toISOString() : '',
         };
-      }).filter((entry) => Number.isFinite(entry.score) && entry.score >= 0);
+      })).filter((entry) => Number.isFinite(entry.score) && entry.score >= 0);
       setWeeklyTop3(entries);
     } catch (error) {
       // Keep the last successful on-chain result if the RPC is temporarily unavailable.
@@ -2958,7 +2980,7 @@ export default function WormholeCity({
   useEffect(() => {
     const shouldConnect = Boolean(
       WORMHOLE_REALTIME_URL && realtimeTargetMatchId && walletConnected && liveWalletAddress
-      && ['menu', 'lobby', 'game'].includes(screen)
+      && realtimeScreenActive
     );
     if (!shouldConnect) {
       if (liveSocketRef.current) {
@@ -3087,7 +3109,7 @@ export default function WormholeCity({
       try { socket.close(1000, 'Room or screen changed'); } catch { /* already closed */ }
       if (liveSocketRef.current === socket) liveSocketRef.current = null;
     };
-  }, [screen, realtimeTargetMatchId, walletConnected, liveWalletAddress, realtimeReconnectTick, playerName, customization.color]);
+  }, [realtimeScreenActive, realtimeTargetMatchId, walletConnected, liveWalletAddress, realtimeReconnectTick, playerName, customization.color]);
 
   useEffect(() => {
     if (realtimeStatus === 'connected') sendArenaProfile();

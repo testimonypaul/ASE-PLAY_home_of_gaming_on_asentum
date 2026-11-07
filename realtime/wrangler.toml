@@ -11,5 +11,5 @@ tag = "v1"
 new_sqlite_classes = ["MatchRoom"]
 
 [vars]
-# Preview-only origin. Add production domains only after security hardening.
+# Exact Pages origins allowed to connect. Redeploy this Worker after changing the list.
 ALLOWED_ORIGINS = "https://feature-wormhole-city-rebuil.aseflipgame.pages.dev,https://feature-wormhole-city-reacti.aseflipgame.pages.dev,https://aseflipgame.pages.dev"
