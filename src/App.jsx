@@ -1241,7 +1241,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       </header>
 
       {activePage === 'names' ? (
-        <NamesMarketplace client={client} wallet={asentumWallet} connected={connected} walletAddress={walletNativeAddress} openConnect={openConnect} />
+        <NamesMarketplace client={client} wallet={asentumWallet} connected={connected} walletAddress={address} walletNativeAddress={walletNativeAddress} openConnect={openConnect} />
       ) : activePage === 'wormhole' ? (
         <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 items-stretch justify-center p-2 sm:p-4">
           <Suspense fallback={<div className="flex min-h-[60vh] w-full items-center justify-center rounded-2xl border border-cyan-400/20 bg-[#08131e] text-sm font-bold text-cyan-100">Loading Wormhole City…</div>}>
