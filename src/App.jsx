@@ -574,7 +574,7 @@ function AsePlayApp() {
         const fresh = wins.filter((win) => win?.id && !seenSet.has(String(win.id)));
         if (!fresh.length || cancelled) return;
 
-        const nextSeen = [...seen, ...fresh.map((win) => String(win.id))].slice(-100);
+        const nextSeen = [...seen, ...fresh.map((win) => String(win.id))].slice(-300);
         try { window.localStorage.setItem(storageKey, JSON.stringify(nextSeen)); } catch { /* in-memory queue still works */ }
         setDailyRewardQueue((current) => [...current, ...fresh]);
       } catch (error) {
@@ -1161,6 +1161,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <p className="mt-4 text-sm text-slate-200">
               {dailyRewardQueue[0].game === 'aseflip' ? 'ASEFlip' : 'Wormhole City Lobby Play'} · Daily #{dailyRewardQueue[0].milestone} winner
             </p>
+            {dailyRewardQueue[0].rewardDate && <p className="mt-1 text-xs text-slate-400">Reward date: {dailyRewardQueue[0].rewardDate} · Africa/Lagos</p>}
             <p className="mt-1 text-xs text-slate-400">Your reward has been sent to your connected wallet.</p>
             <button type="button" onClick={() => setDailyRewardQueue((current) => current.slice(1))} className="mt-7 rounded-xl bg-emerald-400 px-7 py-3 text-sm font-black text-[#062117] shadow-lg shadow-emerald-400/20 transition hover:bg-emerald-300">
               AWESOME!
