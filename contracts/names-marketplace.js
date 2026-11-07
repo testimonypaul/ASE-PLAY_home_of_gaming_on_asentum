@@ -114,13 +114,9 @@ function payout(seller, gross) {
     const name = validName(nameInput);
     const intent = load('intent:' + name);
     assert(intent && intent.seller === msg.sender, 'no listing intent owned by caller');
-    // If the name already reached escrow, return it. If it did not, the failed
-    // registry subcall is caught and only the intent is cleared.
-    try {
-      E(REGISTRY).transfer(name, msg.sender);
-    } catch (e) {
-      // Not deposited yet (or registry unavailable); do not block intent cleanup.
-    }
+    // This cancellation path is for a name already deposited into escrow.
+    // If the name is not held here, the registry call reverts and the intent stays.
+    E(REGISTRY).transfer(name, msg.sender);
     storage.delete('intent:' + name);
     emit('ListingIntentCancelled', { name, seller: msg.sender });
     return true;
