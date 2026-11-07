@@ -5,11 +5,11 @@ import './aseplay-cyber.css';
 
 const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
-// Wormhole City testnet integration. Set VITE_WORMHOLE_CITY_CONTRACT_ADDRESS to the deployed Wormhole City contract.
+// Wormhole City production frontend is pinned to the current V12 deployment, matching the control center.
 
 // Set VITE_ASEBET_CONTRACT_ADDRESS to the contract you deployed from contracts/ase-flip.js.
 const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || '').trim();
-const WORMHOLE_CONTRACT_ADDRESS = String(import.meta.env.VITE_WORMHOLE_CITY_CONTRACT_ADDRESS || '').trim();
+const WORMHOLE_CONTRACT_ADDRESS = 'ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805';
 const DAILY_REWARD_WINS_URL = String(import.meta.env.VITE_DAILY_REWARD_API_URL || '').trim();
 const EXPLORER_BASE = 'https://explorer.asentum.com';
 const ASENTUM_RPC_URL = String(import.meta.env.VITE_ASENTUM_RPC_URL || 'https://testnet.asentum.com').trim().replace(/\/+$/, '');
