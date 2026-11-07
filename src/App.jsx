@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { AsentumProvider, ConnectButton, useAsentum, useBalance, useContract, useWallet } from '@asentum/connect';
 import { AseVaultWalletProvider, WalletChooser, shortAddress, useAseVault } from './aseVault.jsx';
 import './aseplay-cyber.css';
+import NamesMarketplace from './NamesMarketplace.jsx';
 
 const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
@@ -160,6 +161,7 @@ function pageFromPath(pathname) {
   if (path === '/Games/aseflip' || path === '/group/aseflip' || path === '/game/aseflip' || path === '/casino/group/aseflip') return 'aseflip';
   if (path === '/Games/wormhole-city' || path === '/game/wormhole-city' || path === '/casino/game/wormhole-city') return 'wormhole';
   if (path === '/game/minebet' || path === '/casino/game/minebet') return 'minebet';
+  if (path === '/names' || path === '/marketplace/names') return 'names';
   return 'lobby';
 }
 
@@ -169,6 +171,7 @@ const PAGE_PATHS = {
   aseflip: '/Games/aseflip',
   wormhole: '/Games/wormhole-city',
   minebet: '/game/minebet',
+  names: '/names',
 };
 
 const SUPPORT_LINKS = {
@@ -257,6 +260,9 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
           </button>
           <button type="button" title="All games" className={`asecasino-nav-item ${page === 'casino' ? 'is-active' : ''}`} onClick={() => onNavigate('casino')}>
             <span aria-hidden="true">▦</span><span>All games</span>
+          </button>
+          <button type="button" title="Names Marketplace" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={() => onNavigate('names')}>
+            <span aria-hidden="true">＠</span><span>Names Marketplace</span>
           </button>
         </div>
         <div className="asecasino-sidebar-caption">DOCUMENTATION</div>
@@ -1234,7 +1240,9 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>}
       </header>
 
-      {activePage === 'wormhole' ? (
+      {activePage === 'names' ? (
+        <NamesMarketplace client={client} wallet={asentumWallet} connected={connected} walletAddress={walletNativeAddress} openConnect={openConnect} />
+      ) : activePage === 'wormhole' ? (
         <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 items-stretch justify-center p-2 sm:p-4">
           <Suspense fallback={<div className="flex min-h-[60vh] w-full items-center justify-center rounded-2xl border border-cyan-400/20 bg-[#08131e] text-sm font-bold text-cyan-100">Loading Wormhole City…</div>}>
             <WormholeCity onExit={() => navigateTo('lobby')} contract={wormholeContract} contractAddress={WORMHOLE_CONTRACT_ADDRESS} walletConnected={connected} walletAddress={address} walletNativeAddress={walletNativeAddress} openConnect={openConnect} waitForReceipt={waitForWormholeReceipt} refreshBalance={refresh} />
