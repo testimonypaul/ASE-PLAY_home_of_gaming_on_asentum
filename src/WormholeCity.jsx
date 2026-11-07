@@ -33,7 +33,7 @@ const payoutWeiForAddress = (match, address) => {
   const entry = Object.entries(match?.payouts || {}).find(([player]) => sameAddress(player, address));
   try { return BigInt(String(entry?.[1] || '0')); } catch { return 0n; }
 };
-const weekStartEpochSeconds = () => { const now = new Date(); const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()); start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); return Math.floor(start.getTime() / 1000); };
+
 const normalizeViewValue = (value) => { if (typeof value === 'string' && /^[\[{]/.test(value.trim())) { try { return JSON.parse(value); } catch { return value; } } return value; };
 const readPendingPracticePayment = () => { try { const value = JSON.parse(window.localStorage.getItem(PENDING_PRACTICE_STORAGE_KEY) || 'null'); return value && typeof value.txHash === 'string' ? value : null; } catch { return null; } };
 const clearPendingPracticePayment = () => { try { window.localStorage.removeItem(PENDING_PRACTICE_STORAGE_KEY); } catch { /* browser storage is optional */ } };
@@ -2650,40 +2650,27 @@ export default function WormholeCity({
   const refreshOnchainLeaderboard = useCallback(async () => {
     if (!contractConfigured) return;
     try {
-      const latestValue = await readChain('getLatestMatchId');
-      const latest = Number(latestValue || 0);
-      if (!Number.isFinite(latest) || latest < 1) { setWeeklyTop3([]); return; }
-      const weekStart = weekStartEpochSeconds();
-      const bestByWallet = new Map();
-      let cursor = latest;
-      let scanned = 0;
-      let reachedPreviousWeek = false;
-      // Contract has no indexer/listMatches method. Scan recent match IDs in small batches and stop at the week boundary.
-      while (cursor >= 1 && scanned < 250 && !reachedPreviousWeek) {
-        const ids = [];
-        for (let i = 0; i < 10 && cursor >= 1 && scanned + ids.length < 250; i += 1, cursor -= 1) ids.push(cursor);
-        const matches = await Promise.all(ids.map((id) => readChain('getMatchResult', [String(id)]).catch(() => null)));
-        scanned += ids.length;
-        for (const match of matches) {
-          if (!match) continue;
-          const createdAt = Number(match.createdAt || 0);
-          if (createdAt && createdAt < weekStart) { reachedPreviousWeek = true; continue; }
-          if (!createdAt || createdAt < weekStart || String(match.phase || match.status) !== 'settled') continue;
-          for (const [wallet, record] of Object.entries(match.runs || {})) {
-            const score = Number(record?.s ?? record?.score ?? -1);
-            if (!Number.isFinite(score) || score < 0) continue;
-            const key = String(wallet).toLowerCase();
-            const previous = bestByWallet.get(key);
-            if (!previous || score > previous.score) {
-              bestByWallet.set(key, { playerKey: key, wallet, name: sameAddress(wallet, liveWalletAddress) ? (playerName.trim() || 'You') : 'Player', score, updatedAt: new Date(createdAt * 1000).toISOString() });
-            }
-          }
-        }
-      }
-      const entries = [...bestByWallet.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, 3);
+      // Use the V12 contract's canonical leaderboard rather than reconstructing
+      // rankings by scanning up to 250 match records. This is one RPC read and
+      // returns the exact same current top three and submitted names as the admin.
+      const result = await readChain('getLeaderboards');
+      const records = Array.isArray(result?.weeklyTop3) ? result.weeklyTop3 : [];
+      const entries = records.map((record, index) => {
+        const wallet = String(record?.wallet || '').trim();
+        const score = Number(record?.score);
+        const submittedName = String(record?.name || '').trim();
+        return {
+          playerKey: wallet.toLowerCase() || `weekly-rank-${index + 1}`,
+          wallet,
+          name: submittedName || (sameAddress(wallet, liveWalletAddress) ? (playerName.trim() || 'You') : 'Unnamed player'),
+          score,
+          matchId: String(record?.matchId || ''),
+          updatedAt: record?.achievedAt ? new Date(Number(record.achievedAt) * 1000).toISOString() : '',
+        };
+      }).filter((entry) => Number.isFinite(entry.score) && entry.score >= 0);
       setWeeklyTop3(entries);
     } catch (error) {
-      // Keep any last-known leaderboard if the public RPC is temporarily unavailable.
+      // Keep the last successful on-chain result if the RPC is temporarily unavailable.
       console.warn('Could not refresh Wormhole City on-chain leaderboard:', error);
     }
   }, [contractConfigured, readChain, liveWalletAddress, playerName]);
@@ -3564,7 +3551,7 @@ export default function WormholeCity({
   useEffect(() => {
     if (!chainContractReady || screen !== 'menu') return undefined;
     void refreshOnchainLeaderboard();
-    const timer = window.setInterval(() => { void refreshOnchainLeaderboard(); }, 90000);
+    const timer = window.setInterval(() => { void refreshOnchainLeaderboard(); }, 30000);
     return () => window.clearInterval(timer);
   }, [chainContractReady, screen, refreshOnchainLeaderboard]);
 
