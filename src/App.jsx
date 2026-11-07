@@ -10,6 +10,7 @@ const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 // Set VITE_ASEBET_CONTRACT_ADDRESS to the contract you deployed from contracts/ase-flip.js.
 const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || '').trim();
 const WORMHOLE_CONTRACT_ADDRESS = String(import.meta.env.VITE_WORMHOLE_CITY_CONTRACT_ADDRESS || '').trim();
+const DAILY_REWARD_WINS_URL = String(import.meta.env.VITE_DAILY_REWARD_API_URL || '').trim();
 const EXPLORER_BASE = 'https://explorer.asentum.com';
 const ASENTUM_RPC_URL = String(import.meta.env.VITE_ASENTUM_RPC_URL || 'https://testnet.asentum.com').trim().replace(/\/+$/, '');
 const WEI_PER_ASE = 10n ** 18n;
@@ -521,6 +522,8 @@ function AsePlayApp() {
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [musicVolume, setMusicVolume] = useState(0.35);
   const [showConfetti, setShowConfetti] = useState(false);
+  const [dailyRewardQueue, setDailyRewardQueue] = useState([]);
+  const dailyRewardPollBusyRef = useRef(false);
   const [shakeResult, setShakeResult] = useState(false);
   const musicRef = useRef(null);
   const musicObjectUrlRef = useRef(null);
@@ -543,6 +546,51 @@ function AsePlayApp() {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  useEffect(() => {
+    if (!DAILY_REWARD_WINS_URL || !connected || !walletNativeAddress) return undefined;
+    let cancelled = false;
+    let interval = null;
+    const storageKey = 'aseplay:daily-reward-wins-seen:' + String(walletNativeAddress).toLowerCase();
+
+    const checkRewardWins = async () => {
+      if (cancelled || dailyRewardPollBusyRef.current) return;
+      dailyRewardPollBusyRef.current = true;
+      try {
+        const endpoint = new URL(DAILY_REWARD_WINS_URL);
+        endpoint.searchParams.set('wallet', walletNativeAddress);
+        const response = await fetch(endpoint.toString(), { method: 'GET', cache: 'no-store' });
+        if (!response.ok) return;
+        const payload = await response.json();
+        const wins = Array.isArray(payload?.wins) ? payload.wins : [];
+        if (cancelled || !wins.length) return;
+
+        let seen = [];
+        try {
+          const saved = JSON.parse(window.localStorage.getItem(storageKey) || '[]');
+          seen = Array.isArray(saved) ? saved.map(String) : [];
+        } catch { /* local storage is optional */ }
+        const seenSet = new Set(seen);
+        const fresh = wins.filter((win) => win?.id && !seenSet.has(String(win.id)));
+        if (!fresh.length || cancelled) return;
+
+        const nextSeen = [...seen, ...fresh.map((win) => String(win.id))].slice(-100);
+        try { window.localStorage.setItem(storageKey, JSON.stringify(nextSeen)); } catch { /* in-memory queue still works */ }
+        setDailyRewardQueue((current) => [...current, ...fresh]);
+      } catch (error) {
+        console.debug('Daily ASE reward check unavailable:', error);
+      } finally {
+        dailyRewardPollBusyRef.current = false;
+      }
+    };
+
+    void checkRewardWins();
+    interval = window.setInterval(checkRewardWins, 15000);
+    return () => {
+      cancelled = true;
+      if (interval !== null) window.clearInterval(interval);
+    };
+  }, [connected, walletNativeAddress]);
 
   useEffect(() => () => { if (musicObjectUrlRef.current) URL.revokeObjectURL(musicObjectUrlRef.current); }, []);
 
@@ -1100,6 +1148,26 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       className={`aseflip-app relative ${neonTheme ? 'aseflip-neon' : ''} ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col justify-between overflow-x-clip selection:bg-indigo-500 selection:text-white`}
     >
       {showConfetti && <div className="aseflip-confetti pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden="true">{Array.from({ length: 42 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 9) * 0.08}s`, animationDuration: `${1.6 + (i % 8) * 0.14}s` }}>✦</span>)}</div>}
+      {dailyRewardQueue.length > 0 && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#030712]/95 p-4 text-center backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="daily-reward-title">
+          <div className="aseflip-confetti pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+            {Array.from({ length: 96 }, (_, i) => <span key={i} style={{ left: `${(i * 29) % 100}%`, animationDelay: `${(i % 13) * 0.09}s`, animationDuration: `${2.1 + (i % 7) * 0.22}s` }}>✦</span>)}
+          </div>
+          <div className="relative z-10 w-full max-w-lg rounded-3xl border border-amber-300/40 bg-gradient-to-b from-[#18223c] via-[#11182c] to-[#09101f] px-6 py-10 shadow-[0_0_90px_rgba(250,204,21,0.2)] sm:px-10">
+            <div className="mb-4 text-5xl" aria-hidden="true">🏆</div>
+            <h2 id="daily-reward-title" className="text-2xl font-black tracking-wide text-white sm:text-3xl">CONGRATULATIONS!</h2>
+            <p className="mt-3 text-sm font-bold uppercase tracking-[0.18em] text-amber-200">You just received</p>
+            <p className="mt-2 text-5xl font-black text-emerald-300 sm:text-6xl">{dailyRewardQueue[0].amountASE || '30'} ASE</p>
+            <p className="mt-4 text-sm text-slate-200">
+              {dailyRewardQueue[0].game === 'aseflip' ? 'ASEFlip' : 'Wormhole City Lobby Play'} · Daily #{dailyRewardQueue[0].milestone} winner
+            </p>
+            <p className="mt-1 text-xs text-slate-400">Your reward has been sent to your connected wallet.</p>
+            <button type="button" onClick={() => setDailyRewardQueue((current) => current.slice(1))} className="mt-7 rounded-xl bg-emerald-400 px-7 py-3 text-sm font-black text-[#062117] shadow-lg shadow-emerald-400/20 transition hover:bg-emerald-300">
+              AWESOME!
+            </button>
+          </div>
+        </div>
+      )}
       <audio ref={musicRef} src={musicUrl || undefined} loop onPlay={() => setMusicPlaying(true)} onPause={() => setMusicPlaying(false)} />
       <div
         className="pointer-events-none absolute -inset-px transition-opacity duration-300 rounded-3xl"
