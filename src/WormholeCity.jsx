@@ -3356,7 +3356,7 @@ export default function WormholeCity({
       autoPracticeRecoveryRef.current = '';
       return;
     }
-    // Continue reconciling any already-paid practice transaction safely during maintenance.
+    // Continue reconciling any already-paid practice transaction safely, including older pending entries.
     if (!walletConnected || !liveWalletAddress || !chainContractReady || chainBusy) return;
     if (!sameAddress(pending.address, liveWalletAddress)) return;
     if (pending.contractAddress && !sameAddress(pending.contractAddress, contractAddress)) return;
@@ -3850,7 +3850,7 @@ export default function WormholeCity({
       <style>{SHOP_STYLES}</style>
       <div className={`wh-chain-state ${chainStatus === 'ready' ? 'is-ready' : chainStatus === 'paused' ? 'is-warning' : 'is-error'}`}>
         <strong>{chainStatus === 'ready' ? 'WORMHOLE CITY READY' : chainStatus === 'paused' ? 'GAME TEMPORARILY PAUSED' : chainStatus === 'checking' ? 'PREPARING YOUR GAME…' : chainStatus === 'policy-mismatch' ? 'CONTRACT UPDATE REQUIRED' : 'RECONNECTING TO WORMHOLE CITY…'}</strong>
-        <span>{chainStatus === 'ready' ? `$`Practice ${chainPolicy?.practiceFeeASE} ASE` · arena ${chainPolicy?.entryFeeASE} ASE · minimum ${chainPolicy?.minimumPlayers} players` : chainStatus === 'paused' ? 'New entries are unavailable right now.' : chainStatus === 'policy-mismatch' ? (Number(chainPolicy?.submitSeconds) !== SCORE_SUBMISSION_SECONDS ? 'The deployed contract score-submission window does not match this build. Keep the game closed until the team-approved contract and matching frontend settings have been verified.' : 'The deployed contract rules do not match this preview.') : 'Checking game status…'}</span>
+        <span>{chainStatus === 'ready' ? `Practice ${chainPolicy?.practiceFeeASE} ASE · arena ${chainPolicy?.entryFeeASE} ASE · minimum ${chainPolicy?.minimumPlayers} players` : chainStatus === 'paused' ? 'New entries are unavailable right now.' : chainStatus === 'policy-mismatch' ? (Number(chainPolicy?.submitSeconds) !== SCORE_SUBMISSION_SECONDS ? 'The deployed contract score-submission window does not match this build. Keep the game closed until the team-approved contract and matching frontend settings have been verified.' : 'The deployed contract rules do not match this preview.') : 'Checking game status…'}</span>
         <span>{walletConnected && liveWalletAddress ? `Wallet connected · ${playerName.trim() || 'Player'}` : 'Connect your wallet to play'}</span>
       </div>
       {chainError && !pendingPracticePayment && <div className="wh-chain-error wh-global-chain-error" role="alert"><span>{playerFacingError(chainError)}</span><button type="button" onClick={() => setChainError('')}>DISMISS</button></div>}
