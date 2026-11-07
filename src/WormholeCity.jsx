@@ -3840,7 +3840,7 @@ export default function WormholeCity({
 
   const infoContent = {
     lobby: { title: 'Arena lobby', body: 'Join the shared Cartoon Town lobby, wait for the player countdown, and compete in a live arena match. Arena entry costs 10 ASE per player and requires at least two players.' },
-    about: { title: 'About Wormhole City', body: 'Explore Cartoon Town, swallow city objects to grow, and compete in the shared arena. Practice Play is temporarily under maintenance. The live Arena Lobby remains open with a 10 ASE entry and a minimum of two players.' },
+    about: { title: 'About Wormhole City', body: 'Explore Cartoon Town, swallow city objects to grow, and compete in the shared arena. Practice Play is available with a 5 ASE entry. The live Arena Lobby remains open with a 10 ASE entry and a minimum of three players.' },
     privacy: { title: 'Privacy', body: 'Your player name, graphics quality and practice best are saved in this browser. Wallet actions require your approval.' },
     contact: { title: 'Contact', body: 'Community contact details will be added here soon.' },
   };
@@ -4128,7 +4128,7 @@ export default function WormholeCity({
 
       {infoPanel && infoContent[infoPanel] && <div className="wormhole-info-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setInfoPanel(''); }}><section className="wh-info-card" role="dialog" aria-modal="true" aria-label={infoContent[infoPanel].title}><h2>{infoContent[infoPanel].title}</h2><p>{infoContent[infoPanel].body}</p><button type="button" onClick={() => setInfoPanel('')}>GOT IT</button></section></div>}
 
-      <footer className="wormhole-footnote">Cartoon Town · Practice Play: under maintenance · Arena {LOBBY_ENTRY_ASE} ASE · minimum {MIN_LOBBY_PLAYERS} players · lobby {formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} · 2-minute match · winner 50% / house 50%.</footer>
+      <footer className="wormhole-footnote">Cartoon Town · Practice Play {PRACTICE_ENTRY_ASE} ASE · Arena {LOBBY_ENTRY_ASE} ASE · minimum {MIN_LOBBY_PLAYERS} players · lobby {formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} · 2-minute match · winner 50% / house 50%.</footer>
     </div>
   );
 }
