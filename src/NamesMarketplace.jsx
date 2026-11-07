@@ -29,7 +29,7 @@ function Panel({ children, className = '' }) {
   return <section className={`rounded-2xl border border-slate-800 bg-[#0b1120]/90 shadow-xl ${className}`}>{children}</section>;
 }
 
-export default function NamesMarketplace({ client, wallet, connected, walletAddress, openConnect }) {
+export default function NamesMarketplace({ client, wallet, connected, walletAddress, walletNativeAddress, openConnect }) {
   const [tab, setTab] = useState('explore');
   const [search, setSearch] = useState('');
   const [listings, setListings] = useState([]);
@@ -87,7 +87,7 @@ export default function NamesMarketplace({ client, wallet, connected, walletAddr
     setBusy(true);
     try {
       const owner = await client.resolveName(normalized);
-      const connectedAddress = String(walletAddress || wallet?.ase1Address || wallet?.address || '').toLowerCase();
+      const connectedAddress = String(walletNativeAddress || wallet?.ase1Address || '').toLowerCase();
       if (!owner || String(owner).toLowerCase() !== connectedAddress) {
         throw new Error(`@ ${normalized} is not registered to this connected wallet.`.replace('@ ', '@'));
       }
