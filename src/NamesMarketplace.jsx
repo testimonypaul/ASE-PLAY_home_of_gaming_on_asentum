@@ -33,6 +33,8 @@ export default function NamesMarketplace({ client, wallet, connected, walletAddr
   const [tab, setTab] = useState('explore');
   const [search, setSearch] = useState('');
   const [listings, setListings] = useState([]);
+  const [myOffers, setMyOffers] = useState([]);
+  const [myListings, setMyListings] = useState([]);
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [offerPrice, setOfferPrice] = useState({});
@@ -54,6 +56,33 @@ export default function NamesMarketplace({ client, wallet, connected, walletAddr
   }, [client]);
 
   useEffect(() => { loadListings(); }, [loadListings]);
+
+  useEffect(() => {
+    if (tab !== 'my' || !connected || !MARKETPLACE_ADDRESS || !walletAddress) return;
+    let live = true;
+    (async () => {
+      try {
+        const [mine, own] = await Promise.all([
+          client.view(MARKETPLACE_ADDRESS, 'getMyOffers', [walletAddress]),
+          client.view(MARKETPLACE_ADDRESS, 'getMyListings', [walletAddress]),
+        ]);
+        const incomingSets = await Promise.all((Array.isArray(own) ? own : []).map((item) =>
+          client.view(MARKETPLACE_ADDRESS, 'getOffers', [String(item.id)]),
+        ));
+        if (live) {
+          setMyListings(Array.isArray(own) ? own : []);
+          setMyOffers([
+            ...(Array.isArray(mine) ? mine.map((offer) => ({ ...offer, direction: 'outgoing' })) : []),
+            ...incomingSets.flatMap((items) => Array.isArray(items) ? items.map((offer) => ({ ...offer, direction: 'incoming' })) : []),
+          ]);
+        }
+      } catch (e) {
+        if (live) setError(e?.message || String(e));
+      }
+    })();
+    return () => { live = false; };
+  }, [tab, connected, walletAddress, client]);
+
 
   const visibleListings = useMemo(() => listings.filter((item) => {
     const n = String(item.name || '').toLowerCase();
@@ -116,6 +145,39 @@ export default function NamesMarketplace({ client, wallet, connected, walletAddr
       await waitFor(tx);
       setNotice(`Purchase of @${item.name} confirmed.`);
       await loadListings();
+    } catch (e) { setError(e?.message || String(e)); }
+    finally { setBusy(false); }
+  }
+
+  async function cancelListing(item) {
+    if (!connected) { openConnect(); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const tx = await client.call(MARKETPLACE_ADDRESS, 'cancelListing', [String(item.id)], '0');
+      await waitFor(tx);
+      setNotice(`@ ${item.name} has been returned to your wallet.`);
+      await loadListings();
+    } catch (e) { setError(e?.message || String(e)); }
+    finally { setBusy(false); }
+  }
+
+  async function offerAction(method, offer) {
+    if (!connected) { openConnect(); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const tx = await client.call(MARKETPLACE_ADDRESS, method, [String(offer.id)], '0');
+      await waitFor(tx);
+      setNotice(method === 'acceptOffer' ? `Offer accepted for @${offer.name}.` : method === 'rejectOffer' ? 'Offer rejected.' : 'Offer cancelled and ASE returned.');
+      await loadListings();
+      if (tab === 'my') {
+        const [mine, own] = await Promise.all([
+          client.view(MARKETPLACE_ADDRESS, 'getMyOffers', [walletAddress]),
+          client.view(MARKETPLACE_ADDRESS, 'getMyListings', [walletAddress]),
+        ]);
+        const incomingSets = await Promise.all((Array.isArray(own) ? own : []).map((item) => client.view(MARKETPLACE_ADDRESS, 'getOffers', [String(item.id)])));
+        setMyListings(Array.isArray(own) ? own : []);
+        setMyOffers([...(Array.isArray(mine) ? mine.map((x) => ({ ...x, direction: 'outgoing' })) : []), ...incomingSets.flatMap((items) => Array.isArray(items) ? items.map((x) => ({ ...x, direction: 'incoming' })) : [])]);
+      }
     } catch (e) { setError(e?.message || String(e)); }
     finally { setBusy(false); }
   }
@@ -206,10 +268,28 @@ export default function NamesMarketplace({ client, wallet, connected, walletAddr
         </Panel>
       </div>}
 
-      {tab === 'my' && <Panel className="p-6 sm:p-8">
-        <div className="text-[10px] font-black tracking-[.2em] text-cyan-300">YOUR ACTIVITY</div><h2 className="mt-2 text-2xl font-black text-white">My marketplace</h2>
-        {!connected ? <p className="mt-3 text-sm text-slate-400">Connect your Asentum wallet to see your listings and offers.</p> : <><p className="mt-3 break-all text-xs text-slate-500">{walletAddress || 'Connected wallet'}</p><div className="mt-5 grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"><div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Your listings</div><div className="mt-2 text-2xl font-black text-white">{listings.filter((x) => String(x.seller || '').toLowerCase() === String(walletAddress || '').toLowerCase()).length}</div></div><div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"><div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Marketplace fee</div><div className="mt-2 text-2xl font-black text-cyan-200">5%</div></div></div><p className="mt-4 text-xs text-slate-500">Offer management and transaction history will appear here when the escrow contract is deployed.</p></>}
-      </Panel>}
+      {tab === 'my' && <div className="space-y-5">
+        <Panel className="p-5 sm:p-7">
+          <div className="text-[10px] font-black tracking-[.2em] text-cyan-300">YOUR ACTIVITY</div><h2 className="mt-2 text-2xl font-black text-white">My marketplace</h2>
+          {!connected ? <p className="mt-3 text-sm text-slate-400">Connect your Asentum wallet to see your listings and offers.</p> : <>
+            <p className="mt-3 break-all text-xs text-slate-500">{walletAddress || 'Connected wallet'}</p>
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"><div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Your listings</div><div className="mt-2 text-2xl font-black text-white">{myListings.filter((x) => x.status === 'active').length}</div></div>
+              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"><div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Offers received</div><div className="mt-2 text-2xl font-black text-white">{myOffers.filter((x) => x.direction === 'incoming' && x.status === 'open').length}</div></div>
+              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"><div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Marketplace fee</div><div className="mt-2 text-2xl font-black text-cyan-200">5%</div></div>
+            </div>
+          </>}
+        </Panel>
+        {connected && myListings.length > 0 && <Panel className="p-5">
+          <h3 className="text-sm font-black text-white">Your active listings</h3>
+          <div className="mt-3 divide-y divide-slate-800">{myListings.filter((x) => x.status === 'active').map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><div className="font-bold text-white">@{item.name}</div><div className="text-xs text-slate-500">{fromWei(item.priceWei)} ASE · Listing #{item.id}</div></div><button type="button" disabled={busy} onClick={() => cancelListing(item)} className="rounded-lg border border-rose-400/30 px-3 py-2 text-[10px] font-bold text-rose-200 hover:bg-rose-400/10 disabled:opacity-50">Cancel listing</button></div>)}</div>
+        </Panel>}
+        {connected && myOffers.length > 0 && <Panel className="p-5">
+          <h3 className="text-sm font-black text-white">Offers & bids</h3>
+          <div className="mt-3 divide-y divide-slate-800">{myOffers.map((offer) => <div key={offer.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><div className="font-bold text-white">@{offer.name} · {fromWei(offer.amountWei)} ASE</div><div className="text-[10px] uppercase tracking-wider text-slate-500">{offer.direction} · {offer.status}</div></div><div className="flex gap-2">{offer.direction === 'incoming' && offer.status === 'open' && <><button type="button" disabled={busy} onClick={() => offerAction('acceptOffer', offer)} className="rounded-lg bg-emerald-300 px-3 py-2 text-[10px] font-black text-slate-950 disabled:opacity-50">Accept</button><button type="button" disabled={busy} onClick={() => offerAction('rejectOffer', offer)} className="rounded-lg border border-slate-700 px-3 py-2 text-[10px] font-bold text-slate-200 disabled:opacity-50">Reject</button></>}{offer.direction === 'outgoing' && offer.status === 'open' && <button type="button" disabled={busy} onClick={() => offerAction('cancelOffer', offer)} className="rounded-lg border border-rose-400/30 px-3 py-2 text-[10px] font-bold text-rose-200 disabled:opacity-50">Cancel offer</button>}{offer.direction === 'outgoing' && offer.status === 'rejected' && <button type="button" disabled={busy} onClick={() => offerAction('withdrawOffer', offer)} className="rounded-lg border border-slate-700 px-3 py-2 text-[10px] font-bold text-slate-200 disabled:opacity-50">Claim ASE</button>}</div></div>)}</div>
+        </Panel>}
+        {connected && myListings.length === 0 && myOffers.length === 0 && <Panel className="p-6 text-center text-sm text-slate-400">No marketplace activity yet. List a registered name or make an offer to get started.</Panel>}
+      </div>}
 
       <p className="mt-6 text-center text-[10px] text-slate-600">ASE-PLAY Names Marketplace · Asentum native registry · Testnet</p>
     </main>
