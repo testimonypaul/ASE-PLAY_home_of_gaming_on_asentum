@@ -2485,6 +2485,9 @@ export default function WormholeCity({
   const realtimeTargetMatchId = activeChainMatchId && ['lobby', 'playing'].includes(chainPhase)
     ? String(activeChainMatchId)
     : (screen === 'menu' ? String(activeOpenRoom?.id || '') : '');
+  // Keep one socket for the same match while the player moves between menu, lobby,
+  // and game. Reconnecting on each screen transition can trigger stale close events.
+  const realtimeScreenActive = ['menu', 'lobby', 'game'].includes(screen);
   const walletHasSubmittedScore = Boolean(liveWalletAddress && Object.keys(chainMatch?.runs || {}).some((address) => sameAddress(address, liveWalletAddress)));
   const isChainParticipant = Boolean(liveWalletAddress && chainPlayers.some((address) => sameAddress(address, liveWalletAddress)));
   const isChainWinner = Boolean(chainMatch?.winner && liveWalletAddress && sameAddress(chainMatch.winner, liveWalletAddress));
@@ -2977,7 +2980,7 @@ export default function WormholeCity({
   useEffect(() => {
     const shouldConnect = Boolean(
       WORMHOLE_REALTIME_URL && realtimeTargetMatchId && walletConnected && liveWalletAddress
-      && ['menu', 'lobby', 'game'].includes(screen)
+      && realtimeScreenActive
     );
     if (!shouldConnect) {
       if (liveSocketRef.current) {
@@ -3106,7 +3109,7 @@ export default function WormholeCity({
       try { socket.close(1000, 'Room or screen changed'); } catch { /* already closed */ }
       if (liveSocketRef.current === socket) liveSocketRef.current = null;
     };
-  }, [screen, realtimeTargetMatchId, walletConnected, liveWalletAddress, realtimeReconnectTick, playerName, customization.color]);
+  }, [realtimeScreenActive, realtimeTargetMatchId, walletConnected, liveWalletAddress, realtimeReconnectTick, playerName, customization.color]);
 
   useEffect(() => {
     if (realtimeStatus === 'connected') sendArenaProfile();
