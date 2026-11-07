@@ -3551,7 +3551,7 @@ export default function WormholeCity({
   useEffect(() => {
     if (!chainContractReady || screen !== 'menu') return undefined;
     void refreshOnchainLeaderboard();
-    const timer = window.setInterval(() => { void refreshOnchainLeaderboard(); }, 90000);
+    const timer = window.setInterval(() => { void refreshOnchainLeaderboard(); }, 30000);
     return () => window.clearInterval(timer);
   }, [chainContractReady, screen, refreshOnchainLeaderboard]);
 
