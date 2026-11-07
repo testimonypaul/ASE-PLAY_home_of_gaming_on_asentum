@@ -8,7 +8,6 @@ const ROUND_SECONDS = 2 * 60;
 const SCORE_SUBMISSION_SECONDS = 120;
 const LOBBY_COUNTDOWN_SECONDS = 60;
 const PRACTICE_ENTRY_ASE = 5;
-const PRACTICE_MAINTENANCE = false; // Practice Play is open again.
 const LOBBY_ENTRY_ASE = 10;
 const LOBBY_MAINTENANCE = false;
 const MIN_LOBBY_PLAYERS = 3;
@@ -4098,8 +4097,7 @@ export default function WormholeCity({
             </div>}
             {roundMode === 'lobby-preview' && <div className="wh-lobby-preview-note">Local preview only. No payment was taken.</div>}
             {chainError && !pendingPracticePayment && <div className="wh-chain-error" role="alert">{playerFacingError(chainError)}</div>}
-            {roundMode === 'lobby-chain' && <a className="wh-feedback-submit" href="https://t.me/Pcaofweb3" target="_blank" rel="noopener noreferrer">SHARE YOUR ARENA FEEDBACK <span aria-hidden="true">↗</span></a>}
-            <div className="wormhole-end-actions">{roundMode === 'practice' && <button type="button" disabled={PRACTICE_MAINTENANCE} onClick={startPractice}>{PRACTICE_MAINTENANCE ? 'PRACTICE PLAY ON MAINTENANCE' : 'PLAY PRACTICE AGAIN · 5 ASE'}</button>}<button type="button" onClick={returnToMenu}>MAIN MENU</button><button type="button" onClick={exitCompetitiveMatch}>BACK TO ASE-PLAY</button></div>
+            <div className="wormhole-end-actions">{roundMode === 'practice' && <button type="button" onClick={startPractice}>PLAY PRACTICE AGAIN · {chainPolicy?.practiceFeeASE || PRACTICE_ENTRY_ASE} ASE</button>}<button type="button" onClick={returnToMenu}>MAIN MENU</button><button type="button" onClick={exitCompetitiveMatch}>BACK TO ASE-PLAY</button></div>
           </div>
         </div>}
       </div>
