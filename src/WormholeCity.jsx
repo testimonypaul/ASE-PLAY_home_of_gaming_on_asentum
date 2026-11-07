@@ -2338,6 +2338,7 @@ export default function WormholeCity({
   const [arenaRoomsStatus, setArenaRoomsStatus] = useState('checking');
   const arenaRoomsRefreshBusyRef = useRef(false);
   const [weeklyTop3, setWeeklyTop3] = useState(readWeeklyTop3);
+  const [weeklyLeaderboardStatus, setWeeklyLeaderboardStatus] = useState('loading');
   const [practiceBests, setPracticeBests] = useState(readPracticeBests);
   const [chainPolicy, setChainPolicy] = useState(null);
   const [chainStatus, setChainStatus] = useState('checking');
@@ -2647,13 +2648,18 @@ export default function WormholeCity({
   }, [contractConfigured, readChain, walletConnected, liveWalletAddress]);
 
   const refreshOnchainLeaderboard = useCallback(async () => {
-    if (!contractConfigured) return;
+    if (!contractConfigured) {
+      setWeeklyLeaderboardStatus('unavailable');
+      return;
+    }
+    setWeeklyLeaderboardStatus('loading');
     try {
       // Use the V12 contract's canonical leaderboard rather than reconstructing
       // rankings by scanning up to 250 match records. This is one RPC read and
       // returns the exact same current top three and submitted names as the admin.
       const result = await readChain('getLeaderboards');
-      const records = Array.isArray(result?.weeklyTop3) ? result.weeklyTop3 : [];
+      if (!Array.isArray(result?.weeklyTop3)) throw new Error('V12 getLeaderboards returned an unexpected response.');
+      const records = result.weeklyTop3;
       const entries = await Promise.all(records.map(async (record, index) => {
         const wallet = String(record?.wallet || '').trim();
         const score = Number(record?.score);
@@ -2687,8 +2693,10 @@ export default function WormholeCity({
         };
       })).filter((entry) => Number.isFinite(entry.score) && entry.score >= 0);
       setWeeklyTop3(entries);
+      setWeeklyLeaderboardStatus('ready');
     } catch (error) {
       // Keep the last successful on-chain result if the RPC is temporarily unavailable.
+      setWeeklyLeaderboardStatus('error');
       console.warn('Could not refresh Wormhole City on-chain leaderboard:', error);
     }
   }, [contractConfigured, readChain, liveWalletAddress, playerName]);
@@ -4051,7 +4059,7 @@ export default function WormholeCity({
               <div className="wh-map-art"><img src="/cartoon-town-map.webp" alt="Cartoon Town map preview" loading="eager" /><span>MAP 01</span></div>
               <div className="wh-map-meta"><strong>Cartoon Town · Tree-Lined Coast</strong><small>Colourful city blocks · tree-lined streets · pocket parks<br />Coastal map · shared multiplayer arena · minimum 3 players</small></div>
             </div>
-            <section className="wh-weekly-panel" aria-label="Weekly top three high scores"><div className="wh-weekly-panel-head"><div><small>THIS WEEK</small><h3>TOP 3 HIGH SCORES</h3></div><span>{chainContractReady ? 'ARENA SCORES' : 'PRACTICE PREVIEW'}</span></div>{weeklyTop3.length ? <div className="wh-weekly-entries">{weeklyTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? 'No scores for this week yet.' : 'No practice scores yet.'}</p>}<p className="wh-weekly-disclaimer">The Top 3 players share 10% of the Treasury Pool contributions added during that week: 1st place receives 60%, 2nd place 25%, and 3rd place 15%. Scores reset at the start of each new week. Weekly payouts will begin once the on-chain reward system is enabled.</p></section>
+            <section className="wh-weekly-panel" aria-label="Weekly top three high scores"><div className="wh-weekly-panel-head"><div><small>THIS WEEK</small><h3>TOP 3 HIGH SCORES</h3></div><span>{chainContractReady ? 'ARENA SCORES' : 'PRACTICE PREVIEW'}</span></div>{weeklyTop3.length ? <div className="wh-weekly-entries">{weeklyTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? (weeklyLeaderboardStatus === 'error' ? 'Could not load this week’s scores. Retrying automatically…' : weeklyLeaderboardStatus !== 'ready' ? 'Loading this week’s scores…' : 'No scores for this week yet.') : 'No practice scores yet.'}</p>}<p className="wh-weekly-disclaimer">The Top 3 players share 10% of the Treasury Pool contributions added during that week: 1st place receives 60%, 2nd place 25%, and 3rd place 15%. Scores reset at the start of each new week. Weekly payouts will begin once the on-chain reward system is enabled.</p></section>
             <div className="wh-personal-best"><span>PREVIOUS PRACTICE PERSONAL BEST</span><strong>{currentPracticeBest.toLocaleString()}</strong><small>Saved on this device.</small></div>
             <div className="wh-menu-utility">
               <div><label htmlFor="wh-graphics">GRAPHICS QUALITY</label><select id="wh-graphics" className="wh-quality-select" value={graphicsQuality} onChange={(event) => setGraphicsQuality(event.target.value)}><option>High</option><option>Medium</option><option>Low</option></select></div>
