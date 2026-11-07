@@ -40,6 +40,16 @@ GET /profile?matchId=<match-id>&wallet=<ase1-wallet>
 
 It returns the saved `wallet`, `name`, `color`, and `updatedAt` for that wallet in that match. The endpoint uses the same exact Pages-origin allowlist as the WebSocket. Profiles are only available for matches/players that have connected since the profile-persistence version was deployed; previously deleted ephemeral profiles cannot be reconstructed.
 
+A privacy-safe room diagnostic is also available at:
+
+```text
+GET /status?matchId=<match-id>
+```
+
+It reports only counts — connected clients, saved live profiles, and players with position updates — without exposing wallet addresses or names. It can be opened directly in a browser to distinguish a Worker connection problem from a game-state/rendering problem. A room with two players actively playing should normally report two connected clients and two positioned players.
+
+The client keeps the same WebSocket while moving between the menu, lobby, and game for one match. The Worker also ignores stale close events from replaced connections, so an older socket cannot incorrectly announce that a still-connected player has left.
+
 ## Authority and limits
 
 - Asentum V12 remains authoritative for paid entry, lobby/match deadlines, submitted scores, prize claims, and refunds.
