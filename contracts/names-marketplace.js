@@ -216,6 +216,18 @@ function payout(seller, gross) {
     return true;
   },
 
+  cancelOffer(offerId) {
+    const id = String(offerId);
+    const offer = load('offer:' + keyId(id));
+    assert(offer && offer.buyer === msg.sender, 'only the offer maker can cancel');
+    assert(offer.status === 'open', 'offer is not open');
+    offer.status = 'withdrawn';
+    save('offer:' + keyId(id), offer);
+    transfer(offer.buyer, BigInt(offer.amountWei));
+    emit('OfferCancelled', { offerId: id, buyer: offer.buyer, amountWei: offer.amountWei });
+    return offer.amountWei;
+  },
+
   withdrawOffer(offerId) {
     const id = String(offerId);
     const offer = load('offer:' + keyId(id));
