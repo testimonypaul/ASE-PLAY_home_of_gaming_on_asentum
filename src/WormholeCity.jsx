@@ -2654,52 +2654,35 @@ export default function WormholeCity({
     }
     setWeeklyLeaderboardStatus('loading');
     try {
-      // Use the V12 contract's canonical leaderboard rather than reconstructing
-      // rankings by scanning up to 250 match records. This is one RPC read and
-      // returns the exact same current top three and submitted names as the admin.
+      // Render the deployed V12 contract's all-time competitive leaderboard directly.
+      // No local ranking reconstruction or realtime profile override: on-chain names
+      // and scores are the source of truth for this panel.
       const result = await readChain('getLeaderboards');
-      if (!Array.isArray(result?.weeklyTop3)) throw new Error('V12 getLeaderboards returned an unexpected response.');
-      const records = result.weeklyTop3;
-      const entries = await Promise.all(records.map(async (record, index) => {
-        const wallet = String(record?.wallet || '').trim();
-        const score = Number(record?.score);
-        const submittedName = String(record?.name || '').trim();
-        const matchId = String(record?.matchId || '');
-        let savedProfileName = '';
-        // The contract's score/name remains authoritative for ranking. The realtime
-        // room can provide a newer display name for that same wallet and match.
-        if (WORMHOLE_REALTIME_URL && wallet && matchId) {
-          try {
-            const profileUrl = new URL(WORMHOLE_REALTIME_URL);
-            profileUrl.protocol = profileUrl.protocol === 'wss:' ? 'https:' : profileUrl.protocol === 'ws:' ? 'http:' : profileUrl.protocol;
-            profileUrl.pathname = '/profile';
-            profileUrl.search = '';
-            profileUrl.searchParams.set('matchId', matchId);
-            profileUrl.searchParams.set('wallet', wallet);
-            const response = await fetch(profileUrl.toString(), { method: 'GET', cache: 'no-store' });
-            if (response.ok) {
-              const profile = await response.json();
-              savedProfileName = String(profile?.name || '').trim();
-            }
-          } catch { /* use the submitted on-chain name when profile lookup is unavailable */ }
-        }
-        return {
-          playerKey: wallet.toLowerCase() || `weekly-rank-${index + 1}`,
-          wallet,
-          name: savedProfileName || submittedName || (sameAddress(wallet, liveWalletAddress) ? (playerName.trim() || 'You') : 'Unnamed player'),
-          score,
-          matchId,
-          updatedAt: record?.achievedAt ? new Date(Number(record.achievedAt) * 1000).toISOString() : '',
-        };
-      })).filter((entry) => Number.isFinite(entry.score) && entry.score >= 0);
+      if (!Array.isArray(result?.allTimeTop3)) {
+        throw new Error('V12 getLeaderboards did not return an allTimeTop3 array.');
+      }
+      const entries = result.allTimeTop3
+        .map((record, index) => {
+          const wallet = String(record?.wallet || '').trim();
+          const score = Number(record?.score);
+          return {
+            playerKey: wallet.toLowerCase() || `all-time-rank-${index + 1}`,
+            wallet,
+            name: String(record?.name || '').trim() || (wallet ? shortAddress(wallet) : `Player ${index + 1}`),
+            score,
+            matchId: String(record?.matchId || ''),
+            updatedAt: record?.achievedAt ? new Date(Number(record.achievedAt) * 1000).toISOString() : '',
+          };
+        })
+        .filter((entry) => Number.isFinite(entry.score) && entry.score >= 0);
       setWeeklyTop3(entries);
       setWeeklyLeaderboardStatus('ready');
     } catch (error) {
       // Keep the last successful on-chain result if the RPC is temporarily unavailable.
       setWeeklyLeaderboardStatus('error');
-      console.warn('Could not refresh Wormhole City on-chain leaderboard:', error);
+      console.warn('Could not refresh Wormhole City all-time leaderboard:', error);
     }
-  }, [contractConfigured, readChain, liveWalletAddress, playerName]);
+  }, [contractConfigured, readChain]);
 
   useEffect(() => {
     try { window.localStorage.setItem(SHOP_STORAGE_KEY, JSON.stringify(customization)); } catch (error) {
@@ -4059,7 +4042,7 @@ export default function WormholeCity({
               <div className="wh-map-art"><img src="/cartoon-town-map.webp" alt="Cartoon Town map preview" loading="eager" /><span>MAP 01</span></div>
               <div className="wh-map-meta"><strong>Cartoon Town · Tree-Lined Coast</strong><small>Colourful city blocks · tree-lined streets · pocket parks<br />Coastal map · shared multiplayer arena · minimum 3 players</small></div>
             </div>
-            <section className="wh-weekly-panel" aria-label="Weekly top three high scores"><div className="wh-weekly-panel-head"><div><small>THIS WEEK</small><h3>TOP 3 HIGH SCORES</h3></div><span>{chainContractReady ? 'ARENA SCORES' : 'PRACTICE PREVIEW'}</span></div>{weeklyTop3.length ? <div className="wh-weekly-entries">{weeklyTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? (weeklyLeaderboardStatus === 'error' ? 'Could not load this week’s scores. Retrying automatically…' : weeklyLeaderboardStatus !== 'ready' ? 'Loading this week’s scores…' : 'No scores for this week yet.') : 'No practice scores yet.'}</p>}<p className="wh-weekly-disclaimer">The Top 3 players share 10% of the Treasury Pool contributions added during that week: 1st place receives 60%, 2nd place 25%, and 3rd place 15%. Scores reset at the start of each new week. Weekly payouts will begin once the on-chain reward system is enabled.</p></section>
+            <section className="wh-weekly-panel" aria-label="All-time top three high scores"><div className="wh-weekly-panel-head"><div><small>ALL TIME</small><h3>TOP 3 HIGH SCORES</h3></div><span>{chainContractReady ? 'LOBBY PLAY ONLY' : 'V12 NOT CONNECTED'}</span></div>{weeklyTop3.length ? <div className="wh-weekly-entries">{weeklyTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div> : <p className="wh-weekly-empty">{chainContractReady ? (weeklyLeaderboardStatus === 'error' ? 'Could not load all-time scores. Retrying automatically…' : weeklyLeaderboardStatus !== 'ready' ? 'Loading all-time scores…' : 'No all-time scores yet.') : 'Connect to the deployed V12 leaderboard to view all-time scores.'}</p>}<p className="wh-weekly-disclaimer">All-time rankings are read directly from the Wormhole City V12 contract and include competitive Lobby Play only. Practice scores are excluded.</p></section>
             <div className="wh-personal-best"><span>PREVIOUS PRACTICE PERSONAL BEST</span><strong>{currentPracticeBest.toLocaleString()}</strong><small>Saved on this device.</small></div>
             <div className="wh-menu-utility">
               <div><label htmlFor="wh-graphics">GRAPHICS QUALITY</label><select id="wh-graphics" className="wh-quality-select" value={graphicsQuality} onChange={(event) => setGraphicsQuality(event.target.value)}><option>High</option><option>Medium</option><option>Low</option></select></div>
