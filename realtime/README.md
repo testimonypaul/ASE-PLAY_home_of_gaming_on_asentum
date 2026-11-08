@@ -14,7 +14,7 @@ npx wrangler deploy
 
 Wrangler prints the Worker URL, for example `https://wormhole-city-realtime.<account>.workers.dev`. Use the actual URL printed by Wrangler.
 
-The Worker origin allowlist includes the feature preview and the production Pages origin `https://aseflipgame.pages.dev`. Keep it aligned with the exact browser origin used by the Pages deployment.
+The Worker origin allowlist includes the feature previews, the Pages origin `https://aseflipgame.pages.dev`, and the public ASE-PLAY domains `https://ase-play.fun` and `https://www.ase-play.fun`. Keep it aligned with every exact browser origin used by production; WebSocket handshakes from origins outside this list are rejected.
 
 ## Cloudflare Pages variables
 
