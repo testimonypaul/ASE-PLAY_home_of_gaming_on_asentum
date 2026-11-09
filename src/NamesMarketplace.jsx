@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ase1ToHex } from '@asentum/connect';
 
 const MARKETPLACE_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || '').trim();
+const MARKETPLACE_ADDRESS_HEX = MARKETPLACE_ADDRESS
+  ? (MARKETPLACE_ADDRESS.toLowerCase().startsWith('ase1') ? ase1ToHex(MARKETPLACE_ADDRESS) : MARKETPLACE_ADDRESS.toLowerCase())
+  : '';
 const WEI = 10n ** 18n;
 
 function toWei(value) {
@@ -29,7 +33,7 @@ function Panel({ children, className = '' }) {
   return <section className={`rounded-2xl border border-slate-800 bg-[#0b1120]/90 shadow-xl ${className}`}>{children}</section>;
 }
 
-export default function NamesMarketplace({ client, marketplaceContract, registryContract, connected, walletAddress, openConnect }) {
+export default function NamesMarketplace({ client, marketplaceContract, registryContract, connected, walletAddress, walletDisplayAddress, openConnect }) {
   const [tab, setTab] = useState('explore');
   const [search, setSearch] = useState('');
   const [listings, setListings] = useState([]);
@@ -114,23 +118,51 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       const record = await registryContract.view('get', [normalized]);
       const owner = String(record?.owner || '').toLowerCase();
       const connectedAddress = String(walletAddress || '').toLowerCase();
-      if (!record || !owner || owner !== connectedAddress) {
-        throw new Error(`@ ${normalized} is not registered to this connected wallet.`.replace('@ ', '@'));
+      if (!record || !owner) throw new Error(`@${normalized} is not registered.`);
+
+      if (owner === connectedAddress) {
+        // Prepare first, then the connected wallet signs the native registry transfer.
+        const intentTx = await marketplaceContract.call('createListingIntent', [normalized, amount], '0');
+        await waitFor(intentTx);
+        const transferTx = await registryContract.call('transfer', [normalized, MARKETPLACE_ADDRESS], '0');
+        await waitFor(transferTx);
+      } else if (owner === String(MARKETPLACE_ADDRESS_HEX).toLowerCase()) {
+        // The previous attempt deposited the name but did not finish activation.
+        // Only the seller who prepared the intent can resume it.
+        const intent = await client.view(MARKETPLACE_ADDRESS, 'getListingIntent', [normalized]);
+        if (!intent || String(intent.seller || '').toLowerCase() !== connectedAddress) {
+          throw new Error('This name is already in marketplace escrow under a different listing intent.');
+        }
+        if (String(intent.priceWei) !== amount) {
+          throw new Error(`A pending escrow listing already exists for ${fromWei(intent.priceWei)} ASE. Enter that exact price to finish listing it, or cancel the pending listing to recover the name.`);
+        }
+      } else {
+        throw new Error(`@${normalized} is not owned by this connected wallet.`);
       }
-      // First reserve the listing intent in the marketplace contract. The contract
-      // must bind the seller/name/price before the registry transfer is requested.
-      const intentTx = await marketplaceContract.call('createListingIntent', [normalized, amount], '0');
-      await waitFor(intentTx);
-      const transferTx = await registryContract.call('transfer', [normalized, MARKETPLACE_ADDRESS], '0');
-      await waitFor(transferTx);
+
       const finalizeTx = await marketplaceContract.call('finalizeListing', [normalized], '0');
       await waitFor(finalizeTx);
-      setNotice(`@ ${normalized} is now listed for ${price} ASE.`);
+      setNotice(`@${normalized} is now listed for ${price} ASE.`);
       setName(''); setPrice('');
       await loadListings();
     } catch (e) {
       setError(e?.message || String(e));
     } finally { setBusy(false); }
+  }
+
+  async function cancelPendingIntent() {
+    if (!connected) { openConnect(); return; }
+    let normalized;
+    try { normalized = cleanName(name); }
+    catch (e) { setError(e.message); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const tx = await marketplaceContract.call('cancelListingIntent', [normalized], '0');
+      await waitFor(tx);
+      setNotice(`Pending listing for @${normalized} was cleared. If the name was already deposited, it has been returned to your wallet.`);
+      await loadListings();
+    } catch (e) { setError(e?.message || String(e)); }
+    finally { setBusy(false); }
   }
 
   async function buyNow(item) {
@@ -255,6 +287,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
             <label className="block"><span className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-slate-500">Asking price</span><div className="flex items-center rounded-xl border border-slate-700 bg-slate-950 px-4"><input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="100" inputMode="decimal" className="w-full bg-transparent py-3 text-sm text-white outline-none" /><span className="text-xs font-black text-cyan-300">ASE</span></div></label>
             <div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-3 text-xs leading-5 text-amber-100/80">A 5% fee is deducted only when a sale completes. There is no listing fee. You receive 95% of the sale price.</div>
             <button type="submit" disabled={busy || !name || !price} className="w-full rounded-xl bg-gradient-to-r from-cyan-300 to-indigo-300 py-3.5 text-xs font-black uppercase tracking-wider text-slate-950 disabled:opacity-50">{busy ? 'Processing…' : connected ? 'Verify & list name' : 'Connect wallet to list'}</button>
+            <button type="button" onClick={cancelPendingIntent} disabled={busy || !name || !connected} className="w-full rounded-xl border border-rose-400/30 py-3 text-[10px] font-bold uppercase tracking-wider text-rose-200 hover:bg-rose-400/10 disabled:opacity-40">Cancel pending listing / return escrowed name</button>
           </form>
         </Panel>
         <Panel className="p-5 sm:p-7">
@@ -269,7 +302,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         <Panel className="p-5 sm:p-7">
           <div className="text-[10px] font-black tracking-[.2em] text-cyan-300">YOUR ACTIVITY</div><h2 className="mt-2 text-2xl font-black text-white">My marketplace</h2>
           {!connected ? <p className="mt-3 text-sm text-slate-400">Connect your Asentum wallet to see your listings and offers.</p> : <>
-            <p className="mt-3 break-all text-xs text-slate-500">{walletAddress || 'Connected wallet'}</p>
+            <p className="mt-3 break-all text-xs text-slate-500">{walletDisplayAddress || 'Connected wallet'}</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
               <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"><div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Your listings</div><div className="mt-2 text-2xl font-black text-white">{myListings.filter((x) => x.status === 'active').length}</div></div>
               <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"><div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Offers received</div><div className="mt-2 text-2xl font-black text-white">{myOffers.filter((x) => x.direction === 'incoming' && x.status === 'open').length}</div></div>
