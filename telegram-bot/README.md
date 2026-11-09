@@ -18,16 +18,17 @@ This is a separate Cloudflare Worker for the ASE-PLAY native Asentum Names Marke
 ## Cloudflare setup
 
 1. Create a D1 database named `ase-play-names-bot`.
-2. In the D1 console, execute `schema.sql`.
-3. Create a Worker connected to this GitHub repository and branch `feature/telegram-names-bot`, with the Worker project root set to `telegram-bot`.
-4. Set the build/deploy command to `npm run deploy` (install command: `npm install`; no separate build step).
-5. Add a D1 binding named `DB` to the Worker, pointing to `ase-play-names-bot`.
-6. Add these three Worker secrets (never commit them):
+2. Copy the D1 database ID from its details page.
+3. Replace `PASTE_DATABASE_ID_HERE` in `wrangler.toml` with that exact ID and commit the change on `feature/telegram-names-bot`. The D1 binding is declared in Wrangler config as `DB`.
+4. In the D1 console, execute the contents of `schema.sql`.
+5. Create a Worker connected to this GitHub repository and branch `feature/telegram-names-bot`, with the Worker project root set to `telegram-bot`.
+6. Set the deploy command to `npm run deploy` (install command: `npm install`; no separate build step).
+7. Add these three Worker secrets (never commit them):
    - `BOT_TOKEN`: the token issued by @BotFather.
    - `TELEGRAM_WEBHOOK_SECRET`: a random string of 32+ characters using only A-Z, a-z, 0-9, underscore or hyphen.
    - `BOT_SETUP_SECRET`: another long random secret used only to authorize webhook setup.
-7. Add the cron trigger `*/1 * * * *` if the Git integration does not apply the trigger from `wrangler.toml`.
-8. Deploy the Worker.
+8. Add the cron trigger `*/1 * * * *` if the Git integration does not apply the trigger from `wrangler.toml`.
+9. Deploy the Worker.
 
 ## Register the Telegram webhook
 
