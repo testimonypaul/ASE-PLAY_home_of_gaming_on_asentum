@@ -6,9 +6,7 @@
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
     "check": "node --check src/index.js",
-    "types": "wrangler types",
-    "db:migrations:info": "wrangler d1 migrations list ase-play-names-bot --remote",
-    "db:migrations:apply": "wrangler d1 migrations apply ase-play-names-bot --remote"
+    "types": "wrangler types"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
