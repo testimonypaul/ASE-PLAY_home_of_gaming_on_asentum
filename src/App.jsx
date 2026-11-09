@@ -1321,7 +1321,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       )}
       {dailyRewardQueue.length > 0 && dailyRewardMinimized && (
         <aside
-          className="fixed bottom-4 right-4 z-[110] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-cyan-300/35 bg-[#081426]/95 text-left shadow-[0_18px_55px_rgba(0,0,0,0.65),0_0_32px_rgba(34,211,238,0.16)] backdrop-blur-xl"
+          className="fixed bottom-[5.25rem] right-4 z-[110] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-cyan-300/35 bg-[#081426]/95 text-left shadow-[0_18px_55px_rgba(0,0,0,0.65),0_0_32px_rgba(34,211,238,0.16)] backdrop-blur-xl"
           role="status"
           aria-live="polite"
           aria-label="Minimized ASE-PLAY reward notification"
