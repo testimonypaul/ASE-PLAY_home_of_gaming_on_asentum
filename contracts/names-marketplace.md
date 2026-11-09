@@ -14,7 +14,7 @@ This folder contains the first testnet implementation draft for the native Asent
 
 ## Contract interface
 
-- `init(treasuryHex)`
+- `init(treasuryHex)` — callable only by the configured `DEPLOYER` wallet (`0xc29f210ae9f15bc6a655ebdd926aa9751fa207ac`); all state-changing marketplace methods remain disabled until successful initialization
 - `createListingIntent(name, priceWei)` — must be activated within 300 blocks
 - `finalizeListing(name)`
 - `cancelListingIntent(name)` — clears the seller's intent and returns the name only if it is already in escrow; the UI exposes this recovery action
@@ -27,6 +27,13 @@ This folder contains the first testnet implementation draft for the native Asent
 - `rescueOrphanedName(name, recipientHex)` — owner-only recovery for a name accidentally sent to escrow without a listing intent; never applies to a listed or intentionally pending name
 - `cancelListing(listingId)`
 - Read methods: `getConfig`, `getListingIntent`, `getListings`, `getListing`, `getOffers`, `getMyOffers`, `getMyListings`
+
+## Initialization security
+
+- The initializer is restricted to the ASE-PLAY authority wallet `0xc29f210ae9f15bc6a655ebdd926aa9751fa207ac` (the hex form of the approved `ase1` treasury wallet).
+- A second caller cannot claim ownership or select a different treasury.
+- All state-changing marketplace methods reject calls until initialization succeeds.
+- The treasury must be a valid, non-zero hex address.
 
 ## Before deployment
 
