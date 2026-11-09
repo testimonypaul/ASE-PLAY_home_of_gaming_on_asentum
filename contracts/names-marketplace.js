@@ -10,12 +10,17 @@
 // Registry transfers and ASE payouts revert together if any step fails.
 
 const REGISTRY = '0x000000000000000000000000000000000000000b';
+const DEPLOYER = '0xc29f210ae9f15bc6a655ebdd926aa9751fa207ac'; // ASE-PLAY marketplace initializer authority
 const FEE_BPS = 500n;
 const BPS = 10_000n;
 const PREPARE_WINDOW = 300n;
 
 function noValue() {
   assert(BigInt(msg.value) === 0n, 'this method does not accept ASE');
+}
+
+function requireInitialized() {
+  assert(storage.get('initialized') === 'true', 'marketplace is not initialized');
 }
 
 function keyId(id) {
@@ -53,8 +58,9 @@ function payout(seller, gross) {
 ({
   init(treasuryAddress) {
     noValue();
+    assert(msg.sender === DEPLOYER, 'only the configured deployer may initialize');
     assert(!storage.has('initialized'), 'already initialized');
-    assert(typeof treasuryAddress === 'string' && /^0x[0-9a-f]{40}$/.test(treasuryAddress), 'treasury must be a hex address');
+    assert(typeof treasuryAddress === 'string' && /^0x[0-9a-f]{40}$/.test(treasuryAddress) && treasuryAddress !== '0x0000000000000000000000000000000000000000', 'treasury must be a non-zero hex address');
     storage.set('initialized', 'true');
     storage.set('owner', msg.sender);
     storage.set('treasury', treasuryAddress);
@@ -80,6 +86,7 @@ function payout(seller, gross) {
 
   createListingIntent(nameInput, priceWei) {
     noValue();
+    requireInitialized();
     const name = validName(nameInput);
     const price = BigInt(String(priceWei));
     assert(price > 0n, 'price must be positive');
@@ -101,6 +108,7 @@ function payout(seller, gross) {
 
   finalizeListing(nameInput) {
     noValue();
+    requireInitialized();
     const name = validName(nameInput);
     const intent = load('intent:' + name);
     assert(intent, 'no listing intent found');
@@ -127,6 +135,7 @@ function payout(seller, gross) {
 
   cancelListingIntent(nameInput) {
     noValue();
+    requireInitialized();
     const name = validName(nameInput);
     const intent = load('intent:' + name);
     assert(intent && intent.seller === msg.sender, 'no listing intent owned by caller');
@@ -141,6 +150,7 @@ function payout(seller, gross) {
 
   rescueOrphanedName(nameInput, recipientHex) {
     noValue();
+    requireInitialized();
     assert(msg.sender === storage.get('owner'), 'owner only');
     const name = validName(nameInput);
     assert(!storage.has('intent:' + name), 'seller must cancel the pending listing intent');
@@ -155,6 +165,7 @@ function payout(seller, gross) {
   },
 
   buyNow(listingId) {
+    requireInitialized();
     const id = String(listingId);
     const listing = load('listing:' + keyId(id));
     assert(listing && listing.status === 'active', 'listing is not active');
@@ -182,6 +193,7 @@ function payout(seller, gross) {
   },
 
   makeOffer(listingId) {
+    requireInitialized();
     const id = String(listingId);
     const listing = load('listing:' + keyId(id));
     assert(listing && listing.status === 'active', 'listing is not active');
@@ -206,6 +218,7 @@ function payout(seller, gross) {
 
   acceptOffer(offerId) {
     noValue();
+    requireInitialized();
     const id = String(offerId);
     const offer = load('offer:' + keyId(id));
     assert(offer && offer.status === 'open', 'offer is not open');
@@ -236,6 +249,7 @@ function payout(seller, gross) {
 
   rejectOffer(offerId) {
     noValue();
+    requireInitialized();
     const id = String(offerId);
     const offer = load('offer:' + keyId(id));
     assert(offer && offer.status === 'open', 'offer is not open');
@@ -248,6 +262,7 @@ function payout(seller, gross) {
 
   cancelOffer(offerId) {
     noValue();
+    requireInitialized();
     const id = String(offerId);
     const offer = load('offer:' + keyId(id));
     assert(offer && offer.buyer === msg.sender, 'only the offer maker can cancel');
@@ -261,6 +276,7 @@ function payout(seller, gross) {
 
   withdrawOffer(offerId) {
     noValue();
+    requireInitialized();
     const id = String(offerId);
     const offer = load('offer:' + keyId(id));
     assert(offer && offer.buyer === msg.sender, 'only the offer maker can withdraw');
@@ -276,6 +292,7 @@ function payout(seller, gross) {
 
   cancelListing(listingId) {
     noValue();
+    requireInitialized();
     const id = String(listingId);
     const listing = load('listing:' + keyId(id));
     assert(listing && listing.status === 'active', 'listing is not active');
@@ -341,8 +358,9 @@ function payout(seller, gross) {
 
   updateTreasury(nextTreasury) {
     noValue();
+    requireInitialized();
     assert(msg.sender === storage.get('owner'), 'owner only');
-    assert(/^0x[0-9a-f]{40}$/.test(String(nextTreasury)), 'invalid treasury address');
+    assert(/^0x[0-9a-f]{40}$/.test(String(nextTreasury)) && String(nextTreasury) !== '0x0000000000000000000000000000000000000000', 'invalid treasury address');
     storage.set('treasury', String(nextTreasury));
     emit('TreasuryUpdated', { treasury: String(nextTreasury) });
     return true;
