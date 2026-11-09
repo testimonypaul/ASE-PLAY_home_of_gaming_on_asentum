@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ase1ToHex } from '@asentum/connect';
 
-const MARKETPLACE_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || '').trim();
+const MARKETPLACE_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || 'ase10d2gjp9kyme40ynfsesm9xwpntnjs42m3zzfuk').trim(); // testnet Names Marketplace deployment
 const MARKETPLACE_ADDRESS_HEX = MARKETPLACE_ADDRESS
   ? (MARKETPLACE_ADDRESS.toLowerCase().startsWith('ase1') ? ase1ToHex(MARKETPLACE_ADDRESS) : MARKETPLACE_ADDRESS.toLowerCase())
   : '';
