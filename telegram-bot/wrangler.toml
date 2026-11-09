@@ -8,8 +8,8 @@ MARKETPLACE_URL = "https://feature-asentum-names-market.aseflipgame.pages.dev/na
 [triggers]
 crons = ["*/1 * * * *"]
 
-# Add the D1 database created in Cloudflare Dashboard:
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "ase-play-names-bot"
-# database_id = "PASTE_DATABASE_ID_HERE"
+# Create this D1 database in Cloudflare, then replace the placeholder ID below.
+[[d1_databases]]
+binding = "DB"
+database_name = "ase-play-names-bot"
+database_id = "PASTE_DATABASE_ID_HERE"
