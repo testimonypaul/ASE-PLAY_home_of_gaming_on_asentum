@@ -27,6 +27,7 @@ CREATE INDEX IF NOT EXISTS idx_tracked_names_name ON tracked_names(name);
 
 CREATE TABLE IF NOT EXISTS processed_updates (
   update_id INTEGER PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'processing' CHECK (status IN ('processing', 'done')),
   received_at TEXT NOT NULL
 );
 
