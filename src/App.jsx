@@ -1566,7 +1566,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <iframe src="https://minebet.asebet.uk" title="Mine$Bet multiplayer game" className="h-[70vh] min-h-[560px] w-full" allow="fullscreen; pointer-lock; autoplay; microphone" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
           </div>
         </main>
-      ) : (activePage === 'lobby' || activePage === 'casino') ? (
+      ) : (activePage === 'lobby' || activePage === 'casino' || activePage === 'names') ? (
         <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} />
       ) : (
       <>
