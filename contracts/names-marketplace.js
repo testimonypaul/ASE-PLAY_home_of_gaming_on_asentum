@@ -3,9 +3,8 @@
 //
 // Escrow flow:
 // 1) Seller calls createListingIntent(name, priceWei).
-// 2) Seller approves wallet.transferName(name, marketplaceAddress).
-// 3) Seller calls finalizeListing(name). The contract makes a registry self-transfer;
-//    this succeeds only if the marketplace contract now owns the registered name.
+// 2) Seller calls the native registry transfer through the connected wallet.
+// 3) Seller calls finalizeListing(name), which checks the registry's recorded owner.
 // 4) Buy/accepted offer transfers the name and ASE in one atomic contract call.
 //
 // Registry transfers and ASE payouts revert together if any step fails.
@@ -71,6 +70,8 @@ function payout(seller, gross) {
     const name = validName(nameInput);
     const price = BigInt(String(priceWei));
     assert(price > 0n, 'price must be positive');
+    const record = E(REGISTRY).get(name);
+    assert(record && record.owner === msg.sender, 'you do not own this registered name');
     assert(!storage.has('listing-name:' + name), 'name already has a listing');
     const key = 'intent:' + name;
     const existing = load(key);
@@ -90,9 +91,8 @@ function payout(seller, gross) {
     const intent = load('intent:' + name);
     assert(intent, 'no listing intent found');
     assert(intent.seller === msg.sender, 'only the listing seller can finalize');
-    // A no-op transfer to itself is an ownership proof: the registry accepts it
-    // only if this marketplace contract is already the current name owner.
-    E(REGISTRY).transfer(name, msg.contractAddress);
+    const record = E(REGISTRY).get(name);
+    assert(record && record.owner === msg.contractAddress, 'transfer the name to the marketplace first');
     const next = BigInt(storage.get('listingSeq') || '0') + 1n;
     storage.set('listingSeq', next.toString());
     const listing = {
@@ -114,9 +114,10 @@ function payout(seller, gross) {
     const name = validName(nameInput);
     const intent = load('intent:' + name);
     assert(intent && intent.seller === msg.sender, 'no listing intent owned by caller');
-    // This cancellation path is for a name already deposited into escrow.
-    // If the name is not held here, the registry call reverts and the intent stays.
-    E(REGISTRY).transfer(name, msg.sender);
+    const record = E(REGISTRY).get(name);
+    if (record && record.owner === msg.contractAddress) {
+      E(REGISTRY).transfer(name, msg.sender);
+    }
     storage.delete('intent:' + name);
     emit('ListingIntentCancelled', { name, seller: msg.sender });
     return true;
@@ -243,6 +244,8 @@ function payout(seller, gross) {
     const listing = load('listing:' + keyId(id));
     assert(listing && listing.status === 'active', 'listing is not active');
     assert(listing.seller === msg.sender, 'only the seller can cancel');
+    const record = E(REGISTRY).get(listing.name);
+    assert(record && record.owner === msg.contractAddress, 'marketplace no longer holds this name');
     E(REGISTRY).transfer(listing.name, listing.seller);
     listing.status = 'cancelled';
     listing.cancelledBlock = chain.blockNumber.toString();

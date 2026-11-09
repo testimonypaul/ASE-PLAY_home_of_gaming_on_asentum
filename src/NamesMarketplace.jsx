@@ -29,7 +29,7 @@ function Panel({ children, className = '' }) {
   return <section className={`rounded-2xl border border-slate-800 bg-[#0b1120]/90 shadow-xl ${className}`}>{children}</section>;
 }
 
-export default function NamesMarketplace({ client, wallet, connected, walletAddress, walletNativeAddress, openConnect }) {
+export default function NamesMarketplace({ client, marketplaceContract, registryContract, connected, walletAddress, walletNativeAddress, openConnect }) {
   const [tab, setTab] = useState('explore');
   const [search, setSearch] = useState('');
   const [listings, setListings] = useState([]);
@@ -101,10 +101,6 @@ export default function NamesMarketplace({ client, wallet, connected, walletAddr
     setError(''); setNotice('');
     if (!connected) { openConnect(); return; }
     if (!MARKETPLACE_ADDRESS) { setError('Marketplace contract is not deployed yet. Listing is not enabled.'); return; }
-    if (typeof wallet?.transferName !== 'function') {
-      setError('Your connected wallet integration does not expose transferName yet. Update the Asentum Connect package to 0.3.1 before listing.');
-      return;
-    }
     let normalized;
     let amount;
     try {
@@ -116,17 +112,17 @@ export default function NamesMarketplace({ client, wallet, connected, walletAddr
     setBusy(true);
     try {
       const owner = await client.resolveName(normalized);
-      const connectedAddress = String(walletNativeAddress || wallet?.ase1Address || '').toLowerCase();
+      const connectedAddress = String(walletNativeAddress || '').toLowerCase();
       if (!owner || String(owner).toLowerCase() !== connectedAddress) {
         throw new Error(`@ ${normalized} is not registered to this connected wallet.`.replace('@ ', '@'));
       }
       // First reserve the listing intent in the marketplace contract. The contract
       // must bind the seller/name/price before the registry transfer is requested.
-      const intentTx = await client.call(MARKETPLACE_ADDRESS, 'createListingIntent', [normalized, amount], '0');
+      const intentTx = await marketplaceContract.call('createListingIntent', [normalized, amount], '0');
       await waitFor(intentTx);
-      const transferTx = await wallet.transferName(normalized, MARKETPLACE_ADDRESS);
+      const transferTx = await registryContract.call('transfer', [normalized, MARKETPLACE_ADDRESS], '0');
       await waitFor(transferTx);
-      const finalizeTx = await client.call(MARKETPLACE_ADDRESS, 'finalizeListing', [normalized], '0');
+      const finalizeTx = await marketplaceContract.call('finalizeListing', [normalized], '0');
       await waitFor(finalizeTx);
       setNotice(`@ ${normalized} is now listed for ${price} ASE.`);
       setName(''); setPrice('');
@@ -141,7 +137,7 @@ export default function NamesMarketplace({ client, wallet, connected, walletAddr
     if (!MARKETPLACE_ADDRESS) return setError('Marketplace contract is not deployed yet.');
     setBusy(true); setError(''); setNotice('');
     try {
-      const tx = await client.call(MARKETPLACE_ADDRESS, 'buyNow', [String(item.id)], String(item.priceWei || '0'));
+      const tx = await marketplaceContract.call('buyNow', [String(item.id)], String(item.priceWei || '0'));
       await waitFor(tx);
       setNotice(`Purchase of @${item.name} confirmed.`);
       await loadListings();
@@ -153,7 +149,7 @@ export default function NamesMarketplace({ client, wallet, connected, walletAddr
     if (!connected) { openConnect(); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      const tx = await client.call(MARKETPLACE_ADDRESS, 'cancelListing', [String(item.id)], '0');
+      const tx = await marketplaceContract.call('cancelListing', [String(item.id)], '0');
       await waitFor(tx);
       setNotice(`@ ${item.name} has been returned to your wallet.`);
       await loadListings();
@@ -165,7 +161,7 @@ export default function NamesMarketplace({ client, wallet, connected, walletAddr
     if (!connected) { openConnect(); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      const tx = await client.call(MARKETPLACE_ADDRESS, method, [String(offer.id)], '0');
+      const tx = await marketplaceContract.call(method, [String(offer.id)], '0');
       await waitFor(tx);
       setNotice(method === 'acceptOffer' ? `Offer accepted for @${offer.name}.` : method === 'rejectOffer' ? 'Offer rejected.' : 'Offer cancelled and ASE returned.');
       await loadListings();
@@ -190,7 +186,7 @@ export default function NamesMarketplace({ client, wallet, connected, walletAddr
     catch (e) { setError(e.message); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      const tx = await client.call(MARKETPLACE_ADDRESS, 'makeOffer', [String(item.id)], amount);
+      const tx = await marketplaceContract.call('makeOffer', [String(item.id)], amount);
       await waitFor(tx);
       setNotice(`Offer sent to the owner of @${item.name}.`);
     } catch (e) { setError(e?.message || String(e)); }
