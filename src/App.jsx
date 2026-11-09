@@ -524,6 +524,9 @@ function AsePlayApp() {
   const [showConfetti, setShowConfetti] = useState(false);
   const [dailyRewardQueue, setDailyRewardQueue] = useState([]);
   const [dailyRewardMinimized, setDailyRewardMinimized] = useState(false);
+  const [rewardNotifications, setRewardNotifications] = useState([]);
+  const [showRewardInbox, setShowRewardInbox] = useState(false);
+  const [expandedRewardId, setExpandedRewardId] = useState('');
   const dailyRewardPollBusyRef = useRef(false);
   const [shakeResult, setShakeResult] = useState(false);
   const musicRef = useRef(null);
@@ -548,11 +551,43 @@ function AsePlayApp() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  const rewardInboxStorageKey = connected && walletNativeAddress
+    ? 'aseplay:reward-notification-inbox:' + String(walletNativeAddress).toLowerCase()
+    : '';
+
+  useEffect(() => {
+    if (!rewardInboxStorageKey) {
+      setRewardNotifications([]);
+      setShowRewardInbox(false);
+      setExpandedRewardId('');
+      return;
+    }
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(rewardInboxStorageKey) || '[]');
+      setRewardNotifications(Array.isArray(saved) ? saved : []);
+    } catch {
+      setRewardNotifications([]);
+    }
+  }, [rewardInboxStorageKey]);
+
+  const updateRewardInbox = (updater) => {
+    setRewardNotifications((current) => {
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      try {
+        if (rewardInboxStorageKey) window.localStorage.setItem(rewardInboxStorageKey, JSON.stringify(next));
+      } catch (error) {
+        console.debug('Could not persist ASE-PLAY notification history:', error);
+      }
+      return next;
+    });
+  };
+
   useEffect(() => {
     if (!DAILY_REWARD_WINS_URL || !connected || !walletNativeAddress) return undefined;
     let cancelled = false;
     let interval = null;
     const storageKey = 'aseplay:daily-reward-wins-seen:' + String(walletNativeAddress).toLowerCase();
+    const inboxKey = 'aseplay:reward-notification-inbox:' + String(walletNativeAddress).toLowerCase();
 
     const checkRewardWins = async () => {
       if (cancelled || dailyRewardPollBusyRef.current) return;
@@ -566,25 +601,48 @@ function AsePlayApp() {
         const wins = Array.isArray(payload?.wins) ? payload.wins : [];
         if (cancelled || !wins.length) return;
 
+        // Save every paid reward to the persistent inbox, including older rewards
+        // that were already marked as seen by the previous popup-only version.
+        const normalizedWins = wins.filter((win) => win?.id).map((win) => ({
+          ...win,
+          id: String(win.id),
+          amountASE: String(win?.amountASE || win?.amount_ase || win?.amount || '30'),
+          playerMessage: String(win?.playerMessage || win?.player_message || '').trim(),
+        }));
+        let savedInbox = [];
+        try {
+          const parsed = JSON.parse(window.localStorage.getItem(inboxKey) || '[]');
+          savedInbox = Array.isArray(parsed) ? parsed : [];
+        } catch { /* local storage is optional */ }
+        const inboxById = new Map(savedInbox.map((item) => [String(item.id), item]));
+        normalizedWins.forEach((win) => {
+          const previous = inboxById.get(win.id);
+          inboxById.set(win.id, {
+            ...previous,
+            ...win,
+            read: previous ? previous.read === true : false,
+          });
+        });
+        const mergedInbox = [...inboxById.values()].sort((a, b) => {
+          const dateA = Date.parse(a.created_at || a.createdAt || '') || 0;
+          const dateB = Date.parse(b.created_at || b.createdAt || '') || 0;
+          return dateB - dateA;
+        });
+        try { window.localStorage.setItem(inboxKey, JSON.stringify(mergedInbox)); } catch { /* in-memory history still works */ }
+        if (!cancelled) setRewardNotifications(mergedInbox);
+
         let seen = [];
         try {
           const saved = JSON.parse(window.localStorage.getItem(storageKey) || '[]');
           seen = Array.isArray(saved) ? saved.map(String) : [];
         } catch { /* local storage is optional */ }
         const seenSet = new Set(seen);
-        const fresh = wins.filter((win) => win?.id && !seenSet.has(String(win.id)));
+        const fresh = normalizedWins.filter((win) => !seenSet.has(String(win.id)));
         if (!fresh.length || cancelled) return;
 
         const nextSeen = [...seen, ...fresh.map((win) => String(win.id))];
         try { window.localStorage.setItem(storageKey, JSON.stringify(nextSeen)); } catch { /* in-memory queue still works */ }
-        // Normalize both the current public API shape (amountASE) and older
-        // snake_case responses (amount_ase) before the reward modal renders.
-        const normalizedFresh = fresh.map((win) => ({
-          ...win,
-          amountASE: String(win?.amountASE || win?.amount_ase || win?.amount || '30'),
-          playerMessage: String(win?.playerMessage || win?.player_message || '').trim(),
-        }));
-        setDailyRewardQueue((current) => [...current, ...normalizedFresh]);
+        setDailyRewardQueue((current) => [...current, ...fresh]);
       } catch (error) {
         console.debug('Daily ASE reward check unavailable:', error);
       } finally {
@@ -1299,6 +1357,98 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             </div>
           )}
         </aside>
+      )}
+      {connected && walletNativeAddress && (
+        <>
+          {showRewardInbox && (
+            <section
+              className="fixed bottom-[5.2rem] right-4 z-[120] flex max-h-[min(70vh,34rem)] w-[min(25rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-cyan-300/30 bg-[#081426]/[0.98] text-left shadow-[0_20px_70px_rgba(0,0,0,0.72),0_0_35px_rgba(34,211,238,0.13)] backdrop-blur-xl"
+              aria-label="ASE-PLAY notification inbox"
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-white/[0.03] px-4 py-3">
+                <div>
+                  <p className="text-[10px] font-black tracking-[0.2em] text-cyan-200">ASE-PLAY</p>
+                  <h3 className="mt-0.5 text-sm font-black text-white">Notification inbox</h3>
+                  <p className="mt-0.5 text-[10px] text-slate-400">Reward messages stay here until you remove them.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowRewardInbox(false)}
+                  aria-label="Close notifications"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 text-lg text-slate-300 hover:border-cyan-300/40 hover:text-white"
+                >×</button>
+              </div>
+              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+                {rewardNotifications.length ? rewardNotifications.map((item) => {
+                  const expanded = expandedRewardId === String(item.id);
+                  return (
+                    <article key={item.id} className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.035]">
+                      <div className="flex items-start gap-2.5 p-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cyan-300/20 bg-cyan-300/10">🏆</div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextExpanded = expanded ? '' : String(item.id);
+                            setExpandedRewardId(nextExpanded);
+                            if (!item.read) {
+                              updateRewardInbox((current) => current.map((entry) => String(entry.id) === String(item.id) ? { ...entry, read: true } : entry));
+                            }
+                          }}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-black text-white">{item.amountASE || '30'} ASE reward confirmed</span>
+                            {!item.read && <span className="rounded-full bg-cyan-300/15 px-1.5 py-0.5 text-[8px] font-black tracking-wider text-cyan-200">NEW</span>}
+                          </span>
+                          <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">{item.game === 'aseflip' ? 'ASE FLIP' : item.game === 'wormhole_city' ? 'WORMHOLE CITY' : 'ASE-PLAY'} · {item.created_at ? new Date(item.created_at).toLocaleString() : 'Community reward'}</span>
+                          <span className="mt-1 block text-[10px] font-bold text-cyan-200">{expanded ? 'Hide message' : 'Read message'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateRewardInbox((current) => current.filter((entry) => String(entry.id) !== String(item.id)));
+                            if (expanded) setExpandedRewardId('');
+                          }}
+                          aria-label="Remove notification"
+                          title="Remove notification"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 text-sm text-slate-400 hover:border-rose-300/40 hover:bg-rose-300/10 hover:text-rose-200"
+                        >×</button>
+                      </div>
+                      {expanded && (
+                        <div className="border-t border-cyan-300/15 bg-cyan-300/[0.05] px-3 py-3">
+                          <p className="text-[9px] font-black tracking-[0.16em] text-cyan-200">MESSAGE FROM ASE-PLAY</p>
+                          <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-slate-200">{item.playerMessage || 'Your reward has been recorded for your connected wallet. Thanks for being part of the ASE-PLAY gaming community.'}</p>
+                        </div>
+                      )}
+                    </article>
+                  );
+                }) : (
+                  <div className="px-4 py-8 text-center">
+                    <div className="text-2xl">🔔</div>
+                    <p className="mt-2 text-xs font-bold text-slate-200">No notifications yet</p>
+                    <p className="mt-1 text-[10px] text-slate-500">Confirmed community rewards will appear here.</p>
+                  </div>
+                )}
+              </div>
+              <div className="border-t border-white/10 px-4 py-2 text-[9px] text-slate-500">Saved on this browser for this connected wallet until removed.</div>
+            </section>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowRewardInbox((open) => !open)}
+            aria-label="Open notification inbox"
+            aria-expanded={showRewardInbox}
+            className="fixed bottom-4 right-4 z-[125] inline-flex items-center gap-2 rounded-full border border-cyan-300/35 bg-[#081426]/95 px-4 py-3 text-xs font-black text-cyan-100 shadow-[0_12px_36px_rgba(0,0,0,0.55),0_0_22px_rgba(34,211,238,0.18)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-cyan-200/70 hover:bg-[#10233c]"
+          >
+            <span className="text-base">🔔</span>
+            Notifications
+            {rewardNotifications.filter((item) => !item.read).length > 0 && (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-cyan-300 px-1 text-[9px] font-black text-[#061321]">
+                {rewardNotifications.filter((item) => !item.read).length}
+              </span>
+            )}
+          </button>
+        </>
       )}
       <audio ref={musicRef} src={musicUrl || undefined} loop onPlay={() => setMusicPlaying(true)} onPause={() => setMusicPlaying(false)} />
       <div
