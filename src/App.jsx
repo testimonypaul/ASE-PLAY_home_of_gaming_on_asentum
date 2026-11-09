@@ -160,6 +160,7 @@ function pageFromPath(pathname) {
   if (path === '/Games/aseflip' || path === '/group/aseflip' || path === '/game/aseflip' || path === '/casino/group/aseflip') return 'aseflip';
   if (path === '/Games/wormhole-city' || path === '/game/wormhole-city' || path === '/casino/game/wormhole-city') return 'wormhole';
   if (path === '/game/minebet' || path === '/casino/game/minebet') return 'minebet';
+  if (path === '/names' || path === '/marketplace/names') return 'names';
   return 'lobby';
 }
 
@@ -169,6 +170,7 @@ const PAGE_PATHS = {
   aseflip: '/Games/aseflip',
   wormhole: '/Games/wormhole-city',
   minebet: '/game/minebet',
+  names: '/names',
 };
 
 const SUPPORT_LINKS = {
@@ -282,6 +284,14 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
             <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="asecasino-nav-dot" />
           </button>
         </div>
+        <div className="asecasino-sidebar-caption">MARKETPLACE</div>
+        <div className="asecasino-nav-group">
+          <button type="button" title="Names Marketplace — Coming Soon" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={() => onNavigate('names')}>
+            <span className="asecasino-nav-emoji" aria-hidden="true">◎</span>
+            <span>Names Marketplace</span>
+            <span className="asecasino-nav-soon">SOON</span>
+          </button>
+        </div>
         <div className="asecasino-sidebar-caption asecasino-support-caption">DISCOVER & SUPPORT</div>
         <div className="asecasino-nav-group asecasino-support-nav">
           <button type="button" title="Sponsorships" className="asecasino-nav-item" onClick={() => setUtilityPanel('sponsorships')}><span aria-hidden="true">✦</span><span>Sponsorships</span></button>
@@ -300,14 +310,16 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
         <div className="asecasino-page-heading">
           <div>
             <div className="asecasino-eyebrow">THE HOME OF GAMING ON ASENTUM</div>
-            <h2>{page === 'casino' ? 'Explore the Ase-play gaming Ecosystem' : 'Welcome to ASE-PLAY'}</h2>
-            <p>{page === 'casino' ? 'Browse games available now and discover what is coming next.' : 'A gaming home on Asentum, bringing together original titles and an expanding catalogue of player experiences.'}</p>
+            <h2>{page === 'names' ? 'Asentum Names Marketplace' : page === 'casino' ? 'Explore the Ase-play gaming Ecosystem' : 'Welcome to ASE-PLAY'}</h2>
+            <p>{page === 'names' ? 'Native Asentum @Names trading is in development. The marketplace will open after testing is complete.' : page === 'casino' ? 'Browse games available now and discover what is coming next.' : 'A gaming home on Asentum, bringing together original titles and an expanding catalogue of player experiences.'}</p>
           </div>
+{page !== 'names' && (
           <label className="asecasino-search">
             <span aria-hidden="true">⌕</span>
             <input ref={searchRef} value={search} onChange={(event) => setSearch(event.target.value)} type="search" placeholder="Search games" aria-label="Search games" />
             <kbd>/</kbd>
           </label>
+          )}
         </div>
 
         {pending && (
@@ -363,6 +375,27 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
           </>
         )}
 
+        {page === 'names' ? (
+          <section className="ase-names-coming-soon" aria-labelledby="ase-names-coming-soon-title">
+            <div className="ase-names-soon-orbit ase-names-soon-orbit-one" aria-hidden="true" />
+            <div className="ase-names-soon-orbit ase-names-soon-orbit-two" aria-hidden="true" />
+            <div className="ase-names-soon-topline">
+              <span className="ase-names-soon-status"><i aria-hidden="true" /> NATIVE ASENTUM @NAMES</span>
+              <span className="ase-names-soon-code">ASE-PLAY / MARKETPLACE 01</span>
+            </div>
+            <div className="ase-names-soon-center">
+              <div className="ase-names-soon-kicker">THE NEXT IDENTITY LAYER</div>
+              <h3 id="ase-names-coming-soon-title">COMING <span>SOON</span></h3>
+              <div className="ase-names-soon-rule" aria-hidden="true"><span /></div>
+              <p>Discover, collect and trade native Asentum names.<br />A new marketplace experience is being prepared for launch.</p>
+            </div>
+            <div className="ase-names-soon-bottom">
+              <span>REGISTERED NAMES ONLY <b>·</b> POWERED BY ASENTUM</span>
+              <button type="button" onClick={() => onNavigate('lobby')}>BACK TO ASE-PLAY <span aria-hidden="true">↗</span></button>
+            </div>
+            <div className="ase-names-soon-watermark" aria-hidden="true">ASE</div>
+          </section>
+        ) : (
         <section className="asecasino-games-section" aria-labelledby="asecasino-games-title">
           <div className="asecasino-section-heading"><div><div className="asecasino-eyebrow">{page === 'casino' ? 'GAME CATALOGUE' : 'PICK YOUR GAME'}</div><h3 id="asecasino-games-title">{page === 'casino' ? 'All Games' : 'ASE-PLAY Originals'}</h3></div><span>{filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}</span></div>
           <div className="asecasino-game-grid">
@@ -388,6 +421,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
           </div>
           {filteredGames.length === 0 && <div className="asecasino-empty-search">No games match “{search}”. Try another search.</div>}
         </section>
+        )}
 
         {page === 'lobby' && (
           <>
