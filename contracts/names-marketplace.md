@@ -17,7 +17,7 @@ This folder contains the first testnet implementation draft for the native Asent
 - `init(treasuryHex)`
 - `createListingIntent(name, priceWei)`
 - `finalizeListing(name)`
-- `cancelListingIntent(name)` — for a name already deposited in escrow
+- `cancelListingIntent(name)` — clears the seller's intent and returns the name only if it is already in escrow
 - `buyNow(listingId)`
 - `makeOffer(listingId)` — send offer amount as `msg.value`
 - `acceptOffer(offerId)`
@@ -29,6 +29,6 @@ This folder contains the first testnet implementation draft for the native Asent
 
 ## Before deployment
 
-This source is not approved for production deployment yet. Validate it against the live Asentum VM and the actual Name Registry implementation first. In particular, test the registry self-transfer used as the escrow-ownership check, the native ASE transfer primitive, all failure/revert paths, and the `@asentum/connect` 0.2.0 `useContract` registry `transfer` call and wallet-specific receipt behavior. Do not configure the frontend address until these tests pass.
+This source is not approved for production deployment yet. Validate it against the live Asentum VM and the actual Name Registry implementation first. In particular, test registry ownership reads, the native ASE transfer primitive, all failure/revert paths, and the `@asentum/connect` 0.2.0 `useContract` registry `transfer` call and wallet-specific receipt behavior. Do not configure the frontend address until these tests pass.
 
 The contract is intended for Asentum testnet chain 1423 first. Deploy and initialize it with the treasury's hex address, then set `VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS` in the ASE-PLAY Pages environment. Never use a wallet private key in the frontend or source code.
