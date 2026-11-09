@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ase1ToHex } from '@asentum/connect';
+import './NamesMarketplace.css';
 
 const MARKETPLACE_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || 'ase10d2gjp9kyme40ynfsesm9xwpntnjs42m3zzfuk').trim(); // testnet Names Marketplace deployment
 const MARKETPLACE_ADDRESS_HEX = MARKETPLACE_ADDRESS
@@ -41,6 +42,18 @@ function Panel({ children, className = '' }) {
 
 export default function NamesMarketplace({ client, marketplaceContract, registryContract, connected, walletAddress, walletDisplayAddress, openConnect }) {
   const [tab, setTab] = useState('explore');
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('aseplay-names-theme');
+      return saved === 'light' || saved === 'dark' ? saved : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    try { window.localStorage.setItem('aseplay-names-theme', theme); } catch { /* Storage may be unavailable. */ }
+  }, [theme]);
   const [search, setSearch] = useState('');
   const [listings, setListings] = useState([]);
   const [myOffers, setMyOffers] = useState([]);
@@ -232,102 +245,179 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
     finally { setBusy(false); }
   }
 
-  const tabs = [{ id: 'explore', label: 'Explore names' }, { id: 'sell', label: 'Sell a name' }, { id: 'my', label: 'My marketplace' }];
+  const tabs = [
+    { id: 'explore', label: 'Explore' },
+    { id: 'sell', label: 'Sell a name' },
+    { id: 'my', label: 'My activity' },
+  ];
 
   return (
-    <main className="relative z-10 mx-auto w-full max-w-[1500px] flex-1 px-3 py-5 sm:px-6 sm:py-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="text-[10px] font-black uppercase tracking-[.24em] text-cyan-300">ASE-PLAY · NATIVE ASENTUM @NAMES</div>
-          <h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">Names Marketplace</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Discover, trade and collect registered Asentum names. Every name stays on the native registry; ASE-PLAY provides the marketplace.</p>
-        </div>
-        <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/5 px-4 py-2 text-right">
-          <div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Marketplace fee</div>
-          <div className="text-xl font-black text-cyan-200">5%</div>
-          <div className="text-[10px] text-slate-500">Completed sales only</div>
-        </div>
-      </div>
-
-      <Panel className="mb-5 p-2">
-        <div className="flex flex-wrap gap-2">
-          {tabs.map((item) => <button key={item.id} type="button" onClick={() => { setTab(item.id); setError(''); setNotice(''); }} className={`rounded-xl px-4 py-2.5 text-xs font-extrabold transition ${tab === item.id ? 'bg-cyan-300 text-slate-950' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}>{item.label}</button>)}
-          <div className="ml-auto flex items-center px-3 text-[10px] font-bold text-slate-500">{connected ? 'WALLET CONNECTED' : 'READ-ONLY · CONNECT TO TRADE'}</div>
-        </div>
-      </Panel>
-
-      {notice && <div role="status" className="mb-4 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200">{notice}</div>}
-      {error && <div role="alert" className="mb-4 rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-200">{error}</div>}
-
-      {tab === 'explore' && <>
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row">
-          <label className="flex min-h-12 flex-1 items-center gap-3 rounded-xl border border-slate-800 bg-[#090e1a] px-4">
-            <span className="text-xl text-cyan-300">⌕</span>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search registered names…" className="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-600" />
-          </label>
-          <button type="button" onClick={loadListings} disabled={loading} className="rounded-xl border border-slate-700 px-5 py-3 text-xs font-bold text-slate-200 hover:border-cyan-300 disabled:opacity-50">{loading ? 'Refreshing…' : '↻ Refresh listings'}</button>
-        </div>
-        {!MARKETPLACE_ADDRESS ? <Panel className="px-6 py-16 text-center">
-          <div className="text-4xl">✧</div><h2 className="mt-4 text-xl font-black text-white">The marketplace is being prepared</h2>
-          <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-400">Registered names will appear here once the ASE-PLAY holding contract is deployed and configured. Unregistered names cannot be listed or reserved.</p>
-          <button type="button" onClick={() => setTab('sell')} className="mt-5 rounded-xl bg-cyan-300 px-5 py-3 text-xs font-black text-slate-950">Prepare a name listing</button>
-        </Panel> : visibleListings.length === 0 ? <Panel className="px-6 py-14 text-center">
-          <div className="text-3xl">⌕</div><h2 className="mt-3 text-lg font-black text-white">{loading ? 'Loading listings…' : 'No names listed yet'}</h2><p className="mt-2 text-sm text-slate-400">Be the first to list a registered Asentum name.</p>
-        </Panel> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {visibleListings.map((item) => <Panel key={item.id} className="overflow-hidden p-5">
-            <div className="flex items-start justify-between"><span className="rounded-lg border border-cyan-400/20 bg-cyan-400/5 px-2.5 py-1 text-[9px] font-black tracking-widest text-cyan-200">REGISTERED NAME</span><span className="text-[10px] text-slate-500">#{item.id}</span></div>
-            <div className="my-7 text-center"><div className="text-3xl font-black text-white">@{item.name}</div><div className="mt-2 text-[10px] text-slate-500">ASENTUM NATIVE NAME</div></div>
-            <div className="flex items-center justify-between border-t border-slate-800 pt-4"><div><div className="text-[9px] uppercase tracking-widest text-slate-500">Buy now</div><div className="text-xl font-black text-emerald-300">{fromWei(item.priceWei)} ASE</div></div><button type="button" disabled={busy} onClick={() => buyNow(item)} className="rounded-xl bg-cyan-300 px-4 py-3 text-xs font-black text-slate-950 disabled:opacity-50">Buy now</button></div>
-            <div className="mt-4 flex gap-2"><input value={offerPrice[item.id] || ''} onChange={(e) => setOfferPrice((v) => ({ ...v, [item.id]: e.target.value }))} inputMode="decimal" placeholder="Offer in ASE" className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-cyan-300" /><button type="button" disabled={busy || !offerPrice[item.id]} onClick={() => makeOffer(item)} className="rounded-lg border border-slate-700 px-3 py-2 text-[10px] font-bold text-slate-200 hover:border-cyan-300 disabled:opacity-40">Make offer</button></div>
-          </Panel>)}
-        </div>}
-      </>}
-
-      {tab === 'sell' && <div className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
-        <Panel className="p-5 sm:p-7">
-          <div className="text-[10px] font-black tracking-[.2em] text-cyan-300">SELL A REGISTERED NAME</div>
-          <h2 className="mt-2 text-2xl font-black text-white">Put your @name on the market</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-400">Only names already registered to your connected Asentum wallet can be listed. The name is transferred into marketplace escrow before the listing goes live.</p>
-          <form onSubmit={createListing} className="mt-6 space-y-4">
-            <label className="block"><span className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-slate-500">Registered name</span><div className="flex items-center rounded-xl border border-slate-700 bg-slate-950 px-4"><span className="text-cyan-300">@</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="yourname" maxLength={24} className="w-full bg-transparent px-2 py-3 text-sm text-white outline-none" /></div></label>
-            <label className="block"><span className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-slate-500">Asking price</span><div className="flex items-center rounded-xl border border-slate-700 bg-slate-950 px-4"><input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="100" inputMode="decimal" className="w-full bg-transparent py-3 text-sm text-white outline-none" /><span className="text-xs font-black text-cyan-300">ASE</span></div></label>
-            <div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-3 text-xs leading-5 text-amber-100/80">A 5% fee is deducted only when a sale completes. There is no listing fee. You receive 95% of the sale price.</div>
-            <button type="submit" disabled={busy || !name || !price} className="w-full rounded-xl bg-gradient-to-r from-cyan-300 to-indigo-300 py-3.5 text-xs font-black uppercase tracking-wider text-slate-950 disabled:opacity-50">{busy ? 'Processing…' : connected ? 'Verify & list name' : 'Connect wallet to list'}</button>
-            <button type="button" onClick={cancelPendingIntent} disabled={busy || !name || !connected} className="w-full rounded-xl border border-rose-400/30 py-3 text-[10px] font-bold uppercase tracking-wider text-rose-200 hover:bg-rose-400/10 disabled:opacity-40">Cancel pending listing / return escrowed name</button>
-          </form>
-        </Panel>
-        <Panel className="p-5 sm:p-7">
-          <div className="text-[10px] font-black tracking-[.2em] text-violet-300">HOW ESCROW WORKS</div>
-          <div className="mt-5 space-y-5">
-            {[['01','Verify ownership','We check that the name is registered to your connected wallet.'],['02','Transfer into escrow','Your wallet asks you to approve the native registry transfer to the marketplace contract.'],['03','Listing goes live','The holding contract records the name and asking price.'],['04','Sale settles','Buyer pays ASE; the contract transfers the name and splits proceeds 95% / 5%.']].map(([n,t,d]) => <div key={n} className="flex gap-4"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-300/20 bg-cyan-300/5 text-xs font-black text-cyan-200">{n}</div><div><div className="text-sm font-bold text-white">{t}</div><p className="mt-1 text-xs leading-5 text-slate-500">{d}</p></div></div>)}
-          </div>
-        </Panel>
-      </div>}
-
-      {tab === 'my' && <div className="space-y-5">
-        <Panel className="p-5 sm:p-7">
-          <div className="text-[10px] font-black tracking-[.2em] text-cyan-300">YOUR ACTIVITY</div><h2 className="mt-2 text-2xl font-black text-white">My marketplace</h2>
-          {!connected ? <p className="mt-3 text-sm text-slate-400">Connect your Asentum wallet to see your listings and offers.</p> : <>
-            <p className="mt-3 break-all text-xs text-slate-500">{walletDisplayAddress || 'Connected wallet'}</p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"><div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Your listings</div><div className="mt-2 text-2xl font-black text-white">{myListings.filter((x) => x.status === 'active').length}</div></div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"><div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Offers received</div><div className="mt-2 text-2xl font-black text-white">{myOffers.filter((x) => x.direction === 'incoming' && x.status === 'open').length}</div></div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"><div className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Marketplace fee</div><div className="mt-2 text-2xl font-black text-cyan-200">5%</div></div>
+    <main className="nm-app" data-theme={theme}>
+      <div className="nm-shell">
+        <header className="nm-header">
+          <div className="nm-heading">
+            <div className="nm-eyebrow"><span className="nm-eyebrow-mark">A</span> ASE-PLAY <span className="nm-eyebrow-divider">/</span> NATIVE ASENTUM @NAMES</div>
+            <h1>Names <span>Marketplace</span></h1>
+            <p>Discover, trade and collect registered Asentum names. Every name remains on the native registry, with secure escrow settlement powered by ASE-PLAY.</p>
+            <div className="nm-header-badges">
+              <span className="nm-network-badge"><i /> ASENTUM TESTNET</span>
+              <span className="nm-assurance">Native registry · On-chain escrow</span>
             </div>
-          </>}
-        </Panel>
-        {connected && myListings.length > 0 && <Panel className="p-5">
-          <h3 className="text-sm font-black text-white">Your active listings</h3>
-          <div className="mt-3 divide-y divide-slate-800">{myListings.filter((x) => x.status === 'active').map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><div className="font-bold text-white">@{item.name}</div><div className="text-xs text-slate-500">{fromWei(item.priceWei)} ASE · Listing #{item.id}</div></div><button type="button" disabled={busy} onClick={() => cancelListing(item)} className="rounded-lg border border-rose-400/30 px-3 py-2 text-[10px] font-bold text-rose-200 hover:bg-rose-400/10 disabled:opacity-50">Cancel listing</button></div>)}</div>
-        </Panel>}
-        {connected && myOffers.length > 0 && <Panel className="p-5">
-          <h3 className="text-sm font-black text-white">Offers & bids</h3>
-          <div className="mt-3 divide-y divide-slate-800">{myOffers.map((offer) => <div key={offer.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><div className="font-bold text-white">@{offer.name} · {fromWei(offer.amountWei)} ASE</div><div className="text-[10px] uppercase tracking-wider text-slate-500">{offer.direction} · {offer.status}</div></div><div className="flex gap-2">{offer.direction === 'incoming' && offer.status === 'open' && <><button type="button" disabled={busy} onClick={() => offerAction('acceptOffer', offer)} className="rounded-lg bg-emerald-300 px-3 py-2 text-[10px] font-black text-slate-950 disabled:opacity-50">Accept</button><button type="button" disabled={busy} onClick={() => offerAction('rejectOffer', offer)} className="rounded-lg border border-slate-700 px-3 py-2 text-[10px] font-bold text-slate-200 disabled:opacity-50">Reject</button></>}{offer.direction === 'outgoing' && offer.status === 'open' && <button type="button" disabled={busy} onClick={() => offerAction('cancelOffer', offer)} className="rounded-lg border border-rose-400/30 px-3 py-2 text-[10px] font-bold text-rose-200 disabled:opacity-50">Cancel offer</button>}{offer.direction === 'outgoing' && offer.status === 'rejected' && <button type="button" disabled={busy} onClick={() => offerAction('withdrawOffer', offer)} className="rounded-lg border border-slate-700 px-3 py-2 text-[10px] font-bold text-slate-200 disabled:opacity-50">Claim ASE</button>}</div></div>)}</div>
-        </Panel>}
-        {connected && myListings.length === 0 && myOffers.length === 0 && <Panel className="p-6 text-center text-sm text-slate-400">No marketplace activity yet. List a registered name or make an offer to get started.</Panel>}
-      </div>}
+          </div>
 
-      <p className="mt-6 text-center text-[10px] text-slate-600">ASE-PLAY Names Marketplace · Asentum native registry · Testnet</p>
+          <div className="nm-header-tools">
+            <button type="button" className="nm-theme-toggle" onClick={() => setTheme((value) => value === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+              <span className="nm-theme-icon" aria-hidden="true">{theme === 'dark' ? '☼' : '☾'}</span>
+              <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+            </button>
+            <div className="nm-fee-card">
+              <span className="nm-fee-icon" aria-hidden="true">↗</span>
+              <div><small>SUCCESSFUL SALE FEE</small><strong>5<span>%</span></strong><em>Only when a sale completes</em></div>
+            </div>
+          </div>
+        </header>
+
+        <section className="nm-trust-row" aria-label="Marketplace features">
+          <div className="nm-trust-item"><span className="nm-trust-icon">◎</span><div><strong>Native names only</strong><small>Already registered on Asentum</small></div></div>
+          <div className="nm-trust-item"><span className="nm-trust-icon">◇</span><div><strong>Escrow protected</strong><small>Names held by the marketplace contract</small></div></div>
+          <div className="nm-trust-item"><span className="nm-trust-icon">₳</span><div><strong>No listing charge</strong><small>5% fee on completed sales only</small></div></div>
+        </section>
+
+        <nav className="nm-tabs" aria-label="Marketplace sections">
+          <div className="nm-tab-list">
+            {tabs.map((item) => (
+              <button key={item.id} type="button" onClick={() => { setTab(item.id); setError(''); setNotice(''); }} className={'nm-tab ' + (tab === item.id ? 'is-active' : '')} aria-current={tab === item.id ? 'page' : undefined}>
+                <span className="nm-tab-indicator" />{item.label}
+              </button>
+            ))}
+          </div>
+          <div className={'nm-wallet-state ' + (connected ? 'is-connected' : '')}>
+            <span className="nm-wallet-dot" />
+            {connected ? 'Wallet connected' : 'Connect wallet to trade'}
+          </div>
+        </nav>
+
+        {notice && <div role="status" className="nm-message nm-message-success"><span aria-hidden="true">✓</span><div>{notice}</div></div>}
+        {error && <div role="alert" className="nm-message nm-message-error"><span aria-hidden="true">!</span><div>{error}</div></div>}
+
+        {tab === 'explore' && <>
+          <section className="nm-section-head">
+            <div><div className="nm-kicker">THE NAME EXCHANGE</div><h2>Explore names</h2><p>Find your next identity on the Asentum network.</p></div>
+            <div className="nm-result-count"><strong>{visibleListings.length}</strong><span>{visibleListings.length === 1 ? 'LISTING' : 'LISTINGS'}</span></div>
+          </section>
+
+          <div className="nm-search-bar">
+            <label className="nm-search-field">
+              <span className="nm-search-icon" aria-hidden="true">⌕</span>
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name…" aria-label="Search marketplace listings" />
+              {search && <button type="button" className="nm-clear-search" onClick={() => setSearch('')} aria-label="Clear search">×</button>}
+            </label>
+            <button type="button" onClick={loadListings} disabled={loading} className="nm-refresh-button"><span className={loading ? 'nm-spin' : ''} aria-hidden="true">↻</span>{loading ? 'Refreshing' : 'Refresh'}</button>
+          </div>
+
+          {!MARKETPLACE_ADDRESS ? (
+            <section className="nm-empty-state">
+              <div className="nm-empty-art"><span>＠</span><i /><b /></div>
+              <div className="nm-kicker">COMING ONLINE</div><h3>The marketplace is being prepared</h3>
+              <p>Registered names will appear here once the ASE-PLAY holding contract is deployed and configured. Unregistered names cannot be listed or reserved.</p>
+              <button type="button" onClick={() => setTab('sell')} className="nm-primary-button">Prepare a name listing <span>→</span></button>
+            </section>
+          ) : visibleListings.length === 0 ? (
+            <section className="nm-empty-state">
+              <div className="nm-empty-art"><span>{search ? '⌕' : '＠'}</span><i /><b /></div>
+              <div className="nm-kicker">{search ? 'NO MATCHES FOUND' : loading ? 'SYNCING MARKETPLACE' : 'FRESH INVENTORY'}</div>
+              <h3>{loading ? 'Loading listings…' : search ? 'No names match that search' : 'No names listed just yet'}</h3>
+              <p>{search ? 'Try another name or clear your search to browse every available listing.' : 'Be the first to list a registered Asentum name and make it available to the community.'}</p>
+              {search ? <button type="button" onClick={() => setSearch('')} className="nm-secondary-button">Clear search</button> : <button type="button" onClick={() => setTab('sell')} className="nm-primary-button">List your name <span>→</span></button>}
+            </section>
+          ) : (
+            <div className="nm-listing-grid">
+              {visibleListings.map((item) => (
+                <article className="nm-listing-card" key={item.id}>
+                  <div className="nm-card-topline">
+                    <span className="nm-verified-label"><i>✓</i> VERIFIED REGISTRATION</span>
+                    <span className="nm-listing-id">#{item.id}</span>
+                  </div>
+                  <div className="nm-name-art">
+                    <div className="nm-name-orbit nm-orbit-one" /><div className="nm-name-orbit nm-orbit-two" />
+                    <span className="nm-name-at">@</span>
+                    <strong>{item.name}</strong>
+                    <small>ASENTUM NATIVE NAME</small>
+                  </div>
+                  <div className="nm-card-price-row">
+                    <div><span className="nm-field-caption">BUY NOW PRICE</span><strong className="nm-price">{fromWei(item.priceWei)} <small>ASE</small></strong></div>
+                    <button type="button" disabled={busy} onClick={() => buyNow(item)} className="nm-buy-button">{busy ? 'Please wait…' : 'Buy now'} <span>↗</span></button>
+                  </div>
+                  <div className="nm-offer-row">
+                    <label className="nm-offer-input"><span>₳</span><input value={offerPrice[item.id] || ''} onChange={(e) => setOfferPrice((v) => ({ ...v, [item.id]: e.target.value }))} inputMode="decimal" placeholder="Your offer in ASE" aria-label={'Offer amount for ' + item.name} /></label>
+                    <button type="button" disabled={busy || !offerPrice[item.id]} onClick={() => makeOffer(item)} className="nm-offer-button">Make offer</button>
+                  </div>
+                  <div className="nm-card-footnote"><span>◇</span> Secure on-chain transaction</div>
+                </article>
+              ))}
+            </div>
+          )}
+        </>}
+
+        {tab === 'sell' && <div className="nm-sell-layout">
+          <section className="nm-sell-panel">
+            <div className="nm-kicker">CREATE A LISTING</div>
+            <h2>Give your name a new home.</h2>
+            <p className="nm-panel-intro">List a name you already own on Asentum. We verify ownership first, then transfer the name into marketplace escrow before the listing goes live.</p>
+            <form onSubmit={createListing} className="nm-form">
+              <label className="nm-form-label"><span>REGISTERED NAME</span><div className="nm-input-wrap"><b>@</b><input value={name} onChange={(e) => setName(e.target.value)} placeholder="yourname" maxLength={24} autoComplete="off" /><small>.ASENTUM</small></div><em>Use a name already registered to your connected wallet.</em></label>
+              <label className="nm-form-label"><span>ASKING PRICE</span><div className="nm-input-wrap"><input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="100" inputMode="decimal" /><b>ASE</b></div></label>
+              <div className="nm-fee-explainer"><span>↗</span><div><strong>Only pay when you sell.</strong><p>There is no listing fee. A 5% marketplace fee is deducted only after a successful sale, so you receive 95% of the sale price.</p></div></div>
+              <button type="submit" disabled={busy || !name || !price} className="nm-primary-button nm-wide-button">{busy ? 'Processing securely…' : connected ? 'Verify ownership & list' : 'Connect wallet to list'} <span>→</span></button>
+              <button type="button" onClick={cancelPendingIntent} disabled={busy || !name || !connected} className="nm-cancel-pending">Cancel pending listing / return escrowed name</button>
+            </form>
+          </section>
+
+          <aside className="nm-sell-aside">
+            <div className="nm-aside-glow" />
+            <div className="nm-kicker">BUILT AROUND THE NATIVE REGISTRY</div>
+            <h3>From your wallet to the marketplace.</h3>
+            <p className="nm-aside-intro">A transparent four-step process. You approve every on-chain action from your connected wallet.</p>
+            <ol className="nm-steps">
+              <li><span>01</span><div><strong>Verify ownership</strong><p>We confirm the name is registered to your connected wallet.</p></div></li>
+              <li><span>02</span><div><strong>Transfer to escrow</strong><p>Your wallet requests approval for the native registry transfer.</p></div></li>
+              <li><span>03</span><div><strong>Listing goes live</strong><p>The marketplace contract records the name and asking price.</p></div></li>
+              <li><span>04</span><div><strong>Sale settles</strong><p>The buyer pays ASE; the contract splits proceeds 95% / 5%.</p></div></li>
+            </ol>
+            <div className="nm-aside-note"><span>◎</span> Your wallet remains in control. The marketplace never asks for your seed phrase.</div>
+          </aside>
+        </div>}
+
+        {tab === 'my' && <div className="nm-activity">
+          <section className="nm-activity-header">
+            <div><div className="nm-kicker">YOUR DASHBOARD</div><h2>My marketplace</h2><p>Manage your listings and keep track of offers.</p></div>
+            <span className="nm-private-badge">PRIVATE TO YOUR WALLET</span>
+          </section>
+          {!connected ? (
+            <section className="nm-connect-panel"><div className="nm-connect-symbol">⌑</div><h3>Your marketplace, in one place.</h3><p>Connect your Asentum wallet to view your active listings, incoming offers and offer activity.</p><button type="button" onClick={openConnect} className="nm-primary-button">Connect wallet <span>→</span></button></section>
+          ) : <>
+            <section className="nm-wallet-card">
+              <div className="nm-wallet-card-main"><span className="nm-wallet-avatar">A</span><div><small>CONNECTED ASENTUM WALLET</small><strong>{walletDisplayAddress || 'Connected wallet'}</strong></div></div>
+              <span className="nm-wallet-live"><i /> LIVE</span>
+            </section>
+            <div className="nm-stat-grid">
+              <article className="nm-stat-card"><span className="nm-stat-icon">▧</span><small>ACTIVE LISTINGS</small><strong>{myListings.filter((x) => x.status === 'active').length}</strong></article>
+              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-violet">↗</span><small>OPEN OFFERS RECEIVED</small><strong>{myOffers.filter((x) => x.direction === 'incoming' && x.status === 'open').length}</strong></article>
+              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-green">₳</span><small>SALE FEE</small><strong>5<span>%</span></strong></article>
+            </div>
+            <section className="nm-activity-panel">
+              <div className="nm-panel-heading"><div><div className="nm-kicker">FOR SALE</div><h3>Your active listings</h3></div><span>{myListings.filter((x) => x.status === 'active').length} ACTIVE</span></div>
+              {myListings.filter((x) => x.status === 'active').length > 0 ? <div className="nm-activity-list">{myListings.filter((x) => x.status === 'active').map((item) => <div key={item.id} className="nm-activity-row"><div className="nm-row-avatar">@</div><div className="nm-row-main"><strong>{item.name}</strong><small>Listing #{item.id} · Active</small></div><div className="nm-row-value">{fromWei(item.priceWei)} <small>ASE</small></div><button type="button" disabled={busy} onClick={() => cancelListing(item)} className="nm-row-action nm-row-danger">Cancel listing</button></div>)}</div> : <div className="nm-inline-empty">No active listings yet. Head to <button type="button" onClick={() => setTab('sell')}>Sell a name</button> to get started.</div>}
+            </section>
+            <section className="nm-activity-panel">
+              <div className="nm-panel-heading"><div><div className="nm-kicker">OFFERS & BIDS</div><h3>Offer activity</h3></div><span>{myOffers.length} TOTAL</span></div>
+              {myOffers.length > 0 ? <div className="nm-activity-list">{myOffers.map((offer) => <div key={offer.id} className="nm-activity-row"><div className="nm-row-avatar nm-row-offer">@</div><div className="nm-row-main"><strong>{offer.name}</strong><small>{offer.direction} offer · {offer.status}</small></div><div className="nm-row-value">{fromWei(offer.amountWei)} <small>ASE</small></div><div className="nm-row-actions">{offer.direction === 'incoming' && offer.status === 'open' && <><button type="button" disabled={busy} onClick={() => offerAction('acceptOffer', offer)} className="nm-row-action nm-row-accept">Accept</button><button type="button" disabled={busy} onClick={() => offerAction('rejectOffer', offer)} className="nm-row-action">Reject</button></>}{offer.direction === 'outgoing' && offer.status === 'open' && <button type="button" disabled={busy} onClick={() => offerAction('cancelOffer', offer)} className="nm-row-action nm-row-danger">Cancel offer</button>}{offer.direction === 'outgoing' && offer.status === 'rejected' && <button type="button" disabled={busy} onClick={() => offerAction('withdrawOffer', offer)} className="nm-row-action">Claim ASE</button>}</div></div>)}</div> : <div className="nm-inline-empty">No offers yet. Explore names to make or receive an offer.</div>}
+            </section>
+          </>}
+        </div>}
+
+        <footer className="nm-footer"><span>ASE-PLAY NAMES MARKETPLACE</span><span>Asentum native registry <i /> 5% completed-sale fee <i /> Testnet environment</span></footer>
+      </div>
     </main>
   );
 }
