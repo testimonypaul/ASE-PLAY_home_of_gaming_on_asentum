@@ -523,6 +523,7 @@ function AsePlayApp() {
   const [musicVolume, setMusicVolume] = useState(0.35);
   const [showConfetti, setShowConfetti] = useState(false);
   const [dailyRewardQueue, setDailyRewardQueue] = useState([]);
+  const [dailyRewardMinimized, setDailyRewardMinimized] = useState(false);
   const dailyRewardPollBusyRef = useRef(false);
   const [shakeResult, setShakeResult] = useState(false);
   const musicRef = useRef(null);
@@ -1155,7 +1156,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       className={`aseflip-app relative ${neonTheme ? 'aseflip-neon' : ''} ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col justify-between overflow-x-clip selection:bg-indigo-500 selection:text-white`}
     >
       {showConfetti && <div className="aseflip-confetti pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden="true">{Array.from({ length: 42 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 9) * 0.08}s`, animationDuration: `${1.6 + (i % 8) * 0.14}s` }}>✦</span>)}</div>}
-      {dailyRewardQueue.length > 0 && (
+      {dailyRewardQueue.length > 0 && !dailyRewardMinimized && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#020611]/90 p-4 text-center backdrop-blur-xl sm:p-6"
           role="dialog"
@@ -1192,10 +1193,19 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                     <p className="truncate text-[9px] font-bold tracking-[0.16em] text-slate-500">COMMUNITY REWARD</p>
                   </div>
                 </div>
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-3 py-1.5 text-[9px] font-black tracking-[0.16em] text-emerald-200">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_9px_rgba(110,231,183,0.9)]" />
-                  CONFIRMED
-                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-3 py-1.5 text-[9px] font-black tracking-[0.16em] text-emerald-200">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_9px_rgba(110,231,183,0.9)]" />
+                    CONFIRMED
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDailyRewardMinimized(true)}
+                    aria-label="Minimize reward notification"
+                    title="Minimize notification"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/[0.06] text-lg font-bold text-slate-300 transition hover:border-cyan-300/50 hover:bg-cyan-300/10 hover:text-cyan-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+                  >−</button>
+                </div>
               </header>
 
               <div className="mx-auto mt-7 flex h-24 w-24 items-center justify-center rounded-[1.7rem] border border-cyan-200/30 bg-gradient-to-br from-cyan-300/15 via-blue-500/15 to-violet-500/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_0_38px_rgba(34,211,238,0.13)]">
@@ -1232,7 +1242,10 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
 
               <button
                 type="button"
-                onClick={() => setDailyRewardQueue((current) => current.slice(1))}
+                onClick={() => {
+                  setDailyRewardQueue((current) => current.slice(1));
+                  setDailyRewardMinimized(false);
+                }}
                 className="group mt-7 inline-flex w-full items-center justify-center gap-3 rounded-xl border border-cyan-200/40 bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-500 px-6 py-4 text-xs font-black tracking-[0.17em] text-[#03111f] shadow-[0_8px_30px_rgba(34,211,238,0.2)] transition hover:-translate-y-0.5 hover:brightness-110 hover:shadow-[0_12px_36px_rgba(34,211,238,0.3)] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#081426]"
               >
                 CONTINUE TO ASE-PLAY
@@ -1247,6 +1260,45 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             </div>
           </section>
         </div>
+      )}
+      {dailyRewardQueue.length > 0 && dailyRewardMinimized && (
+        <aside
+          className="fixed bottom-4 right-4 z-[110] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-cyan-300/35 bg-[#081426]/95 text-left shadow-[0_18px_55px_rgba(0,0,0,0.65),0_0_32px_rgba(34,211,238,0.16)] backdrop-blur-xl"
+          role="status"
+          aria-live="polite"
+          aria-label="Minimized ASE-PLAY reward notification"
+        >
+          <div className="h-[2px] bg-gradient-to-r from-cyan-300 via-sky-400 to-violet-400" />
+          <div className="flex items-start gap-3 p-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-300/25 bg-cyan-300/10 text-xl">🏆</div>
+            <button
+              type="button"
+              onClick={() => setDailyRewardMinimized(false)}
+              className="min-w-0 flex-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 rounded-lg"
+              aria-label="Reopen congratulations reward"
+            >
+              <span className="block text-[9px] font-black tracking-[0.18em] text-cyan-200">ASE-PLAY · REWARD UNLOCKED</span>
+              <span className="mt-1 block truncate text-sm font-black text-white">Congratulations!</span>
+              <span className="mt-0.5 block text-xs font-semibold text-cyan-100">{dailyRewardQueue[0].amountASE || '30'} ASE confirmed</span>
+              <span className="mt-1 block text-[10px] text-slate-400">Tap to view your message</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDailyRewardQueue((current) => current.slice(1));
+                setDailyRewardMinimized(false);
+              }}
+              aria-label="Dismiss reward notification"
+              title="Dismiss notification"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 text-sm text-slate-400 transition hover:border-rose-300/40 hover:bg-rose-300/10 hover:text-rose-200"
+            >×</button>
+          </div>
+          {dailyRewardQueue.length > 1 && (
+            <div className="border-t border-white/10 px-4 py-2 text-[9px] font-bold tracking-[0.14em] text-slate-400">
+              {dailyRewardQueue.length - 1} MORE REWARD NOTIFICATION{dailyRewardQueue.length === 2 ? '' : 'S'}
+            </div>
+          )}
+        </aside>
       )}
       <audio ref={musicRef} src={musicUrl || undefined} loop onPlay={() => setMusicPlaying(true)} onPause={() => setMusicPlaying(false)} />
       <div
