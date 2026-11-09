@@ -24,6 +24,7 @@ This folder contains the first testnet implementation draft for the native Asent
 - `rejectOffer(offerId)`
 - `cancelOffer(offerId)`
 - `withdrawOffer(offerId)`
+- `rescueOrphanedName(name, recipientHex)` — owner-only recovery for a name accidentally sent to escrow without a listing intent; never applies to a listed or intentionally pending name
 - `cancelListing(listingId)`
 - Read methods: `getConfig`, `getListingIntent`, `getListings`, `getListing`, `getOffers`, `getMyOffers`, `getMyListings`
 
@@ -31,4 +32,4 @@ This folder contains the first testnet implementation draft for the native Asent
 
 This source is not approved for production deployment yet. Validate it against the live Asentum VM and the actual Name Registry implementation first. In particular, test registry ownership reads, the native ASE transfer primitive, all failure/revert paths, and the `@asentum/connect` 0.2.0 `useContract` registry `transfer` call and wallet-specific receipt behavior. Confirm the 300-block prepare window works with real wallet confirmation delays. Do not configure the frontend address until these tests pass.
 
-The contract is intended for Asentum testnet chain 1423 first. Deploy and initialize it with the treasury's hex address, then set `VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS` in the ASE-PLAY Pages environment. Never use a wallet private key in the frontend or source code.
+The contract is intended for Asentum testnet chain 1423 first. Deploy and initialize it with the treasury's hex address, then set `VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS` in the ASE-PLAY Pages environment. Never use a wallet private key in the frontend or source code. The owner-only rescue method is for accidental orphaned deposits only; it cannot move names with a pending intent or active listing.
