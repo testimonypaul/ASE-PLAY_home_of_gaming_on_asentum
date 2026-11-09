@@ -12,6 +12,11 @@
 const REGISTRY = '0x000000000000000000000000000000000000000b';
 const FEE_BPS = 500n;
 const BPS = 10_000n;
+const PREPARE_WINDOW = 300n;
+
+function noValue() {
+  assert(BigInt(msg.value) === 0n, 'this method does not accept ASE');
+}
 
 function keyId(id) {
   return String(id).padStart(12, '0');
@@ -47,6 +52,7 @@ function payout(seller, gross) {
 
 ({
   init(treasuryAddress) {
+    noValue();
     assert(!storage.has('initialized'), 'already initialized');
     assert(typeof treasuryAddress === 'string' && /^0x[0-9a-f]{40}$/.test(treasuryAddress), 'treasury must be a hex address');
     storage.set('initialized', 'true');
@@ -67,6 +73,7 @@ function payout(seller, gross) {
   },
 
   createListingIntent(nameInput, priceWei) {
+    noValue();
     const name = validName(nameInput);
     const price = BigInt(String(priceWei));
     assert(price > 0n, 'price must be positive');
@@ -87,10 +94,12 @@ function payout(seller, gross) {
   },
 
   finalizeListing(nameInput) {
+    noValue();
     const name = validName(nameInput);
     const intent = load('intent:' + name);
     assert(intent, 'no listing intent found');
     assert(intent.seller === msg.sender, 'only the listing seller can finalize');
+    assert(chain.blockNumber - BigInt(intent.createdBlock) <= PREPARE_WINDOW, 'listing preparation expired; cancel and prepare again');
     const record = E(REGISTRY).get(name);
     assert(record && record.owner === msg.contractAddress, 'transfer the name to the marketplace first');
     const next = BigInt(storage.get('listingSeq') || '0') + 1n;
@@ -111,6 +120,7 @@ function payout(seller, gross) {
   },
 
   cancelListingIntent(nameInput) {
+    noValue();
     const name = validName(nameInput);
     const intent = load('intent:' + name);
     assert(intent && intent.seller === msg.sender, 'no listing intent owned by caller');
@@ -203,6 +213,7 @@ function payout(seller, gross) {
   },
 
   rejectOffer(offerId) {
+    noValue();
     const id = String(offerId);
     const offer = load('offer:' + keyId(id));
     assert(offer && offer.status === 'open', 'offer is not open');
@@ -214,6 +225,7 @@ function payout(seller, gross) {
   },
 
   cancelOffer(offerId) {
+    noValue();
     const id = String(offerId);
     const offer = load('offer:' + keyId(id));
     assert(offer && offer.buyer === msg.sender, 'only the offer maker can cancel');
@@ -226,6 +238,7 @@ function payout(seller, gross) {
   },
 
   withdrawOffer(offerId) {
+    noValue();
     const id = String(offerId);
     const offer = load('offer:' + keyId(id));
     assert(offer && offer.buyer === msg.sender, 'only the offer maker can withdraw');
@@ -240,6 +253,7 @@ function payout(seller, gross) {
   },
 
   cancelListing(listingId) {
+    noValue();
     const id = String(listingId);
     const listing = load('listing:' + keyId(id));
     assert(listing && listing.status === 'active', 'listing is not active');
@@ -299,6 +313,7 @@ function payout(seller, gross) {
   },
 
   updateTreasury(nextTreasury) {
+    noValue();
     assert(msg.sender === storage.get('owner'), 'owner only');
     assert(/^0x[0-9a-f]{40}$/.test(String(nextTreasury)), 'invalid treasury address');
     storage.set('treasury', String(nextTreasury));
