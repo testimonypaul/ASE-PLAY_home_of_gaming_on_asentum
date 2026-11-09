@@ -63,7 +63,13 @@ function payout(seller, gross) {
     emit('MarketplaceInitialized', { owner: msg.sender, treasury: treasuryAddress, feeBps: FEE_BPS.toString() });
   },
 
+  getListingIntent(nameInput) {
+    assert(BigInt(msg.value) === 0n, 'this method does not accept ASE');
+    return load('intent:' + validName(nameInput));
+  },
+
   getConfig() {
+    assert(BigInt(msg.value) === 0n, 'this method does not accept ASE');
     return {
       owner: storage.get('owner'),
       treasury: storage.get('treasury'),
