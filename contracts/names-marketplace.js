@@ -276,6 +276,7 @@ function payout(seller, gross) {
   },
 
   getListings() {
+    assert(BigInt(msg.value) === 0n, 'this method does not accept ASE');
     const out = [];
     for (const key of storage.keys('listing:')) {
       const listing = load(key);
@@ -285,10 +286,12 @@ function payout(seller, gross) {
   },
 
   getListing(listingId) {
+    assert(BigInt(msg.value) === 0n, 'this method does not accept ASE');
     return load('listing:' + keyId(listingId));
   },
 
   getOffers(listingId) {
+    assert(BigInt(msg.value) === 0n, 'this method does not accept ASE');
     const id = String(listingId);
     const out = [];
     for (const key of storage.keys('offer:')) {
@@ -299,6 +302,7 @@ function payout(seller, gross) {
   },
 
   getMyOffers(address) {
+    assert(BigInt(msg.value) === 0n, 'this method does not accept ASE');
     const who = String(address).toLowerCase();
     const out = [];
     for (const key of storage.keys('offer:')) {
@@ -309,6 +313,7 @@ function payout(seller, gross) {
   },
 
   getMyListings(address) {
+    assert(BigInt(msg.value) === 0n, 'this method does not accept ASE');
     const who = String(address).toLowerCase();
     const out = [];
     for (const key of storage.keys('listing:')) {
