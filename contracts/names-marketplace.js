@@ -139,6 +139,21 @@ function payout(seller, gross) {
     return true;
   },
 
+  rescueOrphanedName(nameInput, recipientHex) {
+    noValue();
+    assert(msg.sender === storage.get('owner'), 'owner only');
+    const name = validName(nameInput);
+    assert(!storage.has('intent:' + name), 'seller must cancel the pending listing intent');
+    assert(!storage.has('listing-name:' + name), 'listed names cannot be rescued');
+    const record = E(REGISTRY).get(name);
+    assert(record && record.owner === msg.contractAddress, 'marketplace does not hold this name');
+    const recipient = String(recipientHex || '').toLowerCase();
+    assert(/^0x[0-9a-f]{40}$/.test(recipient), 'recipient must be a hex address');
+    E(REGISTRY).transfer(name, recipient);
+    emit('OrphanedNameRescued', { name, recipient, admin: msg.sender });
+    return true;
+  },
+
   buyNow(listingId) {
     const id = String(listingId);
     const listing = load('listing:' + keyId(id));
