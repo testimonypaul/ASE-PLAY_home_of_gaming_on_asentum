@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AsentumProvider, ConnectButton, useAsentum, useBalance, useContract, useWallet } from '@asentum/connect';
+import { AsentumProvider, ConnectButton, useAsentum, useBalance, useContract, useWallet, ase1ToHex } from '@asentum/connect';
 import { AseVaultWalletProvider, WalletChooser, shortAddress, useAseVault } from './aseVault.jsx';
 import './aseplay-cyber.css';
 import NamesMarketplace from './NamesMarketplace.jsx';
@@ -470,6 +470,11 @@ function AsePlayApp() {
   const vaultActive = Boolean(vault.address);
   const connected = vaultActive || asentumWallet.connected;
   const address = vaultActive ? vault.address : asentumWallet.address;
+  const marketplaceWalletAddress = useMemo(() => {
+    const raw = String(address || '').trim();
+    const normalized = raw.toLowerCase().startsWith('ase1') ? ase1ToHex(raw) : raw;
+    return String(normalized || '').toLowerCase();
+  }, [address]);
   const walletNativeAddress = vaultActive ? vault.address : (asentumWallet.ase1Address || '');
   const [chooserOpen, setChooserOpen] = useState(false);
   const openConnect = () => setChooserOpen(true);
@@ -1258,7 +1263,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       </header>
 
       {activePage === 'names' ? (
-        <NamesMarketplace client={client} marketplaceContract={namesMarketplaceContract} registryContract={nameRegistryContract} connected={connected} walletAddress={address} openConnect={openConnect} />
+        <NamesMarketplace client={client} marketplaceContract={namesMarketplaceContract} registryContract={nameRegistryContract} connected={connected} walletAddress={marketplaceWalletAddress} walletDisplayAddress={walletNativeAddress || address} openConnect={openConnect} />
       ) : activePage === 'wormhole' ? (
         <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 items-stretch justify-center p-2 sm:p-4">
           <Suspense fallback={<div className="flex min-h-[60vh] w-full items-center justify-center rounded-2xl border border-cyan-400/20 bg-[#08131e] text-sm font-bold text-cyan-100">Loading Wormhole City…</div>}>
