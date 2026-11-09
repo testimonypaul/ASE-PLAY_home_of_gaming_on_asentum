@@ -576,7 +576,13 @@ function AsePlayApp() {
 
         const nextSeen = [...seen, ...fresh.map((win) => String(win.id))];
         try { window.localStorage.setItem(storageKey, JSON.stringify(nextSeen)); } catch { /* in-memory queue still works */ }
-        setDailyRewardQueue((current) => [...current, ...fresh]);
+        // Normalize both the current public API shape (amountASE) and older
+        // snake_case responses (amount_ase) before the reward modal renders.
+        const normalizedFresh = fresh.map((win) => ({
+          ...win,
+          amountASE: String(win?.amountASE || win?.amount_ase || win?.amount || '30'),
+        }));
+        setDailyRewardQueue((current) => [...current, ...normalizedFresh]);
       } catch (error) {
         console.debug('Daily ASE reward check unavailable:', error);
       } finally {
