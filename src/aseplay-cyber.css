@@ -398,3 +398,217 @@
     transition: none;
   }
 }
+
+
+/* ASE-PLAY native Names Marketplace — pre-launch page only. */
+.ase-names-coming-soon {
+  min-height: clamp(470px, 66vh, 720px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 30px;
+  padding: clamp(22px, 4vw, 48px);
+  border: 1px solid rgba(63, 209, 247, .34);
+  border-radius: 23px;
+  background:
+    linear-gradient(rgba(61, 181, 225, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(61, 181, 225, .055) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 49%, rgba(15, 116, 160, .24), transparent 43%),
+    radial-gradient(ellipse at 80% 14%, rgba(91, 71, 188, .18), transparent 38%),
+    linear-gradient(135deg, #0b1425 0%, #070c18 56%, #101029 100%);
+  background-size: 32px 32px, 32px 32px, auto, auto, auto;
+  box-shadow: inset 0 1px 0 rgba(190, 242, 255, .07), 0 24px 70px rgba(0, 0, 0, .28), 0 0 42px rgba(34, 211, 238, .07);
+}
+.ase-names-coming-soon::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 13px;
+  border: 1px solid rgba(103, 232, 249, .12);
+  border-radius: 15px;
+  clip-path: polygon(0 0, 17% 0, 17% 1px, 83% 1px, 83% 0, 100% 0, 100% 100%, 83% 100%, 83% calc(100% - 1px), 17% calc(100% - 1px), 17% 100%, 0 100%);
+  pointer-events: none;
+}
+.ase-names-coming-soon::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: min(70vw, 600px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(56, 189, 248, .11);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 24px rgba(56, 189, 248, .018), 0 0 0 62px rgba(56, 189, 248, .014), 0 0 100px rgba(34, 211, 238, .09);
+  pointer-events: none;
+}
+.ase-names-soon-orbit {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: min(58vw, 470px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(129, 140, 248, .18);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(-28deg) scaleY(.42);
+  box-shadow: 0 0 32px rgba(34, 211, 238, .05);
+  pointer-events: none;
+}
+.ase-names-soon-orbit-two {
+  width: min(72vw, 590px);
+  border-color: rgba(34, 211, 238, .13);
+  transform: translate(-50%, -50%) rotate(31deg) scaleY(.34);
+}
+.ase-names-soon-topline,
+.ase-names-soon-bottom {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.ase-names-soon-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #a9edff;
+  font-family: "Rajdhani", sans-serif;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .2em;
+}
+.ase-names-soon-status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4de7ff;
+  box-shadow: 0 0 8px #4de7ff, 0 0 18px rgba(77, 231, 255, .65);
+}
+.ase-names-soon-code {
+  color: #657b99;
+  font-family: "Orbitron", sans-serif;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .14em;
+}
+.ase-names-soon-center {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  text-align: center;
+  padding: 34px 0;
+}
+.ase-names-soon-kicker {
+  color: #8ca3be;
+  font-family: "Rajdhani", sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .42em;
+  text-transform: uppercase;
+}
+.ase-names-soon-center h3 {
+  margin: 22px 0 18px;
+  color: #f4fbff;
+  font-family: "Orbitron", "Rajdhani", sans-serif;
+  font-size: clamp(3.1rem, 8.6vw, 7.8rem);
+  font-weight: 900;
+  letter-spacing: -.095em;
+  line-height: .98;
+  text-transform: uppercase;
+  text-shadow: 0 0 18px rgba(112, 229, 255, .22), 0 8px 42px rgba(0, 0, 0, .5);
+  white-space: nowrap;
+}
+.ase-names-soon-center h3 span {
+  display: block;
+  margin-top: .08em;
+  color: #65e4ff;
+  background: linear-gradient(100deg, #e4fbff 4%, #67e6ff 38%, #8295ff 72%, #d4b5ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 18px rgba(56, 189, 248, .22));
+}
+.ase-names-soon-rule {
+  width: min(260px, 55%);
+  height: 2px;
+  margin: 25px auto 20px;
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, .7), rgba(167, 139, 250, .7), transparent);
+  box-shadow: 0 0 14px rgba(56, 189, 248, .28);
+}
+.ase-names-soon-rule span {
+  display: block;
+  width: 34px;
+  height: 4px;
+  margin: -1px auto 0;
+  background: #d9fbff;
+  box-shadow: 0 0 12px #67e8f9;
+}
+.ase-names-soon-center p {
+  color: #a1b1c7;
+  font-family: "Rajdhani", sans-serif;
+  font-size: clamp(13px, 1.5vw, 16px);
+  font-weight: 600;
+  line-height: 1.75;
+  letter-spacing: .035em;
+}
+.ase-names-soon-bottom {
+  flex-wrap: wrap;
+  color: #6f829f;
+  font-family: "Rajdhani", sans-serif;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .15em;
+}
+.ase-names-soon-bottom b {
+  color: #42dafa;
+  padding: 0 5px;
+}
+.ase-names-soon-bottom button {
+  min-height: 38px;
+  padding: 0 15px;
+  border: 1px solid rgba(83, 213, 248, .34);
+  border-radius: 9px;
+  color: #baf4ff;
+  background: rgba(25, 129, 170, .1);
+  font-family: "Orbitron", sans-serif;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
+}
+.ase-names-soon-bottom button:hover {
+  border-color: rgba(103, 232, 249, .78);
+  background: rgba(25, 129, 170, .2);
+  box-shadow: 0 0 22px rgba(34, 211, 238, .12);
+}
+.ase-names-soon-bottom button span { margin-left: 7px; }
+.ase-names-soon-watermark {
+  position: absolute;
+  z-index: -1;
+  right: 4%;
+  bottom: 9%;
+  color: rgba(100, 220, 255, .035);
+  font-family: "Orbitron", sans-serif;
+  font-size: clamp(100px, 22vw, 260px);
+  font-weight: 900;
+  letter-spacing: -.12em;
+  line-height: 1;
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  .ase-names-coming-soon { min-height: 520px; padding: 22px 20px; }
+  .ase-names-soon-topline { align-items: flex-start; flex-direction: column; }
+  .ase-names-soon-center h3 { font-size: clamp(2.8rem, 13vw, 4.8rem); }
+  .ase-names-soon-kicker { font-size: 9px; letter-spacing: .28em; }
+  .ase-names-soon-bottom { align-items: flex-start; flex-direction: column; }
+  .ase-names-soon-bottom button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ase-names-soon-bottom button { transition: none; }
+}
