@@ -13,3 +13,4 @@ crons = ["*/1 * * * *"]
 binding = "DB"
 database_name = "ase-play-names-bot"
 database_id = "e521dc70-9f71-4a16-9c4a-203841bf2797"
+migrations_dir = "migrations"
