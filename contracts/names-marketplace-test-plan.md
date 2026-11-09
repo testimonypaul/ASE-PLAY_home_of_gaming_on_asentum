@@ -6,9 +6,12 @@ This is a test plan, not a record of tests already passed. Run it against the As
 
 1. Open the Asentum IDE and create a JavaScript contract file from `contracts/names-marketplace.js`.
 2. Run the IDE's VM validation/simulator before deploying.
-3. On testnet, deploy the contract and call `init(treasuryHex)` once with the intended treasury's lowercase hex address.
-4. Confirm `getConfig()` returns the expected owner, treasury, 500 bps fee, and registry address.
-5. Confirm a second `init()` call reverts.
+3. Deploy from the ASE-PLAY authority wallet `0xc29f210ae9f15bc6a655ebdd926aa9751fa207ac` (the approved `ase1` account is `ase1c20jzzhf79dudfj4a0wey64fw506ypavyqu47f`).
+4. Confirm every non-init state-changing method rejects calls before initialization.
+5. Confirm a different wallet cannot call `init()` and cannot choose the treasury.
+6. From the authority wallet, call `init("0xc29f210ae9f15bc6a655ebdd926aa9751fa207ac")` to set the approved wallet as the treasury.
+7. Confirm `getConfig()` returns the expected owner, treasury, 500 bps fee, and registry address.
+8. Confirm a second `init()` call reverts.
 
 ## 2. Name listing and escrow
 
