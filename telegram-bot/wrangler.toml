@@ -12,4 +12,4 @@ crons = ["*/1 * * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "ase-play-names-bot"
-database_id = "PASTE_DATABASE_ID_HERE"
+database_id = "e521dc70-9f71-4a16-9c4a-203841bf2797"
