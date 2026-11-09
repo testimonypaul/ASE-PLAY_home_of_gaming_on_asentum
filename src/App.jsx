@@ -1149,23 +1149,93 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
     >
       {showConfetti && <div className="aseflip-confetti pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden="true">{Array.from({ length: 42 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 9) * 0.08}s`, animationDuration: `${1.6 + (i % 8) * 0.14}s` }}>✦</span>)}</div>}
       {dailyRewardQueue.length > 0 && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#030712]/95 p-4 text-center backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="daily-reward-title">
-          <div className="aseflip-confetti pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-            {Array.from({ length: 96 }, (_, i) => <span key={i} style={{ left: `${(i * 29) % 100}%`, animationDelay: `${(i % 13) * 0.09}s`, animationDuration: `${2.1 + (i % 7) * 0.22}s` }}>✦</span>)}
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#020611]/90 p-4 text-center backdrop-blur-xl sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="daily-reward-title"
+        >
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            <div className="absolute -left-24 top-1/4 h-72 w-72 rounded-full bg-cyan-400/10 blur-[100px]" />
+            <div className="absolute -right-24 bottom-1/4 h-80 w-80 rounded-full bg-violet-500/10 blur-[110px]" />
+            <div className="aseflip-confetti absolute inset-0 overflow-hidden">
+              {Array.from({ length: 72 }, (_, i) => (
+                <span
+                  key={i}
+                  style={{
+                    left: `${(i * 29) % 100}%`,
+                    animationDelay: `${(i % 13) * 0.09}s`,
+                    animationDuration: `${2.1 + (i % 7) * 0.22}s`,
+                  }}
+                >✦</span>
+              ))}
+            </div>
           </div>
-          <div className="relative z-10 w-full max-w-lg rounded-3xl border border-amber-300/40 bg-gradient-to-b from-[#18223c] via-[#11182c] to-[#09101f] px-6 py-10 shadow-[0_0_90px_rgba(250,204,21,0.2)] sm:px-10">
-            <div className="mb-4 text-5xl" aria-hidden="true">🏆</div>
-            <h2 id="daily-reward-title" className="text-2xl font-black tracking-wide text-white sm:text-3xl">CONGRATULATIONS!</h2>
-            <p className="mt-3 text-sm font-bold uppercase tracking-[0.18em] text-amber-200">You just received</p>
-            <p className="mt-2 text-5xl font-black text-emerald-300 sm:text-6xl">{dailyRewardQueue[0].amountASE || '30'} ASE</p>
-            <p className="mt-4 text-sm text-slate-200">
-              {dailyRewardQueue[0].game === 'aseflip' ? 'ASE Flip' : dailyRewardQueue[0].game === 'wormhole_city' ? 'Wormhole City' : 'ASE-PLAY'} · Community reward
-            </p>
-            <p className="mt-1 text-xs text-slate-400">A confirmed 30 ASE payout has been recorded for this wallet.</p>
-            <button type="button" onClick={() => setDailyRewardQueue((current) => current.slice(1))} className="mt-7 rounded-xl bg-emerald-400 px-7 py-3 text-sm font-black text-[#062117] shadow-lg shadow-emerald-400/20 transition hover:bg-emerald-300">
-              AWESOME!
-            </button>
-          </div>
+
+          <section className="relative z-10 my-auto w-full max-w-[34rem] overflow-hidden rounded-[1.8rem] border border-cyan-300/35 bg-[#081426]/95 shadow-[0_0_0_1px_rgba(34,211,238,0.08),0_30px_100px_rgba(0,0,0,0.7),0_0_75px_rgba(34,211,238,0.16)]">
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-300 to-violet-400" />
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(34,211,238,0.14),transparent_55%)]" />
+
+            <div className="relative px-5 pb-6 pt-5 sm:px-9 sm:pb-9 sm:pt-7">
+              <header className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+                <div className="flex min-w-0 items-center gap-2.5 text-left">
+                  <img src="/ase-play-logo-icon.png" alt="" className="h-8 w-auto drop-shadow-[0_0_12px_rgba(34,211,238,0.4)]" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[10px] font-black tracking-[0.2em] text-cyan-200">ASE-PLAY</p>
+                    <p className="truncate text-[9px] font-bold tracking-[0.16em] text-slate-500">COMMUNITY REWARD</p>
+                  </div>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-3 py-1.5 text-[9px] font-black tracking-[0.16em] text-emerald-200">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_9px_rgba(110,231,183,0.9)]" />
+                  CONFIRMED
+                </span>
+              </header>
+
+              <div className="mx-auto mt-7 flex h-24 w-24 items-center justify-center rounded-[1.7rem] border border-cyan-200/30 bg-gradient-to-br from-cyan-300/15 via-blue-500/15 to-violet-500/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_0_38px_rgba(34,211,238,0.13)]">
+                <span className="text-5xl drop-shadow-[0_0_18px_rgba(103,232,249,0.35)]" aria-hidden="true">🏆</span>
+              </div>
+
+              <p className="mt-6 text-[10px] font-black tracking-[0.28em] text-cyan-300">REWARD UNLOCKED</p>
+              <h2 id="daily-reward-title" className="mt-2 text-3xl font-black italic tracking-[-0.04em] text-white sm:text-4xl">
+                CONGRATULATIONS
+              </h2>
+              <p className="mt-2 text-sm text-slate-400">Your community reward has been confirmed.</p>
+
+              <div className="relative mt-7 overflow-hidden rounded-2xl border border-cyan-300/25 bg-gradient-to-br from-[#102b45] via-[#101c38] to-[#171631] px-4 py-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:px-6 sm:py-7">
+                <div className="pointer-events-none absolute -right-8 -top-10 h-36 w-36 rounded-full border border-cyan-200/10" />
+                <div className="pointer-events-none absolute -right-2 -top-4 h-24 w-24 rounded-full border border-cyan-200/10" />
+                <div className="relative text-[9px] font-black tracking-[0.24em] text-slate-400">YOUR REWARD</div>
+                <div className="relative mt-2 break-words text-5xl font-black tracking-[-0.06em] text-transparent [background:linear-gradient(100deg,#e0fbff_0%,#67e8f9_35%,#60a5fa_72%,#a78bfa_100%)] bg-clip-text sm:text-6xl">
+                  {dailyRewardQueue[0].amountASE || '30'} <span className="text-2xl tracking-normal sm:text-3xl">ASE</span>
+                </div>
+                <div className="relative mx-auto mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-bold tracking-[0.12em] text-slate-200">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-300 shadow-[0_0_8px_rgba(103,232,249,0.9)]" />
+                  <span className="truncate">{dailyRewardQueue[0].game === 'aseflip' ? 'ASE FLIP' : dailyRewardQueue[0].game === 'wormhole_city' ? 'WORMHOLE CITY' : 'ASE-PLAY'}</span>
+                  <span className="text-slate-500">/</span>
+                  <span className="shrink-0 text-cyan-200">COMMUNITY DROP</span>
+                </div>
+              </div>
+
+              <p className="mx-auto mt-5 max-w-sm text-xs leading-6 text-slate-400">
+                This reward has been recorded for your connected wallet. Thanks for being part of the ASE-PLAY gaming community.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => setDailyRewardQueue((current) => current.slice(1))}
+                className="group mt-7 inline-flex w-full items-center justify-center gap-3 rounded-xl border border-cyan-200/40 bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-500 px-6 py-4 text-xs font-black tracking-[0.17em] text-[#03111f] shadow-[0_8px_30px_rgba(34,211,238,0.2)] transition hover:-translate-y-0.5 hover:brightness-110 hover:shadow-[0_12px_36px_rgba(34,211,238,0.3)] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#081426]"
+              >
+                CONTINUE TO ASE-PLAY
+                <span className="text-base transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
+              </button>
+
+              {dailyRewardQueue.length > 1 && (
+                <p className="mt-4 text-[9px] font-bold tracking-[0.16em] text-slate-500">
+                  {dailyRewardQueue.length - 1} MORE REWARD{dailyRewardQueue.length === 2 ? '' : 'S'} AFTER THIS
+                </p>
+              )}
+            </div>
+          </section>
         </div>
       )}
       <audio ref={musicRef} src={musicUrl || undefined} loop onPlay={() => setMusicPlaying(true)} onPause={() => setMusicPlaying(false)} />
