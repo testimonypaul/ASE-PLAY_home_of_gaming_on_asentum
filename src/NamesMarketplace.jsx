@@ -29,6 +29,12 @@ function cleanName(value) {
   return name;
 }
 
+function normalizeAddress(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  return String(raw.toLowerCase().startsWith('ase1') ? (ase1ToHex(raw) || raw) : raw).toLowerCase();
+}
+
 function Panel({ children, className = '' }) {
   return <section className={`rounded-2xl border border-slate-800 bg-[#0b1120]/90 shadow-xl ${className}`}>{children}</section>;
 }
@@ -116,8 +122,8 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
     setBusy(true);
     try {
       const record = await registryContract.view('get', [normalized]);
-      const owner = String(record?.owner || '').toLowerCase();
-      const connectedAddress = String(walletAddress || '').toLowerCase();
+      const owner = normalizeAddress(record?.owner);
+      const connectedAddress = normalizeAddress(walletAddress);
       if (!record || !owner) throw new Error(`@${normalized} is not registered.`);
 
       if (owner === connectedAddress) {
@@ -130,7 +136,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         // The previous attempt deposited the name but did not finish activation.
         // Only the seller who prepared the intent can resume it.
         const intent = await client.view(MARKETPLACE_ADDRESS, 'getListingIntent', [normalized]);
-        if (!intent || String(intent.seller || '').toLowerCase() !== connectedAddress) {
+        if (!intent || normalizeAddress(intent.seller) !== connectedAddress) {
           throw new Error('This name is already in marketplace escrow under a different listing intent.');
         }
         if (String(intent.priceWei) !== amount) {
