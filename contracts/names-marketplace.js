@@ -190,6 +190,7 @@ function payout(seller, gross) {
   },
 
   acceptOffer(offerId) {
+    noValue();
     const id = String(offerId);
     const offer = load('offer:' + keyId(id));
     assert(offer && offer.status === 'open', 'offer is not open');
