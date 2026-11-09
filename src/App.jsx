@@ -1400,7 +1400,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                             <span className="text-xs font-black text-white">{item.amountASE || '30'} ASE reward confirmed</span>
                             {!item.read && <span className="rounded-full bg-cyan-300/15 px-1.5 py-0.5 text-[8px] font-black tracking-wider text-cyan-200">NEW</span>}
                           </span>
-                          <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">{item.game === 'aseflip' ? 'ASE FLIP' : item.game === 'wormhole_city' ? 'WORMHOLE CITY' : 'ASE-PLAY'} · {item.created_at ? new Date(item.created_at).toLocaleString() : 'Community reward'}</span>
+                          <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">{item.game === 'aseflip' ? 'ASE FLIP' : item.game === 'wormhole_city' ? 'WORMHOLE CITY' : 'ASE-PLAY'} · {item.createdAt || item.created_at ? new Date(item.createdAt || item.created_at).toLocaleString() : 'Community reward'}</span>
                           <span className="mt-1 block text-[10px] font-bold text-cyan-200">{expanded ? 'Hide message' : 'Read message'}</span>
                         </button>
                         <button
