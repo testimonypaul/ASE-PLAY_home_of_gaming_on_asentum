@@ -581,6 +581,7 @@ function AsePlayApp() {
         const normalizedFresh = fresh.map((win) => ({
           ...win,
           amountASE: String(win?.amountASE || win?.amount_ase || win?.amount || '30'),
+          playerMessage: String(win?.playerMessage || win?.player_message || '').trim(),
         }));
         setDailyRewardQueue((current) => [...current, ...normalizedFresh]);
       } catch (error) {
@@ -1222,9 +1223,12 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                 </div>
               </div>
 
-              <p className="mx-auto mt-5 max-w-sm text-xs leading-6 text-slate-400">
-                This reward has been recorded for your connected wallet. Thanks for being part of the ASE-PLAY gaming community.
-              </p>
+              <div className="mx-auto mt-5 max-w-sm rounded-xl border border-cyan-300/15 bg-cyan-300/[0.06] px-4 py-4 text-left">
+                <p className="mb-2 text-[9px] font-black tracking-[0.2em] text-cyan-200">A MESSAGE FROM ASE-PLAY</p>
+                <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-200">
+                  {dailyRewardQueue[0].playerMessage || 'Your reward has been recorded for your connected wallet. Thanks for being part of the ASE-PLAY gaming community.'}
+                </p>
+              </div>
 
               <button
                 type="button"
