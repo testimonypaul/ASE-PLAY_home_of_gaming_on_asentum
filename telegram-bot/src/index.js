@@ -268,25 +268,40 @@ async function handleCommand(env, message) {
 
 async function handleUpdate(env, update) {
   if (!update || !Number.isSafeInteger(update.update_id)) return;
-  const inserted = await env.DB.prepare(
-    "INSERT OR IGNORE INTO processed_updates (update_id, received_at) VALUES (?, datetime('now'))"
+  const claim = await env.DB.prepare(
+    "INSERT OR IGNORE INTO processed_updates (update_id, status, received_at) VALUES (?, 'processing', datetime('now'))"
   ).bind(update.update_id).run();
-  if (!inserted.meta?.changes) return;
 
-  if (update.message) {
-    await handleCommand(env, update.message);
-    return;
+  if (!claim.meta?.changes) {
+    const existing = await env.DB.prepare(
+      "SELECT status, received_at FROM processed_updates WHERE update_id = ?"
+    ).bind(update.update_id).first();
+    if (!existing || existing.status === "done") return;
+    const retry = await env.DB.prepare(
+      "UPDATE processed_updates SET status = 'processing', received_at = datetime('now') WHERE update_id = ? AND received_at < datetime('now', '-2 minutes')"
+    ).bind(update.update_id).run();
+    if (!retry.meta?.changes) return;
   }
-  if (update.callback_query) {
-    const query = update.callback_query;
-    await telegram(env, "answerCallbackQuery", { callback_query_id: query.id });
-    if (query.data === "help" && query.message?.chat?.id) {
-      await sendMessage(env, query.message.chat.id,
-        "<b>ASE-PLAY NAMES · COMMANDS</b>\n\n/market — Browse active listings\n/watch name — Track a registered name\n/unwatch name — Stop tracking a name\n/my_names — View your tracked names\n/alerts — Manage notifications\n/help — Show this help");
+
+  try {
+    if (update.message) {
+      await handleCommand(env, update.message);
+    } else if (update.callback_query) {
+      const query = update.callback_query;
+      await telegram(env, "answerCallbackQuery", { callback_query_id: query.id });
+      if (query.data === "help" && query.message?.chat?.id) {
+        await sendMessage(env, query.message.chat.id,
+          "<b>ASE-PLAY NAMES · COMMANDS</b>\\n\\n/market — Browse active listings\\n/watch name — Track a registered name\\n/unwatch name — Stop tracking a name\\n/my_names — View your tracked names\\n/alerts — Manage notifications\\n/help — Show this help");
+      }
     }
+    await env.DB.prepare(
+      "UPDATE processed_updates SET status = 'done', received_at = datetime('now') WHERE update_id = ?"
+    ).bind(update.update_id).run();
+  } catch (error) {
+    await env.DB.prepare("DELETE FROM processed_updates WHERE update_id = ?").bind(update.update_id).run();
+    throw error;
   }
 }
-
 const BECH32_ALPHABET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
 function bech32Polymod(values) {
   const generators = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
@@ -335,9 +350,12 @@ function addressToHex(address) {
 }
 
 function eventMessage(event) {
+  const supported = new Set(["NameSold", "OfferAccepted", "OfferMade", "NameListed"]);
+  if (!supported.has(event?.name)) return null;
   const data = event.data && typeof event.data === "object" ? event.data : parseReturnValue(event.data);
-  if (!data || typeof data !== "object") return null;
-  const name = cleanName(data.name);
+  if (!data || typeof data !== "object" || !data.name) return null;
+  let name;
+  try { name = cleanName(data.name); } catch { return null; }
   const safeName = escapeHtml(name);
   if (event.name === "NameSold") {
     return {
@@ -428,10 +446,12 @@ async function scanMarketplace(env) {
         const parsed = eventMessage(events[index]);
         if (!parsed) continue;
         const eventKey = `${receipt.txHash}:${index}`;
-        const inserted = await env.DB.prepare(
+        // Queue writes are idempotent by (event_key, chat_id). Queue first so a retry
+        // can recover if D1 fails part-way through fan-out to watchers.
+        await enqueueEvent(env, eventKey, parsed);
+        await env.DB.prepare(
           "INSERT OR IGNORE INTO processed_events (event_key, block_number, created_at) VALUES (?, ?, datetime('now'))"
         ).bind(eventKey, String(height)).run();
-        if (inserted.meta?.changes) await enqueueEvent(env, eventKey, parsed);
       }
     }
 
