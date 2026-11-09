@@ -17,7 +17,7 @@ This folder contains the first testnet implementation draft for the native Asent
 - `init(treasuryHex)`
 - `createListingIntent(name, priceWei)` — must be activated within 300 blocks
 - `finalizeListing(name)`
-- `cancelListingIntent(name)` — clears the seller's intent and returns the name only if it is already in escrow
+- `cancelListingIntent(name)` — clears the seller's intent and returns the name only if it is already in escrow; the UI exposes this recovery action
 - `buyNow(listingId)`
 - `makeOffer(listingId)` — send offer amount as `msg.value`
 - `acceptOffer(offerId)`
@@ -25,7 +25,7 @@ This folder contains the first testnet implementation draft for the native Asent
 - `cancelOffer(offerId)`
 - `withdrawOffer(offerId)`
 - `cancelListing(listingId)`
-- Read methods: `getConfig`, `getListings`, `getListing`, `getOffers`, `getMyOffers`, `getMyListings`
+- Read methods: `getConfig`, `getListingIntent`, `getListings`, `getListing`, `getOffers`, `getMyOffers`, `getMyListings`
 
 ## Before deployment
 
