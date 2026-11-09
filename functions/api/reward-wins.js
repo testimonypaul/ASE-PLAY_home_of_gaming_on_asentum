@@ -57,7 +57,7 @@ export async function onRequestGet({ request, env }) {
 
   try {
     const result = await env.DB.prepare(`
-      SELECT id, game, amount_ase, created_at, paid_at
+      SELECT id, game, amount_ase, player_message, created_at, paid_at
       FROM manual_ase_rewards
       WHERE lower(wallet) = lower(?)
         AND status = 'paid'
@@ -69,6 +69,7 @@ export async function onRequestGet({ request, env }) {
         id: row.id,
         game: row.game,
         amountASE: String(row.amount_ase || '30'),
+        playerMessage: String(row.player_message || ''),
         createdAt: row.created_at,
         paidAt: row.paid_at || null,
       })),
