@@ -1212,7 +1212,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                 <div className="pointer-events-none absolute -right-8 -top-10 h-36 w-36 rounded-full border border-cyan-200/10" />
                 <div className="pointer-events-none absolute -right-2 -top-4 h-24 w-24 rounded-full border border-cyan-200/10" />
                 <div className="relative text-[9px] font-black tracking-[0.24em] text-slate-400">YOUR REWARD</div>
-                <div className="relative mt-2 break-words text-5xl font-black tracking-[-0.06em] text-transparent [background:linear-gradient(100deg,#e0fbff_0%,#67e8f9_35%,#60a5fa_72%,#a78bfa_100%)] bg-clip-text sm:text-6xl">
+                <div className="relative z-10 mt-2 whitespace-nowrap text-5xl font-black tracking-[-0.055em] text-cyan-100 drop-shadow-[0_0_18px_rgba(103,232,249,0.55)] sm:text-6xl" style={{ color: '#dffaff', WebkitTextFillColor: '#dffaff', textShadow: '0 0 18px rgba(103,232,249,0.55), 0 2px 12px rgba(0,0,0,0.9)' }}>
                   {dailyRewardQueue[0].amountASE || '30'} <span className="text-2xl tracking-normal sm:text-3xl">ASE</span>
                 </div>
                 <div className="relative mx-auto mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-bold tracking-[0.12em] text-slate-200">
