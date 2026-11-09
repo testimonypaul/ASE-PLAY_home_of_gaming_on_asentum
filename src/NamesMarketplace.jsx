@@ -36,10 +36,6 @@ function normalizeAddress(value) {
   return String(raw.toLowerCase().startsWith('ase1') ? (ase1ToHex(raw) || raw) : raw).toLowerCase();
 }
 
-function Panel({ children, className = '' }) {
-  return <section className={`rounded-2xl border border-slate-800 bg-[#0b1120]/90 shadow-xl ${className}`}>{children}</section>;
-}
-
 export default function NamesMarketplace({ client, marketplaceContract, registryContract, connected, walletAddress, walletDisplayAddress, openConnect }) {
   const [tab, setTab] = useState('explore');
   const [theme, setTheme] = useState(() => {
