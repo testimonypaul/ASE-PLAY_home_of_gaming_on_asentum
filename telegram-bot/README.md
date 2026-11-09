@@ -18,8 +18,17 @@ This is a separate Cloudflare Worker for the ASE-PLAY native Asentum Names Marke
 ## Cloudflare setup
 
 1. Create a D1 database named `ase-play-names-bot`.
-2. The D1 database ID is already configured in `wrangler.toml` on `feature/telegram-names-bot`; do not replace it again.
-3. In the D1 console, execute the contents of `schema.sql`.
+2. The D1 database ID and `migrations_dir = "migrations"` are already configured in `wrangler.toml`.
+3. Open the D1 Console and run the four SQL migration files **one at a time, in ascending order**:
+   - `migrations/0001_core_users_and_watchlists.sql`
+   - `migrations/0002_webhook_update_deduplication.sql`
+   - `migrations/0003_marketplace_chain_scanner.sql`
+   - `migrations/0004_notification_delivery_queue.sql`
+4. Verify them with:
+   ```sql
+   SELECT version, name, applied_at FROM bot_schema_migrations ORDER BY version;
+   ```
+   You should see versions `0001` through `0004`. Do not run the old combined `schema.sql`; it has been replaced by these migrations.
 5. Create a Worker connected to this GitHub repository and branch `feature/telegram-names-bot`, with the Worker project root set to `telegram-bot`.
 6. Set the deploy command to `npm run deploy` (install command: `npm install`; no separate build step).
 7. Add these three Worker secrets (never commit them):
@@ -28,6 +37,8 @@ This is a separate Cloudflare Worker for the ASE-PLAY native Asentum Names Marke
    - `BOT_SETUP_SECRET`: another long random secret used only to authorize webhook setup.
 8. Add the cron trigger `*/1 * * * *` if the Git integration does not apply the trigger from `wrangler.toml`.
 9. Deploy the Worker.
+
+For future database changes, add the next numbered SQL file in `migrations/` and record its version in `bot_schema_migrations`. Never edit an already-applied migration; create a new one instead.
 
 ## Register the Telegram webhook
 
