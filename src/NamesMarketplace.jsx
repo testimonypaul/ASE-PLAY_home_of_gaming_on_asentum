@@ -52,40 +52,27 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
 }
 async function readFinalizedHeads(client, rpcUrl) {
   const rpc = rpcBaseFor(client, rpcUrl);
-  let headsError = '';
-  try {
-    const response = await fetchWithTimeout(rpc + '/v3/heads', {}, 10000);
-    if (!response.ok) headsError = 'HTTP ' + response.status;
-    else {
-      const heads = await response.json();
-      const finalized = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
-      if (Number.isSafeInteger(finalized) && finalized > 0) return heads;
-      headsError = 'invalid finalized-height response';
-    }
-  } catch (error) { headsError = error?.message || 'heads endpoint unavailable'; }
-
-  // The documented eth_blockNumber method returns Asentum's finalized height.
   const response = await fetchWithTimeout(rpc, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }),
   }, 10000);
-  if (!response.ok) throw new Error('Finalized block lookup failed (' + headsError + '; JSON-RPC HTTP ' + response.status + ').');
+  if (!response.ok) throw new Error('Finalized block lookup failed (JSON-RPC HTTP ' + response.status + ').');
   const body = await response.json();
   if (body?.error || typeof body?.result !== 'string') {
-    throw new Error('Finalized block lookup failed (' + headsError + '; ' + (body?.error?.message || 'invalid eth_blockNumber response') + ').');
+    throw new Error('Finalized block lookup failed (' + (body?.error?.message || 'invalid eth_blockNumber response') + ').');
   }
   let finalized = 0;
   try { finalized = Number(BigInt(body.result)); } catch { finalized = 0; }
-  if (!Number.isSafeInteger(finalized) || finalized <= 0) throw new Error('Invalid finalized block height (' + headsError + ').');
+  if (!Number.isSafeInteger(finalized) || finalized <= 0) throw new Error('Invalid finalized block height.');
   return { finalized: String(finalized), tip: String(finalized), source: 'eth_blockNumber' };
 }
-async function readFinalizedLogs(client, address, fromBlock, toBlock, rpcUrl) {
+async function readFinalizedLogs(client, address, fromBlock, toBlock, rpcUrl, onChunk) {
   const rpc = rpcBaseFor(client, rpcUrl);
   const contract = normalizeAddress(address);
   const logs = [];
-  // Scan in parallel 9,000-block ranges (the node splits ranges above 10,000).
-  // Every request has a hard timeout; overloaded ranges are split and retried.
+  if (!Number.isSafeInteger(fromBlock) || !Number.isSafeInteger(toBlock) || toBlock < fromBlock) return logs;
+
   async function readRange(start, end, depth = 0) {
     let response;
     try {
@@ -102,25 +89,30 @@ async function readFinalizedLogs(client, address, fromBlock, toBlock, rpcUrl) {
     } catch (error) {
       if (end > start && depth < 8) {
         const middle = Math.floor((start + end) / 2);
-        await Promise.all([readRange(start, middle, depth + 1), readRange(middle + 1, end, depth + 1)]);
+        await readRange(start, middle, depth + 1);
+        await readRange(middle + 1, end, depth + 1);
         return;
       }
-      throw new Error(`Asentum event query failed for blocks ${start}–${end}: ${error?.message || error}`);
+      throw new Error('Asentum event query failed for blocks ' + start + '–' + end + ': ' + (error?.message || error));
     }
+
     if (!response.ok) {
       if ((response.status === 504 || response.status === 502 || response.status === 429) && end > start && depth < 8) {
         const middle = Math.floor((start + end) / 2);
-        await Promise.all([readRange(start, middle, depth + 1), readRange(middle + 1, end, depth + 1)]);
+        await readRange(start, middle, depth + 1);
+        await readRange(middle + 1, end, depth + 1);
         return;
       }
-      throw new Error(`Asentum event query failed (HTTP ${response.status}, blocks ${start}–${end}).`);
+      throw new Error('Asentum event query failed (HTTP ' + response.status + ', blocks ' + start + '–' + end + ').');
     }
+
     const body = await response.json();
     if (body?.error) {
       const message = String(body.error.message || 'Asentum event query failed.');
       if (/timeout|limit|too many results|range/i.test(message) && end > start && depth < 8) {
         const middle = Math.floor((start + end) / 2);
-        await Promise.all([readRange(start, middle, depth + 1), readRange(middle + 1, end, depth + 1)]);
+        await readRange(start, middle, depth + 1);
+        await readRange(middle + 1, end, depth + 1);
         return;
       }
       throw new Error(message);
@@ -128,12 +120,14 @@ async function readFinalizedLogs(client, address, fromBlock, toBlock, rpcUrl) {
     if (!Array.isArray(body?.result)) throw new Error('Asentum returned an invalid event-log response.');
     logs.push(...body.result);
   }
-  const initialChunkSize = 9000;
-  const ranges = [];
-  for (let start = fromBlock; start <= toBlock; start += initialChunkSize) {
-    ranges.push([start, Math.min(toBlock, start + initialChunkSize - 1)]);
+
+  const chunkSize = 9000;
+  for (let start = fromBlock; start <= toBlock; start += chunkSize) {
+    const end = Math.min(toBlock, start + chunkSize - 1);
+    const before = logs.length;
+    await readRange(start, end);
+    if (typeof onChunk === 'function') await onChunk(logs.slice(before), end);
   }
-  await Promise.all(ranges.map(([start, end]) => readRange(start, end)));
   return logs;
 }
 
@@ -345,6 +339,134 @@ function blockOrder(log) {
   return Number(log?.blockNumber ?? log?.block ?? log?.height ?? 0) * 100000 + Number(log?.logIndex ?? log?.index ?? 0);
 }
 
+const MARKETPLACE_HISTORY_START_BLOCK = NAMES_HISTORY_START_BLOCK;
+const MARKETPLACE_HISTORY_CACHE_VERSION = 1;
+const MARKETPLACE_POLL_INTERVAL_MS = 10000;
+
+function marketplaceHistoryStorageKey() {
+  return 'aseplay:names-marketplace:history:v1:' + normalizeAddress(MARKETPLACE_ADDRESS);
+}
+
+function readMarketplaceHistoryCache() {
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = window.localStorage.getItem(marketplaceHistoryStorageKey());
+    if (!raw) return null;
+    const cache = JSON.parse(raw);
+    const lastScannedBlock = Number(cache?.lastScannedBlock);
+    if (
+      cache?.version !== MARKETPLACE_HISTORY_CACHE_VERSION ||
+      !Array.isArray(cache.sales) ||
+      !Array.isArray(cache.activity) ||
+      !Number.isSafeInteger(lastScannedBlock) ||
+      lastScannedBlock < MARKETPLACE_HISTORY_START_BLOCK - 1
+    ) return null;
+    return {
+      sales: cache.sales,
+      activity: cache.activity.slice(0, 12),
+      lastScannedBlock,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeMarketplaceHistoryCache(cache) {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(marketplaceHistoryStorageKey(), JSON.stringify({
+      version: MARKETPLACE_HISTORY_CACHE_VERSION,
+      lastScannedBlock: cache.lastScannedBlock,
+      sales: cache.sales,
+      activity: cache.activity.slice(0, 12),
+    }));
+  } catch {
+    // The in-memory cache remains active if browser storage is unavailable or full.
+  }
+}
+
+function marketplaceRecordKey(item) {
+  if (item?.listingId) return 'listing:' + String(item.listingId);
+  if (item?.offerId) return 'offer:' + String(item.offerId);
+  if (item?.txHash) return 'tx:' + String(item.txHash).toLowerCase() + ':' + String(item.logIndex ?? item.event ?? '');
+  return [item?.event, item?.name, item?.seller, item?.buyer, item?.blockNumber, item?.amountWei].join(':');
+}
+
+function mergeMarketplaceRecords(previous, incoming) {
+  const byKey = new Map();
+  for (const item of [...previous, ...incoming]) {
+    if (!item) continue;
+    const key = marketplaceRecordKey(item);
+    const existing = byKey.get(key);
+    byKey.set(key, existing
+      ? { ...item, ...existing, txHash: existing.txHash || item.txHash || '' }
+      : item);
+  }
+  return [...byKey.values()].sort((a, b) => blockOrder(b) - blockOrder(a));
+}
+
+function parseMarketplaceLog(log) {
+  const payload = decodeLogPayload(log);
+  const name = String(payload?.name || '').replace(/^@/, '').toLowerCase();
+  if (!name) return { sale: null, activity: null };
+
+  const seller = payload?.seller || '';
+  const buyer = payload?.buyer || '';
+  const rawAmount = payload?.priceWei ?? payload?.amountWei ?? payload?.saleWei ?? '0';
+  let amountWei = '0';
+  try {
+    const parsedAmount = BigInt(String(rawAmount));
+    if (parsedAmount > 0n) amountWei = parsedAmount.toString();
+  } catch {
+    amountWei = '0';
+  }
+
+  const explicitEvent = typeof log?.event === 'string'
+    ? log.event
+    : typeof log?.eventName === 'string'
+      ? log.eventName
+      : typeof log?.event?.name === 'string'
+        ? log.event.name
+        : '';
+  const inferredEvent = explicitEvent ||
+    (payload?.offerId ? 'OfferAccepted' :
+      payload?.status === 'open' && payload?.buyer ? 'OfferMade' :
+        payload?.status === 'active' && payload?.seller ? 'NameListed' :
+          buyer && seller && amountWei !== '0' ? 'NameSold' : 'MarketplaceActivity');
+
+  const txHash = log?.transactionHash || log?.txHash || log?.hash || '';
+  const blockNumber = Number(log?.blockNumber ?? log?.block ?? 0);
+  const logIndex = Number(log?.logIndex ?? log?.index ?? 0);
+  const base = {
+    name,
+    seller,
+    buyer,
+    amountWei,
+    txHash,
+    blockNumber,
+    logIndex,
+    listingId: payload?.listingId ? String(payload.listingId) : '',
+    offerId: payload?.offerId ? String(payload.offerId) : '',
+    event: inferredEvent,
+  };
+
+  const isSale = Boolean(
+    seller &&
+    buyer &&
+    amountWei !== '0' &&
+    payload?.status !== 'open'
+  );
+
+  return {
+    sale: isSale ? base : null,
+    activity: base,
+  };
+}
+
+function sameSnapshot(left, right) {
+  try { return JSON.stringify(left) === JSON.stringify(right); } catch { return false; }
+}
+
 function toWei(value) {
   const raw = String(value ?? '').trim();
   if (!/^\d+(?:\.\d{1,18})?$/.test(raw)) throw new Error('Enter a valid ASE price.');
@@ -380,6 +502,10 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   registryContractRef.current = registryContract;
   const rpcUrlRef = useRef(rpcUrl);
   rpcUrlRef.current = rpcUrl;
+  const listingsBusyRef = useRef(false);
+  const walletRecordsBusyRef = useRef(false);
+  const marketplaceFeedBusyRef = useRef(false);
+  const marketplaceHistoryRef = useRef(null);
   const [tab, setTab] = useState('explore');
   const [theme, setTheme] = useState(() => {
     try {
@@ -397,7 +523,26 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   const [listings, setListings] = useState([]);
   const [myOffers, setMyOffers] = useState([]);
   const [myListings, setMyListings] = useState([]);
-  const [chainAnalytics, setChainAnalytics] = useState({ loading: true, feedLoading: true, error: '', feedError: '', ownershipVerified: false, ownershipCountRead: false, ownershipSyncing: false, ownershipError: '', finalizedBlock: 0, namesSyncedBlock: 0, sales: [], activity: [], ownedNames: [], primaryName: '', ownedCount: 0 });
+  const [chainAnalytics, setChainAnalytics] = useState(() => {
+    const cached = readMarketplaceHistoryCache();
+    return {
+      loading: true,
+      feedLoading: !cached,
+      error: '',
+      feedError: '',
+      ownershipVerified: false,
+      ownershipCountRead: false,
+      ownershipSyncing: false,
+      ownershipError: '',
+      finalizedBlock: 0,
+      namesSyncedBlock: 0,
+      sales: cached?.sales || [],
+      activity: cached?.activity || [],
+      ownedNames: [],
+      primaryName: '',
+      ownedCount: 0,
+    };
+  });
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [offerPrice, setOfferPrice] = useState({});
@@ -406,19 +551,24 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
-  const loadListings = useCallback(async () => {
-    if (!MARKETPLACE_ADDRESS || !client?.view) { setListings([]); return; }
-    setLoading(true);
+  const loadListings = useCallback(async ({ silent = false } = {}) => {
+    const activeClient = clientRef.current;
+    if (!MARKETPLACE_ADDRESS || !activeClient?.view || listingsBusyRef.current) return;
+    listingsBusyRef.current = true;
+    if (!silent) setLoading(true);
     try {
-      const result = await client.view(MARKETPLACE_ADDRESS, 'getListings', []);
-      setListings(Array.isArray(result) ? result : []);
-      setError('');
+      const result = await activeClient.view(MARKETPLACE_ADDRESS, 'getListings', []);
+      const nextListings = Array.isArray(result) ? result : [];
+      setListings((current) => sameSnapshot(current, nextListings) ? current : nextListings);
+      if (!silent) setError('');
     } catch (e) {
-      setError(`Marketplace data is not available yet: ${e?.message || e}`);
-    } finally { setLoading(false); }
-  }, [client]);
-
-  useEffect(() => { loadListings(); }, [loadListings]);
+      // Keep the last good inventory on transient RPC failures.
+      if (!silent && !listings.length) setError('Marketplace data is not available yet: ' + (e?.message || e));
+    } finally {
+      if (!silent) setLoading(false);
+      listingsBusyRef.current = false;
+    }
+  }, [listings.length]);
 
   const loadChainAnalytics = useCallback(async () => {
     const activeClient = clientRef.current;
@@ -468,15 +618,16 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         ownedCount,
       }));
 
-      // The count and primary read do not depend on the heads endpoint.
-      // A single-name wallet can still be verified with get(name); multi-name
-      // wallets need the finalized height to replay ownership events.
-      try {
-        const heads = await readFinalizedHeads(activeClient, activeRpcUrl);
-        finalizedBlock = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
-        if (!Number.isSafeInteger(finalizedBlock) || finalizedBlock < NAMES_HISTORY_START_BLOCK) finalizedBlock = 0;
-      } catch {
-        finalizedBlock = 0;
+      // A full history height is needed only when a multi-name collection
+      // must be reconstructed from ownership events.
+      if (ownedCount > 1 || (ownedCount === 1 && !primaryName)) {
+        try {
+          const heads = await readFinalizedHeads(activeClient, activeRpcUrl);
+          finalizedBlock = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
+          if (!Number.isSafeInteger(finalizedBlock) || finalizedBlock < NAMES_HISTORY_START_BLOCK) finalizedBlock = 0;
+        } catch {
+          finalizedBlock = 0;
+        }
       }
 
       if (ownedCount > 1 && !finalizedBlock) {
@@ -520,89 +671,234 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       }));
     }
 
-    // Marketplace activity is separate from name ownership and remains bounded
-    // to the latest 5,000 finalized blocks.
+  }, [walletAddress]);
+
+  const loadMarketplaceFeed = useCallback(async () => {
+    if (marketplaceFeedBusyRef.current || !MARKETPLACE_ADDRESS) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+
+    const activeClient = clientRef.current;
+    const activeRpcUrl = rpcUrlRef.current;
+    if (!activeClient) return;
+
+    marketplaceFeedBusyRef.current = true;
+    setChainAnalytics((current) => ({
+      ...current,
+      feedLoading: current.sales.length === 0,
+      feedError: '',
+    }));
+
     try {
-      if (!finalizedBlock) {
-        const heads = await readFinalizedHeads(activeClient, activeRpcUrl);
-        finalizedBlock = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
+      const heads = await readFinalizedHeads(activeClient, activeRpcUrl);
+      const finalizedBlock = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
+      if (!Number.isSafeInteger(finalizedBlock) || finalizedBlock < MARKETPLACE_HISTORY_START_BLOCK) {
+        throw new Error('Finalized marketplace history is not available yet.');
       }
-      if (!Number.isSafeInteger(finalizedBlock) || finalizedBlock < NAMES_HISTORY_START_BLOCK) {
-        throw new Error('Finalized marketplace activity is not available yet.');
+
+      let cache = marketplaceHistoryRef.current || readMarketplaceHistoryCache();
+      if (!cache || cache.lastScannedBlock > finalizedBlock) {
+        cache = {
+          sales: [],
+          activity: [],
+          lastScannedBlock: MARKETPLACE_HISTORY_START_BLOCK - 1,
+        };
       }
-      const recentFromBlock = Math.max(NAMES_HISTORY_START_BLOCK, finalizedBlock - 5000);
-      const marketplaceLogs = await readFinalizedLogs(activeClient, MARKETPLACE_ADDRESS, recentFromBlock, finalizedBlock, activeRpcUrl);
-      const sales = marketplaceLogs.map((log) => {
-        const p = decodeLogPayload(log);
-        if (!(p.name && p.seller && p.buyer && (p.priceWei || p.amountWei))) return null;
-        return {
-          ...normalizeChainLog(log, p.offerId ? 'OfferAccepted' : 'NameSold'),
-          name: String(p.name || '').replace(/^@/, ''),
-          seller: p.seller || '', buyer: p.buyer || '',
-          amountWei: String(p.priceWei ?? p.amountWei ?? '0'),
-          txHash: log.transactionHash || log.txHash || log.hash || '',
-          blockNumber: Number(log.blockNumber ?? log.block ?? 0),
-        };
-      }).filter((sale) => sale && sale.name && BigInt(sale.amountWei || '0') > 0n)
-        .sort((x, y) => blockOrder(y) - blockOrder(x));
-      const activity = marketplaceLogs.map((log) => {
-        const p = decodeLogPayload(log);
-        if (!p.name) return null;
-        return {
-          ...normalizeChainLog(log, 'MarketplaceActivity'),
-          name: String(p.name).replace(/^@/, ''),
-          amountWei: String(p.priceWei ?? p.amountWei ?? '0'),
-          seller: p.seller || '', buyer: p.buyer || '',
-          blockNumber: Number(log.blockNumber ?? log.block ?? 0),
-          txHash: log.transactionHash || log.txHash || '',
-        };
-      }).filter(Boolean).sort((x, y) => blockOrder(y) - blockOrder(x)).slice(0, 12);
-      setChainAnalytics((current) => ({ ...current, finalizedBlock, sales, activity, feedLoading: false, feedError: '' }));
+
+      let sales = cache.sales;
+      let activity = cache.activity;
+      let cursor = cache.lastScannedBlock;
+      const fromBlock = Math.max(MARKETPLACE_HISTORY_START_BLOCK, cursor + 1);
+
+      if (fromBlock <= finalizedBlock) {
+        await readFinalizedLogs(
+          activeClient,
+          MARKETPLACE_ADDRESS,
+          fromBlock,
+          finalizedBlock,
+          activeRpcUrl,
+          async (chunkLogs, completedThroughBlock) => {
+            const parsed = chunkLogs.map(parseMarketplaceLog);
+            sales = mergeMarketplaceRecords(
+              sales,
+              parsed.map((entry) => entry.sale).filter(Boolean),
+            );
+            activity = mergeMarketplaceRecords(
+              activity,
+              parsed.map((entry) => entry.activity).filter(Boolean),
+            ).slice(0, 12);
+            cursor = completedThroughBlock;
+
+            cache = { sales, activity, lastScannedBlock: cursor };
+            marketplaceHistoryRef.current = cache;
+            writeMarketplaceHistoryCache(cache);
+
+            setChainAnalytics((current) => ({
+              ...current,
+              finalizedBlock,
+              sales: sameSnapshot(current.sales, sales) ? current.sales : sales,
+              activity: sameSnapshot(current.activity, activity) ? current.activity : activity,
+              feedError: '',
+            }));
+          },
+        );
+      }
+
+      cache = { sales, activity, lastScannedBlock: cursor };
+      marketplaceHistoryRef.current = cache;
+      writeMarketplaceHistoryCache(cache);
+      setChainAnalytics((current) => ({
+        ...current,
+        finalizedBlock,
+        sales: sameSnapshot(current.sales, sales) ? current.sales : sales,
+        activity: sameSnapshot(current.activity, activity) ? current.activity : activity,
+        feedLoading: false,
+        feedError: '',
+      }));
     } catch (e) {
       setChainAnalytics((current) => ({
-        ...current, feedLoading: false,
+        ...current,
+        feedLoading: false,
         feedError: e?.message || 'Recent marketplace activity is temporarily unavailable.',
       }));
+    } finally {
+      marketplaceFeedBusyRef.current = false;
     }
-  }, [walletAddress, rpcUrl]);
+  }, []);
 
-  useEffect(() => { loadChainAnalytics(); }, [loadChainAnalytics]);
+  useEffect(() => {
+    void loadListings();
+    void loadMarketplaceFeed();
+
+    const refreshVisibleData = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      void loadListings({ silent: true });
+      void loadMarketplaceFeed();
+    };
+    const timer = window.setInterval(refreshVisibleData, MARKETPLACE_POLL_INTERVAL_MS);
+    document.addEventListener('visibilitychange', refreshVisibleData);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshVisibleData);
+    };
+  }, [loadListings, loadMarketplaceFeed]);
 
   const totalVolumeWei = useMemo(() => chainAnalytics.sales.reduce(
     (sum, sale) => sum + BigInt(sale.amountWei || '0'), 0n
   ), [chainAnalytics.sales]);
   const averageSaleWei = chainAnalytics.sales.length
     ? (totalVolumeWei / BigInt(chainAnalytics.sales.length)).toString() : '0';
+  const walletSales = useMemo(() => {
+    const wallet = normalizeAddress(walletAddress);
+    if (!wallet) return [];
+
+    const eventSales = chainAnalytics.sales.filter((sale) =>
+      normalizeAddress(sale.buyer) === wallet || normalizeAddress(sale.seller) === wallet
+    );
+    const soldListings = myListings
+      .filter((item) => item.status === 'sold' && item.seller && item.buyer && item.saleWei)
+      .map((item) => ({
+        name: String(item.name || '').replace(/^@/, ''),
+        seller: item.seller,
+        buyer: item.buyer,
+        amountWei: String(item.saleWei),
+        blockNumber: Number(item.saleBlock || item.createdBlock || 0),
+        listingId: String(item.id || ''),
+        offerId: '',
+        txHash: '',
+        event: 'NameSold',
+      }));
+    const acceptedOffers = myOffers
+      .filter((offer) => offer.direction === 'outgoing' && offer.status === 'accepted')
+      .map((offer) => ({
+        name: String(offer.name || '').replace(/^@/, ''),
+        seller: offer.seller || '',
+        buyer: offer.buyer || walletAddress,
+        amountWei: String(offer.amountWei || '0'),
+        blockNumber: Number(offer.createdBlock || 0),
+        listingId: String(offer.listingId || ''),
+        offerId: String(offer.id || ''),
+        txHash: '',
+        event: 'OfferAccepted',
+      }));
+
+    const byListing = new Map();
+    for (const sale of [...eventSales, ...soldListings, ...acceptedOffers]) {
+      const key = sale.listingId
+        ? 'listing:' + sale.listingId
+        : sale.offerId
+          ? 'offer:' + sale.offerId
+          : sale.txHash
+            ? 'tx:' + sale.txHash
+            : [sale.name, sale.seller, sale.buyer, sale.blockNumber].join(':');
+      const previous = byListing.get(key);
+      byListing.set(key, previous
+        ? { ...sale, ...previous, txHash: previous.txHash || sale.txHash || '' }
+        : sale);
+    }
+
+    return [...byListing.values()].sort((a, b) => blockOrder(b) - blockOrder(a));
+  }, [chainAnalytics.sales, myListings, myOffers, walletAddress]);
+
+  const walletVolumeWei = useMemo(() => walletSales.reduce(
+    (sum, sale) => sum + BigInt(sale.amountWei || '0'), 0n
+  ), [walletSales]);
+
   const exclusiveSales = useMemo(() => chainAnalytics.sales.filter(
     (sale) => BigInt(sale.amountWei || '0') >= 500n * WEI
   ), [chainAnalytics.sales]);
-  const showcaseItems = exclusiveSales.length ? exclusiveSales : EXCLUSIVE_PREVIEW_SALES;
+  const showcaseItems = exclusiveSales.length ? exclusiveSales.slice(0, 12) : EXCLUSIVE_PREVIEW_SALES;
 
   useEffect(() => {
     if (!['my', 'profile'].includes(tab) || !connected || !MARKETPLACE_ADDRESS || !walletAddress) return;
     let live = true;
-    (async () => {
+
+    const refreshWalletRecords = async () => {
+      if (!live || walletRecordsBusyRef.current) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const activeClient = clientRef.current;
+      if (!activeClient?.view) return;
+
+      walletRecordsBusyRef.current = true;
       try {
-        const [mine, own] = await Promise.all([
-          client.view(MARKETPLACE_ADDRESS, 'getMyOffers', [walletAddress]),
-          client.view(MARKETPLACE_ADDRESS, 'getMyListings', [walletAddress]),
+        const [mineResult, ownResult] = await Promise.all([
+          activeClient.view(MARKETPLACE_ADDRESS, 'getMyOffers', [walletAddress]),
+          activeClient.view(MARKETPLACE_ADDRESS, 'getMyListings', [walletAddress]),
         ]);
-        const incomingSets = await Promise.all((Array.isArray(own) ? own : []).map((item) =>
-          client.view(MARKETPLACE_ADDRESS, 'getOffers', [String(item.id)]),
+        const mine = Array.isArray(mineResult) ? mineResult : [];
+        const own = Array.isArray(ownResult) ? ownResult : [];
+        const activeOwnListings = own.filter((item) => item.status === 'active');
+        const incomingSets = await Promise.all(activeOwnListings.map((item) =>
+          activeClient.view(MARKETPLACE_ADDRESS, 'getOffers', [String(item.id)]),
         ));
         if (live) {
-          setMyListings(Array.isArray(own) ? own : []);
-          setMyOffers([
-            ...(Array.isArray(mine) ? mine.map((offer) => ({ ...offer, direction: 'outgoing' })) : []),
-            ...incomingSets.flatMap((items) => Array.isArray(items) ? items.map((offer) => ({ ...offer, direction: 'incoming' })) : []),
-          ]);
+          const nextOffers = [
+            ...mine.map((offer) => ({ ...offer, direction: 'outgoing' })),
+            ...incomingSets.flatMap((items) => Array.isArray(items)
+              ? items.map((offer) => ({ ...offer, direction: 'incoming' }))
+              : []),
+          ];
+          setMyListings((current) => sameSnapshot(current, own) ? current : own);
+          setMyOffers((current) => sameSnapshot(current, nextOffers) ? current : nextOffers);
         }
-      } catch (e) {
-        if (live) setError(e?.message || String(e));
+      } catch {
+        // Preserve the last successful wallet data if one read temporarily fails.
+      } finally {
+        walletRecordsBusyRef.current = false;
       }
-    })();
-    return () => { live = false; };
-  }, [tab, connected, walletAddress, client]);
+    };
+
+    void refreshWalletRecords();
+    const timer = window.setInterval(refreshWalletRecords, 12000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void refreshWalletRecords();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [tab, connected, walletAddress]);
 
 
   const visibleListings = useMemo(() => listings.filter((item) => {
@@ -833,7 +1129,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
           </section>
 
           <section className="nm-recent-trades">
-            <div className="nm-panel-heading"><div><div className="nm-kicker">ON-CHAIN FEED</div><h3>Recent marketplace activity</h3></div><button type="button" className="nm-feed-refresh" onClick={loadChainAnalytics} disabled={chainAnalytics.feedLoading}>{chainAnalytics.feedLoading ? 'Syncing…' : 'Refresh feed'}</button></div>
+            <div className="nm-panel-heading"><div><div className="nm-kicker">ON-CHAIN FEED</div><h3>Recent marketplace activity</h3></div><button type="button" className="nm-feed-refresh" onClick={loadMarketplaceFeed} disabled={chainAnalytics.feedLoading}>{chainAnalytics.feedLoading ? 'Syncing…' : 'Refresh feed'}</button></div>
             {chainAnalytics.activity.length ? <div className="nm-trade-feed">{chainAnalytics.activity.slice(0, 5).map((item, index) => (
               <div className="nm-trade-feed-row" key={(item.txHash || item.name + item.blockNumber + item.event) + index}>
                 <span className={'nm-feed-mark ' + (item.event === 'NameSold' || item.event === 'OfferAccepted' ? 'is-sale' : '')}>{item.event === 'NameSold' || item.event === 'OfferAccepted' ? '↗' : item.event === 'OfferMade' ? '◇' : '＋'}</span>
@@ -972,7 +1268,8 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
               <article className="nm-stat-card"><span className="nm-stat-icon">＠</span><small>NAMES YOU OWN</small><strong>{chainAnalytics.ownershipCountRead ? chainAnalytics.ownedCount : 0}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-violet">◇</span><small>BIDS MADE</small><strong>{myOffers.filter((x) => x.direction === 'outgoing').length}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-blue">⇄</span><small>BIDS RECEIVED</small><strong>{myOffers.filter((x) => x.direction === 'incoming').length}</strong></article>
-              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-green">↗</span><small>COMPLETED TRADES</small><strong>{chainAnalytics.sales.filter((x) => normalizeAddress(x.buyer) === normalizeAddress(walletAddress) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).length}</strong></article>
+              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-green">↗</span><small>COMPLETED TRADES</small><strong>{walletSales.length}</strong></article>
+              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-blue">₳</span><small>YOUR SALES VOLUME</small><strong>{fromWei(walletVolumeWei.toString())} <span>ASE</span></strong></article>
             </div>
             <section className="nm-activity-panel">
               <div className="nm-panel-heading"><div><div className="nm-kicker">NATIVE REGISTRY</div><h3>Your on-chain name identity</h3></div><div className="nm-owned-heading-actions"><span>{chainAnalytics.ownershipCountRead ? chainAnalytics.ownedCount : 0} OWNED</span><button type="button" className="nm-feed-refresh" onClick={loadChainAnalytics} disabled={chainAnalytics.ownershipSyncing}>{chainAnalytics.ownershipSyncing ? 'Syncing…' : 'Sync names'}</button></div></div>
@@ -1001,8 +1298,8 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
               {myListings.filter((x) => x.status === 'active').length ? <div className="nm-activity-list">{myListings.filter((x) => x.status === 'active').map((item) => <div className="nm-activity-row" key={item.id}><div className="nm-row-avatar">@</div><div className="nm-row-main"><strong>@{item.name}</strong><small>Held in marketplace escrow · Active listing</small></div><div className="nm-row-value">{fromWei(item.priceWei)} <small>ASE</small></div></div>)}</div> : <div className="nm-inline-empty">You have no active names listed in escrow.</div>}
             </section>
             <section className="nm-activity-panel">
-              <div className="nm-panel-heading"><div><div className="nm-kicker">YOUR MARKET HISTORY</div><h3>Completed trades</h3></div><span>{chainAnalytics.sales.filter((x) => normalizeAddress(x.buyer) === normalizeAddress(walletAddress) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).length} TRADES</span></div>
-              {chainAnalytics.sales.filter((x) => normalizeAddress(x.buyer) === normalizeAddress(walletAddress) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).length ? <div className="nm-activity-list">{chainAnalytics.sales.filter((x) => normalizeAddress(x.buyer) === normalizeAddress(walletAddress) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).map((sale, index) => <div className="nm-activity-row" key={(sale.txHash || sale.name + sale.blockNumber) + index}><div className="nm-row-avatar">↗</div><div className="nm-row-main"><strong>@{sale.name}</strong><small>{normalizeAddress(sale.buyer) === normalizeAddress(walletAddress) ? 'Bought' : 'Sold'} · Block {sale.blockNumber || '—'}</small></div><div className="nm-row-value">{fromWei(sale.amountWei)} <small>ASE</small></div>{sale.txHash && <a className="nm-row-action" href={'https://explorer.asentum.com/tx/' + encodeURIComponent(sale.txHash)} target="_blank" rel="noreferrer">View tx</a>}</div>)}</div> : <div className="nm-inline-empty">No completed trades for this wallet yet.</div>}
+              <div className="nm-panel-heading"><div><div className="nm-kicker">YOUR MARKET HISTORY</div><h3>Completed trades</h3></div><span>{walletSales.length} TRADES</span></div>
+              {walletSales.length ? <div className="nm-activity-list">{walletSales.map((sale, index) => <div className="nm-activity-row" key={(sale.txHash || sale.name + sale.blockNumber) + index}><div className="nm-row-avatar">↗</div><div className="nm-row-main"><strong>@{sale.name}</strong><small>{normalizeAddress(sale.buyer) === normalizeAddress(walletAddress) ? 'Bought' : 'Sold'} · Block {sale.blockNumber || '—'}</small></div><div className="nm-row-value">{fromWei(sale.amountWei)} <small>ASE</small></div>{sale.txHash && <a className="nm-row-action" href={'https://explorer.asentum.com/tx/' + encodeURIComponent(sale.txHash)} target="_blank" rel="noreferrer">View tx</a>}</div>)}</div> : <div className="nm-inline-empty">No completed trades for this wallet yet.</div>}
             </section>
             <section className="nm-activity-panel">
               <div className="nm-panel-heading"><div><div className="nm-kicker">BIDS & OFFERS</div><h3>Your bid activity</h3></div><span>{myOffers.length} RECORDS</span></div>
