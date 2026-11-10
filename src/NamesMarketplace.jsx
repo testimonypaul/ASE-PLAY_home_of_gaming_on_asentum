@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ase1ToHex } from '@asentum/connect';
 import './NamesMarketplace.css';
 
@@ -35,8 +35,8 @@ function decodeLogPayload(log) {
   }
   return {};
 }
-function rpcBaseFor(client) {
-  return String(client?.rpc || client?.defaultRpc || 'https://testnet.asentum.com').replace(/\/+$/, '');
+function rpcBaseFor(client, rpcUrl) {
+  return String(rpcUrl || client?.rpc || client?.defaultRpc || 'https://testnet.asentum.com').trim().replace(/\/+$/, '');
 }
 async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
   const controller = new AbortController();
@@ -50,13 +50,38 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
     clearTimeout(timeout);
   }
 }
-async function readFinalizedHeads(client) {
-  const response = await fetchWithTimeout(rpcBaseFor(client) + '/v3/heads', {}, 15000);
-  if (!response.ok) throw new Error(`Asentum heads request failed (HTTP ${response.status}).`);
-  return response.json();
+async function readFinalizedHeads(client, rpcUrl) {
+  const rpc = rpcBaseFor(client, rpcUrl);
+  let headsError = '';
+  try {
+    const response = await fetchWithTimeout(rpc + '/v3/heads', {}, 10000);
+    if (!response.ok) headsError = 'HTTP ' + response.status;
+    else {
+      const heads = await response.json();
+      const finalized = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
+      if (Number.isSafeInteger(finalized) && finalized > 0) return heads;
+      headsError = 'invalid finalized-height response';
+    }
+  } catch (error) { headsError = error?.message || 'heads endpoint unavailable'; }
+
+  // The documented eth_blockNumber method returns Asentum's finalized height.
+  const response = await fetchWithTimeout(rpc, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }),
+  }, 10000);
+  if (!response.ok) throw new Error('Finalized block lookup failed (' + headsError + '; JSON-RPC HTTP ' + response.status + ').');
+  const body = await response.json();
+  if (body?.error || typeof body?.result !== 'string') {
+    throw new Error('Finalized block lookup failed (' + headsError + '; ' + (body?.error?.message || 'invalid eth_blockNumber response') + ').');
+  }
+  let finalized = 0;
+  try { finalized = Number(BigInt(body.result)); } catch { finalized = 0; }
+  if (!Number.isSafeInteger(finalized) || finalized <= 0) throw new Error('Invalid finalized block height (' + headsError + ').');
+  return { finalized: String(finalized), tip: String(finalized), source: 'eth_blockNumber' };
 }
-async function readFinalizedLogs(client, address, fromBlock, toBlock) {
-  const rpc = rpcBaseFor(client);
+async function readFinalizedLogs(client, address, fromBlock, toBlock, rpcUrl) {
+  const rpc = rpcBaseFor(client, rpcUrl);
   const contract = normalizeAddress(address);
   const logs = [];
   // Scan in parallel 9,000-block ranges (the node splits ranges above 10,000).
@@ -196,8 +221,8 @@ function applyRegistryOwnershipLogs(previousNames, logs, walletAddress) {
   return [...owned].sort((a, b) => a.localeCompare(b));
 }
 
-async function readRegistryOwnershipLogs(client, fromBlock, toBlock) {
-  const rpc = rpcBaseFor(client);
+async function readRegistryOwnershipLogs(client, fromBlock, toBlock, rpcUrl) {
+  const rpc = rpcBaseFor(client, rpcUrl);
   const contract = normalizeAddress(NAMES_REGISTRY_ADDRESS);
   const logs = [];
   const topics = Object.values(REGISTRY_OWNERSHIP_TOPICS);
@@ -264,7 +289,7 @@ async function readRegistryOwnershipLogs(client, fromBlock, toBlock) {
   return logs.sort((a, b) => blockOrder(a) - blockOrder(b));
 }
 
-async function syncOwnedNameCollection(client, registryContract, walletAddress, ownedCount, primaryName, finalizedBlock) {
+async function syncOwnedNameCollection(activeClient, activeRegistry, walletAddress, ownedCount, primaryName, finalizedBlock, activeRpcUrl, rpcUrl) {
   const wallet = normalizeAddress(walletAddress);
   if (!wallet) throw new Error('Connect an Asentum wallet to sync owned names.');
 
@@ -288,7 +313,7 @@ async function syncOwnedNameCollection(client, registryContract, walletAddress, 
   let names = cacheIsCurrent ? cache.names : [];
   const fromBlock = cacheIsCurrent ? cache.lastScannedBlock + 1 : NAMES_HISTORY_START_BLOCK;
   const logs = fromBlock <= finalizedBlock
-    ? await readRegistryOwnershipLogs(client, fromBlock, finalizedBlock)
+    ? await readRegistryOwnershipLogs(client, fromBlock, finalizedBlock, rpcUrl)
     : [];
   names = applyRegistryOwnershipLogs(names, logs, walletAddress);
 
@@ -298,7 +323,7 @@ async function syncOwnedNameCollection(client, registryContract, walletAddress, 
 
   // If the incremental cache is stale or incomplete, rebuild once from activation.
   if (!matchesRegistry(names) && cacheIsCurrent) {
-    const completeHistory = await readRegistryOwnershipLogs(client, NAMES_HISTORY_START_BLOCK, finalizedBlock);
+    const completeHistory = await readRegistryOwnershipLogs(client, NAMES_HISTORY_START_BLOCK, finalizedBlock, rpcUrl);
     names = applyRegistryOwnershipLogs([], completeHistory, walletAddress);
   }
 
@@ -348,7 +373,13 @@ function normalizeAddress(value) {
   return String(raw.toLowerCase().startsWith('ase1') ? (ase1ToHex(raw) || raw) : raw).toLowerCase();
 }
 
-export default function NamesMarketplace({ client, marketplaceContract, registryContract, connected, walletAddress, walletDisplayAddress, openConnect }) {
+export default function NamesMarketplace({ client, marketplaceContract, registryContract, connected, walletAddress, walletDisplayAddress, rpcUrl, openConnect }) {
+  const clientRef = useRef(client);
+  clientRef.current = client;
+  const registryContractRef = useRef(registryContract);
+  registryContractRef.current = registryContract;
+  const rpcUrlRef = useRef(rpcUrl);
+  rpcUrlRef.current = rpcUrl;
   const [tab, setTab] = useState('explore');
   const [theme, setTheme] = useState(() => {
     try {
@@ -366,7 +397,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   const [listings, setListings] = useState([]);
   const [myOffers, setMyOffers] = useState([]);
   const [myListings, setMyListings] = useState([]);
-  const [chainAnalytics, setChainAnalytics] = useState({ loading: true, feedLoading: true, error: '', feedError: '', ownershipVerified: false, ownershipCountRead: false, ownershipError: '', finalizedBlock: 0, namesSyncedBlock: 0, sales: [], activity: [], ownedNames: [], primaryName: '', ownedCount: 0 });
+  const [chainAnalytics, setChainAnalytics] = useState({ loading: true, feedLoading: true, error: '', feedError: '', ownershipVerified: false, ownershipCountRead: false, ownershipSyncing: false, ownershipError: '', finalizedBlock: 0, namesSyncedBlock: 0, sales: [], activity: [], ownedNames: [], primaryName: '', ownedCount: 0 });
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [offerPrice, setOfferPrice] = useState({});
@@ -390,11 +421,16 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   useEffect(() => { loadListings(); }, [loadListings]);
 
   const loadChainAnalytics = useCallback(async () => {
+    const activeClient = clientRef.current;
+    const activeRegistry = registryContractRef.current;
+    const activeRpcUrl = rpcUrlRef.current;
     setChainAnalytics((current) => ({
-      ...current, loading: true, feedLoading: true, error: '', feedError: '',
-      ownershipVerified: false, ownershipCountRead: false, ownershipError: '',
-      ownedNames: [], primaryName: '', ownedCount: 0, namesSyncedBlock: 0,
-      sales: [], activity: [],
+      ...current,
+      loading: !current.ownershipCountRead,
+      ownershipSyncing: true,
+      feedLoading: true,
+      error: '',
+      feedError: '',
     }));
 
     let finalizedBlock = 0;
@@ -404,13 +440,13 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
 
     // Read the authoritative count and primary name directly from the registry.
     try {
-      if (!registryContract?.view || !walletAddress) {
+      if (!activeRegistry?.view || !walletAddress) {
         throw new Error('Connect an Asentum wallet to verify registry ownership.');
       }
 
       const [primaryResult, countResult] = await Promise.all([
-        registryContract.view('primaryOf', [walletAddress]),
-        registryContract.view('namesOfCount', [walletAddress]),
+        activeRegistry.view('primaryOf', [walletAddress]),
+        activeRegistry.view('namesOfCount', [walletAddress]),
       ]);
 
       primaryName = String(primaryResult || '').replace(/^@/, '').toLowerCase();
@@ -424,7 +460,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       // A single-name wallet can still be verified with get(name); multi-name
       // wallets need the finalized height to replay ownership events.
       try {
-        const heads = await readFinalizedHeads(client);
+        const heads = await readFinalizedHeads(activeClient, activeRpcUrl);
         finalizedBlock = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
         if (!Number.isSafeInteger(finalizedBlock) || finalizedBlock < NAMES_HISTORY_START_BLOCK) finalizedBlock = 0;
       } catch {
@@ -447,6 +483,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         loading: false,
         ownershipVerified: true,
         ownershipCountRead: true,
+        ownershipSyncing: false,
         ownershipError: '',
         finalizedBlock,
         namesSyncedBlock: finalizedBlock,
@@ -455,15 +492,19 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         ownedNames,
       }));
     } catch (e) {
+      const message = e?.message || 'Unable to read the native name registry.';
       setChainAnalytics((current) => ({
         ...current,
         loading: false,
-        ownershipVerified: false,
-        ownershipCountRead: countRead,
-        ownershipError: e?.message || 'Unable to read the native name registry.',
-        finalizedBlock,
-        primaryName,
-        ownedCount,
+        ownershipSyncing: false,
+        ownershipVerified: current.ownershipVerified,
+        ownershipCountRead: current.ownershipCountRead || countRead,
+        ownershipError: current.ownershipVerified
+          ? 'Refresh failed; showing your last verified collection. ' + message
+          : message,
+        finalizedBlock: current.ownershipVerified ? current.finalizedBlock : finalizedBlock,
+        primaryName: current.ownershipVerified ? current.primaryName : primaryName,
+        ownedCount: current.ownershipCountRead ? current.ownedCount : (countRead ? ownedCount : 0),
       }));
     }
 
@@ -478,7 +519,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         throw new Error('Finalized marketplace activity is not available yet.');
       }
       const recentFromBlock = Math.max(NAMES_HISTORY_START_BLOCK, finalizedBlock - 5000);
-      const marketplaceLogs = await readFinalizedLogs(client, MARKETPLACE_ADDRESS, recentFromBlock, finalizedBlock);
+      const marketplaceLogs = await readFinalizedLogs(activeClient, MARKETPLACE_ADDRESS, recentFromBlock, finalizedBlock, activeRpcUrl);
       const sales = marketplaceLogs.map((log) => {
         const p = decodeLogPayload(log);
         if (!(p.name && p.seller && p.buyer && (p.priceWei || p.amountWei))) return null;
@@ -511,7 +552,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         feedError: e?.message || 'Recent marketplace activity is temporarily unavailable.',
       }));
     }
-  }, [client, registryContract, walletAddress]);
+  }, [walletAddress, rpcUrl]);
 
   useEffect(() => { loadChainAnalytics(); }, [loadChainAnalytics]);
 
@@ -730,9 +771,9 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         </section>
 
         <section className="nm-market-overview" aria-label="Marketplace trading statistics">
-          <article className="nm-market-stat"><span className="nm-market-stat-icon">₳</span><div><small>TOTAL TRADED VOLUME</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.error ? '—' : fromWei(totalVolumeWei.toString())} <em>ASE</em></strong><span>Completed sales only</span></div></article>
-          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-violet">↗</span><div><small>COMPLETED TRADES</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.error ? '—' : chainAnalytics.sales.length}</strong><span>Finalized on-chain sales</span></div></article>
-          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-green">◈</span><div><small>AVERAGE SALE</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.error ? '—' : fromWei(averageSaleWei)} <em>ASE</em></strong><span>Across completed trades</span></div></article>
+          <article className="nm-market-stat"><span className="nm-market-stat-icon">₳</span><div><small>TOTAL TRADED VOLUME</small><strong>{fromWei(totalVolumeWei.toString())} <em>ASE</em></strong><span>Completed sales only</span></div></article>
+          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-violet">↗</span><div><small>COMPLETED TRADES</small><strong>{chainAnalytics.sales.length}</strong><span>Finalized on-chain sales</span></div></article>
+          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-green">◈</span><div><small>AVERAGE SALE</small><strong>{fromWei(averageSaleWei)} <em>ASE</em></strong><span>Across completed trades</span></div></article>
           <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-blue">◎</span><div><small>ACTIVE LISTINGS</small><strong>{listings.length}</strong><span>Currently available</span></div></article>
         </section>
 
@@ -780,7 +821,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
           </section>
 
           <section className="nm-recent-trades">
-            <div className="nm-panel-heading"><div><div className="nm-kicker">ON-CHAIN FEED</div><h3>Recent marketplace activity</h3></div><button type="button" className="nm-feed-refresh" onClick={loadChainAnalytics} disabled={chainAnalytics.loading}>{chainAnalytics.loading ? 'Syncing…' : 'Refresh feed'}</button></div>
+            <div className="nm-panel-heading"><div><div className="nm-kicker">ON-CHAIN FEED</div><h3>Recent marketplace activity</h3></div><button type="button" className="nm-feed-refresh" onClick={loadChainAnalytics} disabled={chainAnalytics.feedLoading}>{chainAnalytics.feedLoading ? 'Syncing…' : 'Refresh feed'}</button></div>
             {chainAnalytics.activity.length ? <div className="nm-trade-feed">{chainAnalytics.activity.slice(0, 5).map((item, index) => (
               <div className="nm-trade-feed-row" key={(item.txHash || item.name + item.blockNumber + item.event) + index}>
                 <span className={'nm-feed-mark ' + (item.event === 'NameSold' || item.event === 'OfferAccepted' ? 'is-sale' : '')}>{item.event === 'NameSold' || item.event === 'OfferAccepted' ? '↗' : item.event === 'OfferMade' ? '◇' : '＋'}</span>
@@ -916,13 +957,13 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
               <span className="nm-wallet-live"><i /> CONNECTED</span>
             </section>
             <div className="nm-stat-grid nm-profile-stats">
-              <article className="nm-stat-card"><span className="nm-stat-icon">＠</span><small>NAMES YOU OWN</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.ownershipCountRead ? chainAnalytics.ownedCount : '—'}</strong></article>
+              <article className="nm-stat-card"><span className="nm-stat-icon">＠</span><small>NAMES YOU OWN</small><strong>{chainAnalytics.ownershipCountRead ? chainAnalytics.ownedCount : 0}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-violet">◇</span><small>BIDS MADE</small><strong>{myOffers.filter((x) => x.direction === 'outgoing').length}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-blue">⇄</span><small>BIDS RECEIVED</small><strong>{myOffers.filter((x) => x.direction === 'incoming').length}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-green">↗</span><small>COMPLETED TRADES</small><strong>{chainAnalytics.sales.filter((x) => normalizeAddress(x.buyer) === normalizeAddress(walletAddress) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).length}</strong></article>
             </div>
             <section className="nm-activity-panel">
-              <div className="nm-panel-heading"><div><div className="nm-kicker">NATIVE REGISTRY</div><h3>Your on-chain name identity</h3></div><div className="nm-owned-heading-actions"><span>{chainAnalytics.ownershipCountRead ? chainAnalytics.ownedCount : '—'} OWNED</span><button type="button" className="nm-feed-refresh" onClick={loadChainAnalytics} disabled={chainAnalytics.loading || chainAnalytics.feedLoading}>{chainAnalytics.loading ? 'Syncing…' : 'Sync names'}</button></div></div>
+              <div className="nm-panel-heading"><div><div className="nm-kicker">NATIVE REGISTRY</div><h3>Your on-chain name identity</h3></div><div className="nm-owned-heading-actions"><span>{chainAnalytics.ownershipCountRead ? chainAnalytics.ownedCount : 0} OWNED</span><button type="button" className="nm-feed-refresh" onClick={loadChainAnalytics} disabled={chainAnalytics.ownershipSyncing}>{chainAnalytics.ownershipSyncing ? 'Syncing…' : 'Sync names'}</button></div></div>
               {chainAnalytics.ownershipVerified && chainAnalytics.ownedNames.length > 0 ? <div className="nm-owned-name-grid">{chainAnalytics.ownedNames.map((ownedName) => {
                 const variant = [...ownedName].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 4;
                 const isPrimary = ownedName === chainAnalytics.primaryName;
@@ -940,7 +981,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
                   <div className="nm-owned-name-card-foot"><span>ON-CHAIN ASSET</span><span>↗</span></div>
                 </article>;
               })}</div> : <div className="nm-inline-empty">{chainAnalytics.loading ? 'Checking the Asentum registry and syncing every name owned by this wallet…' : chainAnalytics.ownershipVerified && chainAnalytics.ownedCount === 0 ? 'This wallet has no registered Asentum names yet.' : chainAnalytics.ownershipError || 'Unable to verify the complete name collection right now.'}</div>}
-              {chainAnalytics.ownershipError && <div className="nm-analytics-warning">{chainAnalytics.ownershipError}</div>}
+              {chainAnalytics.ownershipError && chainAnalytics.ownedNames.length > 0 && <div className="nm-analytics-warning">{chainAnalytics.ownershipError}</div>}
               {chainAnalytics.ownershipVerified && chainAnalytics.namesSyncedBlock > 0 && <div className="nm-analytics-warning">Ownership verified against the registry · synced through finalized block {chainAnalytics.namesSyncedBlock.toLocaleString()}</div>}
             </section>
             <section className="nm-activity-panel">
