@@ -556,8 +556,9 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
                     <span className="nm-verified-label"><i>✓</i> VERIFIED REGISTRATION</span>
                     <span className="nm-listing-id">#{item.id}</span>
                   </div>
-                  <div className="nm-name-art">
+                  <div className={`nm-name-art nm-name-art-v${[...String(item.name || '')].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 4}`}>
                     <div className="nm-name-orbit nm-orbit-one" /><div className="nm-name-orbit nm-orbit-two" />
+                    <img src="/ase-play-names-emblem.jpg" alt="" />
                     <span className="nm-name-at">@</span>
                     <strong>{item.name}</strong>
                     <small>ASENTUM NATIVE NAME</small>
