@@ -529,7 +529,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
                 <strong className="nm-feed-amount">{fromWei(item.amountWei)} <small>ASE</small></strong>
                 {item.txHash && <a className="nm-feed-link" href={'https://explorer.asentum.com/tx/' + encodeURIComponent(item.txHash)} target="_blank" rel="noreferrer">View</a>}
               </div>
-            ))}</div> : <div className="nm-inline-empty">{chainAnalytics.loading ? 'Loading recent marketplace events…' : chainAnalytics.error ? 'Activity feed is temporarily unavailable.' : 'No marketplace trades or offers recorded yet.'}</div>}
+            ))}</div> : <div className="nm-inline-empty">{chainAnalytics.feedLoading ? 'Loading recent marketplace events…' : chainAnalytics.feedError ? 'Activity feed is temporarily unavailable.' : 'No recent marketplace activity in the latest 5,000 finalized blocks.'}</div>}
             {chainAnalytics.feedError && <div className="nm-analytics-warning">{chainAnalytics.feedError}</div>}
           </section>
 
