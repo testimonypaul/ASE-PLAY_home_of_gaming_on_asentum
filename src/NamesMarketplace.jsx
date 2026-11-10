@@ -922,7 +922,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-green">↗</span><small>COMPLETED TRADES</small><strong>{chainAnalytics.sales.filter((x) => normalizeAddress(x.buyer) === normalizeAddress(walletAddress) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).length}</strong></article>
             </div>
             <section className="nm-activity-panel">
-              <div className="nm-panel-heading"><div><div className="nm-kicker">NATIVE REGISTRY</div><h3>Your on-chain name identity</h3></div><span>{chainAnalytics.ownershipVerified ? chainAnalytics.ownedCount : '—'} OWNED</span></div>
+              <div className="nm-panel-heading"><div><div className="nm-kicker">NATIVE REGISTRY</div><h3>Your on-chain name identity</h3></div><div className="nm-owned-heading-actions"><span>{chainAnalytics.ownershipCountRead ? chainAnalytics.ownedCount : '—'} OWNED</span><button type="button" className="nm-feed-refresh" onClick={loadChainAnalytics} disabled={chainAnalytics.loading || chainAnalytics.feedLoading}>{chainAnalytics.loading ? 'Syncing…' : 'Sync names'}</button></div></div>
               {chainAnalytics.ownershipVerified && chainAnalytics.ownedNames.length > 0 ? <div className="nm-owned-name-grid">{chainAnalytics.ownedNames.map((ownedName) => {
                 const variant = [...ownedName].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 4;
                 const isPrimary = ownedName === chainAnalytics.primaryName;
