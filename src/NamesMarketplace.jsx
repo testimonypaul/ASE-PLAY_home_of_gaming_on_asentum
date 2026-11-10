@@ -366,14 +366,19 @@ async function syncOwnedNameCollection(client, registryContract, walletAddress, 
   const freshLogs = fromBlock <= finalizedBlock
     ? await readRegistryOwnershipLogs(client, fromBlock, finalizedBlock, rpcUrl)
     : [];
-  const allLogs = mergeRegistryHistory(history.logs, freshLogs);
-  const nextHistory = { lastScannedBlock: finalizedBlock, logs: allLogs };
-  writeSharedRegistryHistory(nextHistory);
-
+  let allLogs = mergeRegistryHistory(history.logs, freshLogs);
   let names = applyRegistryOwnershipLogs([], allLogs, walletAddress);
   const matchesRegistry = (items) => (
     items.length === ownedCount && (!primaryName || items.includes(primaryName))
   );
+
+  // If an existing shared cursor missed any historical event, do one verified
+  // rebuild from activation before declaring the collection incomplete.
+  if (!matchesRegistry(names) && history.lastScannedBlock >= NAMES_HISTORY_START_BLOCK) {
+    const completeHistory = await readRegistryOwnershipLogs(client, NAMES_HISTORY_START_BLOCK, finalizedBlock, rpcUrl);
+    allLogs = mergeRegistryHistory([], completeHistory);
+    names = applyRegistryOwnershipLogs([], allLogs, walletAddress);
+  }
 
   if (!matchesRegistry(names)) {
     throw new Error(
@@ -382,6 +387,7 @@ async function syncOwnedNameCollection(client, registryContract, walletAddress, 
     );
   }
 
+  writeSharedRegistryHistory({ lastScannedBlock: finalizedBlock, logs: allLogs });
   writeOwnershipCache(walletAddress, names, finalizedBlock);
   return names;
 }
@@ -396,11 +402,11 @@ function blockOrder(log) {
 // The marketplace contract was deployed at this block. Starting here avoids
 // scanning unrelated registry history and keeps the public RPC workload small.
 const MARKETPLACE_HISTORY_START_BLOCK = 1269756;
-const MARKETPLACE_HISTORY_CACHE_VERSION = 2;
+const MARKETPLACE_HISTORY_CACHE_VERSION = 3;
 const MARKETPLACE_POLL_INTERVAL_MS = 30000;
 
 function marketplaceHistoryStorageKey() {
-  return 'aseplay:names-marketplace:history:v2:' + normalizeAddress(MARKETPLACE_ADDRESS);
+  return 'aseplay:names-marketplace:history:v3:' + normalizeAddress(MARKETPLACE_ADDRESS);
 }
 
 function readMarketplaceHistoryCache() {
