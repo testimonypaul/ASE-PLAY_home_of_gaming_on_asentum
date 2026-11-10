@@ -302,6 +302,39 @@ async function readRegistryOwnershipLogs(client, fromBlock, toBlock, rpcUrl) {
   return logs.sort((a, b) => blockOrder(a) - blockOrder(b));
 }
 
+const SHARED_REGISTRY_HISTORY_KEY = 'aseplay:native-name-ownership:registry:v1';
+function readSharedRegistryHistory() {
+  try {
+    const raw = window.localStorage.getItem(SHARED_REGISTRY_HISTORY_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw);
+    const cursor = Number(value?.lastScannedBlock);
+    if (value?.version !== 1 || !Array.isArray(value.logs) ||
+        !Number.isSafeInteger(cursor) || cursor < NAMES_HISTORY_START_BLOCK - 1) return null;
+    return { lastScannedBlock: cursor, logs: value.logs };
+  } catch { return null; }
+}
+function writeSharedRegistryHistory(value) {
+  try {
+    window.localStorage.setItem(SHARED_REGISTRY_HISTORY_KEY, JSON.stringify({
+      version: 1,
+      lastScannedBlock: value.lastScannedBlock,
+      logs: value.logs,
+    }));
+  } catch {
+    // A storage quota failure only affects caching; the live sync still succeeds.
+  }
+}
+function mergeRegistryHistory(previous, incoming) {
+  const byKey = new Map();
+  for (const log of [...previous, ...incoming]) {
+    const key = String(log?.transactionHash || log?.txHash || '') + ':' +
+      String(log?.logIndex ?? log?.index ?? '') + ':' + String(log?.topics?.[0] || '');
+    byKey.set(key, log);
+  }
+  return [...byKey.values()].sort((a, b) => blockOrder(a) - blockOrder(b));
+}
+
 async function syncOwnedNameCollection(client, registryContract, walletAddress, ownedCount, primaryName, finalizedBlock, rpcUrl) {
   const wallet = normalizeAddress(walletAddress);
   if (!wallet) throw new Error('Connect an Asentum wallet to sync owned names.');
@@ -321,29 +354,30 @@ async function syncOwnedNameCollection(client, registryContract, walletAddress, 
     return [primaryName];
   }
 
-  const cache = readOwnershipCache(walletAddress);
-  const cacheIsCurrent = cache && cache.lastScannedBlock <= finalizedBlock;
-  let names = cacheIsCurrent ? cache.names : [];
-  const fromBlock = cacheIsCurrent ? cache.lastScannedBlock + 1 : NAMES_HISTORY_START_BLOCK;
-  const logs = fromBlock <= finalizedBlock
+  // The registry exposes namesOfCount(), but no namesOf() collection view.
+  // Build one shared, incremental ownership-event index for every wallet in this browser.
+  // This avoids rescanning the entire registry history separately for each connected wallet.
+  let history = readSharedRegistryHistory();
+  if (!history || history.lastScannedBlock > finalizedBlock) {
+    history = { lastScannedBlock: NAMES_HISTORY_START_BLOCK - 1, logs: [] };
+  }
+  const fromBlock = Math.max(NAMES_HISTORY_START_BLOCK, history.lastScannedBlock + 1);
+  const freshLogs = fromBlock <= finalizedBlock
     ? await readRegistryOwnershipLogs(client, fromBlock, finalizedBlock, rpcUrl)
     : [];
-  names = applyRegistryOwnershipLogs(names, logs, walletAddress);
+  const allLogs = mergeRegistryHistory(history.logs, freshLogs);
+  const nextHistory = { lastScannedBlock: finalizedBlock, logs: allLogs };
+  writeSharedRegistryHistory(nextHistory);
 
+  let names = applyRegistryOwnershipLogs([], allLogs, walletAddress);
   const matchesRegistry = (items) => (
     items.length === ownedCount && (!primaryName || items.includes(primaryName))
   );
 
-  // If the incremental cache is stale or incomplete, rebuild once from activation.
-  if (!matchesRegistry(names) && cacheIsCurrent) {
-    const completeHistory = await readRegistryOwnershipLogs(client, NAMES_HISTORY_START_BLOCK, finalizedBlock, rpcUrl);
-    names = applyRegistryOwnershipLogs([], completeHistory, walletAddress);
-  }
-
   if (!matchesRegistry(names)) {
     throw new Error(
-      'Asentum confirms ' + ownedCount + ' name(s) for this wallet, but the registry ownership history resolved ' +
-      names.length + '. The marketplace will not display an incomplete collection. Please retry the sync.',
+      'Asentum confirms ' + ownedCount + ' name(s) for this wallet, but the shared registry event index resolved ' +
+      names.length + '. No partial collection was displayed. Retry the sync after the registry index refreshes.',
     );
   }
 
@@ -434,6 +468,8 @@ function mergeMarketplaceRecords(previous, incoming) {
 }
 
 const MARKETPLACE_EVENT_TOPICS = Object.freeze({
+  // Event topics are BLAKE3 hashes of the event names on Asentum.
+  NameSold: '0x5ac06b4a31b94837fa3f7f27cd716c81b8eb4181373e1549e1276627de471c0b',
   OfferAccepted: '0xdc7907aa2832d763dca3127b780170a6ac8c8b009799d59206f2df06bdf34631',
 });
 const MARKETPLACE_TOPIC_EVENTS = Object.fromEntries(
