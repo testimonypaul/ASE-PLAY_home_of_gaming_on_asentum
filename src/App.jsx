@@ -1,7 +1,8 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AsentumProvider, ConnectButton, useAsentum, useBalance, useContract, useWallet } from '@asentum/connect';
+import { AsentumProvider, ConnectButton, useAsentum, useBalance, useContract, useWallet, useRpc, ase1ToHex } from '@asentum/connect';
 import { AseVaultWalletProvider, WalletChooser, shortAddress, useAseVault } from './aseVault.jsx';
 import './aseplay-cyber.css';
+import NamesMarketplace from './NamesMarketplace.jsx';
 
 const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
@@ -10,9 +11,11 @@ const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 // Set VITE_ASEBET_CONTRACT_ADDRESS to the contract you deployed from contracts/ase-flip.js.
 const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || '').trim();
 const WORMHOLE_CONTRACT_ADDRESS = 'ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805';
+const NAMES_MARKETPLACE_CONTRACT_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || 'ase10d2gjp9kyme40ynfsesm9xwpntnjs42m3zzfuk').trim(); // testnet Names Marketplace deployment
+const NAME_REGISTRY_CONTRACT_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
 const DAILY_REWARD_WINS_URL = String(import.meta.env.VITE_DAILY_REWARD_API_URL || '').trim();
 const EXPLORER_BASE = 'https://explorer.asentum.com';
-const ASENTUM_RPC_URL = String(import.meta.env.VITE_ASENTUM_RPC_URL || 'https://testnet.asentum.com').trim().replace(/\/+$/, '');
+const ASENTUM_RPC_URL = String(import.meta.env.VITE_ASENTUM_RPC_URL || 'https://explorer.asentum.com').trim().replace(/\/+$/, '');
 const WEI_PER_ASE = 10n ** 18n;
 const PENDING_STORAGE_KEY = 'aseflip:v3:pending-round';
 const STATS_STORAGE_KEY = 'aseflip:v3:player-stats';
@@ -260,6 +263,9 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
           <button type="button" title="All games" className={`asecasino-nav-item ${page === 'casino' ? 'is-active' : ''}`} onClick={() => onNavigate('casino')}>
             <span aria-hidden="true">▦</span><span>All games</span>
           </button>
+          <button type="button" title="Names Marketplace" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={() => onNavigate('names')}>
+            <span aria-hidden="true">＠</span><span>Names Marketplace</span>
+          </button>
         </div>
         <div className="asecasino-sidebar-caption">DOCUMENTATION</div>
         <div className="asecasino-nav-group">
@@ -485,15 +491,23 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
 
 function AsePlayApp() {
   const client = useAsentum();
+  const { rpc: activeRpcUrl } = useRpc();
   const clientRef = useRef(client);
   clientRef.current = client;
   const asentumContract = useContract(CONTRACT_ADDRESS);
   const wormholeAsentumContract = useContract(WORMHOLE_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
+  const namesMarketplaceAsentumContract = useContract(NAMES_MARKETPLACE_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
+  const nameRegistryAsentumContract = useContract(NAME_REGISTRY_CONTRACT_ADDRESS);
   const asentumWallet = useWallet();
   const vault = useAseVault();
   const vaultActive = Boolean(vault.address);
   const connected = vaultActive || asentumWallet.connected;
   const address = vaultActive ? vault.address : asentumWallet.address;
+  const marketplaceWalletAddress = useMemo(() => {
+    const raw = String(address || '').trim();
+    const normalized = raw.toLowerCase().startsWith('ase1') ? ase1ToHex(raw) : raw;
+    return String(normalized || '').toLowerCase();
+  }, [address]);
   const walletNativeAddress = vaultActive ? vault.address : (asentumWallet.ase1Address || '');
   const [chooserOpen, setChooserOpen] = useState(false);
   const openConnect = () => setChooserOpen(true);
@@ -512,6 +526,19 @@ function AsePlayApp() {
       ? vault.call(WORMHOLE_CONTRACT_ADDRESS, method, args, value)
       : wormholeAsentumContract.call(method, args, value),
   }), [vaultActive, wormholeAsentumContract, vault.call]);
+
+  const namesMarketplaceContract = useMemo(() => ({
+    call: (method, args = [], value = '0') => vaultActive
+      ? vault.call(NAMES_MARKETPLACE_CONTRACT_ADDRESS, method, args, value)
+      : namesMarketplaceAsentumContract.call(method, args, value),
+  }), [vaultActive, namesMarketplaceAsentumContract, vault.call]);
+
+  const nameRegistryContract = useMemo(() => ({
+    view: (method, args = []) => nameRegistryAsentumContract.view(method, args),
+    call: (method, args = [], value = '0') => vaultActive
+      ? vault.call(NAME_REGISTRY_CONTRACT_ADDRESS, method, args, value)
+      : nameRegistryAsentumContract.call(method, args, value, { gasLimit: 300000 }),
+  }), [vaultActive, nameRegistryAsentumContract, vault.call]);
 
   const waitForWormholeReceipt = useCallback(async (txHash, timeoutMs = 60000) => {
     const receipt = await clientRef.current.waitReceipt(txHash, timeoutMs);
@@ -1245,7 +1272,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       onMouseMove={handleMouseMove}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`aseflip-app relative ${neonTheme ? 'aseflip-neon' : ''} ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col justify-between overflow-x-clip selection:bg-indigo-500 selection:text-white`}
+      className={`aseflip-app relative ${neonTheme ? 'aseflip-neon' : ''} ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col ${activePage === 'names' ? 'justify-start' : 'justify-between'} overflow-x-clip selection:bg-indigo-500 selection:text-white`}
     >
       {showConfetti && <div className="aseflip-confetti pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden="true">{Array.from({ length: 42 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 9) * 0.08}s`, animationDuration: `${1.6 + (i % 8) * 0.14}s` }}>✦</span>)}</div>}
       {dailyRewardQueue.length > 0 && !dailyRewardMinimized && (
@@ -1550,7 +1577,9 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>}
       </header>
 
-      {activePage === 'wormhole' ? (
+      {activePage === 'names' ? (
+        <NamesMarketplace client={client} marketplaceContract={namesMarketplaceContract} registryContract={nameRegistryContract} connected={connected} walletAddress={marketplaceWalletAddress} walletDisplayAddress={walletNativeAddress || address} rpcUrl={activeRpcUrl} openConnect={openConnect} />
+      ) : activePage === 'wormhole' ? (
         <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 items-stretch justify-center p-2 sm:p-4">
           <Suspense fallback={<div className="flex min-h-[60vh] w-full items-center justify-center rounded-2xl border border-cyan-400/20 bg-[#08131e] text-sm font-bold text-cyan-100">Loading Wormhole City…</div>}>
             <WormholeCity onExit={() => navigateTo('lobby')} contract={wormholeContract} contractAddress={WORMHOLE_CONTRACT_ADDRESS} walletConnected={connected} walletAddress={address} walletNativeAddress={walletNativeAddress} openConnect={openConnect} waitForReceipt={waitForWormholeReceipt} refreshBalance={refresh} />
