@@ -271,7 +271,7 @@
   .nm-trust-item strong { font-size: 10px; }
   .nm-trust-item small { font-size: 8px; }
   .nm-tabs { align-items: stretch; flex-direction: column; }
-  .nm-tab-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nm-tab-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .nm-tab { justify-content: center; padding: 0 7px; font-size: 10px; }
   .nm-wallet-state { justify-content: center; }
   .nm-section-head, .nm-activity-header { align-items: flex-start; }
@@ -367,3 +367,6 @@
  .nm-feed-amount { font-size:10px; }
 }
 @media (prefers-reduced-motion: reduce) { .nm-marquee-track { animation:none; } }
+
+.nm-profile-stats { grid-template-columns:repeat(4,minmax(0,1fr)); }
+@media (max-width:900px) { .nm-profile-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
