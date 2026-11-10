@@ -16,11 +16,17 @@ const EXCLUSIVE_PREVIEW_SALES = [
   { name: 'asentum', amountWei: (800n * WEI).toString(), buyer: '0x5a31...bb19', seller: '0x19e2...a640', event: 'NameSold', blockNumber: 1204392, preview: true },
 ];
 function decodeLogPayload(log) {
-  let value = log?.args ?? log?.data ?? log?.payload ?? log?.returnValue ?? {};
-  if (typeof value === 'string') {
-    try { value = JSON.parse(value); } catch { return {}; }
+  for (const candidate of [log?.payload, log?.args, log?.data, log?.returnValue]) {
+    if (typeof candidate === 'string') {
+      try {
+        const parsed = JSON.parse(candidate);
+        if (parsed && typeof parsed === 'object' && Object.keys(parsed).length) return parsed;
+      } catch { /* Try the next known payload field. */ }
+    } else if (candidate && typeof candidate === 'object' && Object.keys(candidate).length) {
+      return candidate;
+    }
   }
-  return value && typeof value === 'object' ? value : {};
+  return {};
 }
 function normalizeChainLog(log, event) {
   return { ...log, event, payload: decodeLogPayload(log) };
@@ -75,7 +81,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   const [listings, setListings] = useState([]);
   const [myOffers, setMyOffers] = useState([]);
   const [myListings, setMyListings] = useState([]);
-  const [chainAnalytics, setChainAnalytics] = useState({ loading: true, error: '', finalizedBlock: 0, sales: [], activity: [], ownedNames: [] });
+  const [chainAnalytics, setChainAnalytics] = useState({ loading: true, error: '', ownershipVerified: false, finalizedBlock: 0, sales: [], activity: [], ownedNames: [] });
   const showcasePreview = useMemo(() => {
     try { return new URLSearchParams(window.location.search).get('showcasePreview') === '1'; }
     catch { return false; }
@@ -189,10 +195,10 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       });
       const ownedNames = [...owners.entries()].filter(([, owner]) => owner === normalizeAddress(walletAddress))
         .map(([ownedName]) => ownedName).sort();
-      setChainAnalytics({ loading: false, error: marketplaceError, finalizedBlock, sales, activity, ownedNames });
+      setChainAnalytics({ loading: false, error: marketplaceError, ownershipVerified: true, finalizedBlock, sales, activity, ownedNames });
     } catch (e) {
       setChainAnalytics((current) => ({
-        ...current, loading: false,
+        ...current, loading: false, ownershipVerified: false,
         error: e?.message || 'Unable to load finalized marketplace activity.',
       }));
     }
@@ -600,13 +606,13 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
               <span className="nm-wallet-live"><i /> CONNECTED</span>
             </section>
             <div className="nm-stat-grid nm-profile-stats">
-              <article className="nm-stat-card"><span className="nm-stat-icon">＠</span><small>NAMES YOU OWN</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.ownedNames.length}</strong></article>
+              <article className="nm-stat-card"><span className="nm-stat-icon">＠</span><small>NAMES YOU OWN</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.ownershipVerified ? chainAnalytics.ownedNames.length : '—'}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-violet">◇</span><small>BIDS MADE</small><strong>{myOffers.filter((x) => x.direction === 'outgoing').length}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-blue">⇄</span><small>BIDS RECEIVED</small><strong>{myOffers.filter((x) => x.direction === 'incoming').length}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-green">↗</span><small>COMPLETED TRADES</small><strong>{chainAnalytics.sales.filter((x) => normalizeAddress(x.buyer) === normalizeAddress(walletAddress) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).length}</strong></article>
             </div>
             <section className="nm-activity-panel">
-              <div className="nm-panel-heading"><div><div className="nm-kicker">NATIVE REGISTRY</div><h3>Names you currently own</h3></div><span>{chainAnalytics.ownedNames.length} OWNED</span></div>
+              <div className="nm-panel-heading"><div><div className="nm-kicker">NATIVE REGISTRY</div><h3>Names you currently own</h3></div><span>{chainAnalytics.ownershipVerified ? chainAnalytics.ownedNames.length : '—'} OWNED</span></div>
               {chainAnalytics.ownedNames.length ? <div className="nm-owned-name-grid">{chainAnalytics.ownedNames.map((ownedName) => {
                 const variant = [...ownedName].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 4;
                 return <article className={`nm-owned-name-card nm-owned-name-v${variant}`} key={ownedName}>
@@ -622,7 +628,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
                   </div>
                   <div className="nm-owned-name-card-foot"><span>ON-CHAIN ASSET</span><span>↗</span></div>
                 </article>;
-              })}</div> : <div className="nm-inline-empty">{chainAnalytics.loading ? 'Replaying finalized name ownership events…' : chainAnalytics.error ? 'Unable to verify current name ownership right now.' : 'No names currently owned by this wallet.'}</div>}
+              })}</div> : <div className="nm-inline-empty">{chainAnalytics.loading ? 'Checking your finalized Asentum name ownership…' : chainAnalytics.ownershipVerified ? 'No names currently owned by this wallet.' : 'Unable to verify current name ownership right now.'}</div>}
               {chainAnalytics.error && <div className="nm-analytics-warning">{chainAnalytics.error}</div>}
             </section>
             <section className="nm-activity-panel">
