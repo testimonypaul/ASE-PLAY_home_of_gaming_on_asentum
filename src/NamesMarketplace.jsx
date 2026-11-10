@@ -456,6 +456,18 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       }
       countRead = true;
 
+      // Show the registry's authoritative count immediately. The history scan
+      // below only fills in the actual names and should not hold the number at 0.
+      setChainAnalytics((current) => ({
+        ...current,
+        loading: false,
+        ownershipCountRead: true,
+        ownershipSyncing: true,
+        ownershipError: '',
+        primaryName,
+        ownedCount,
+      }));
+
       // The count and primary read do not depend on the heads endpoint.
       // A single-name wallet can still be verified with get(name); multi-name
       // wallets need the finalized height to replay ownership events.
