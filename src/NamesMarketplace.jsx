@@ -21,12 +21,52 @@ function decodeLogPayload(log) {
       try {
         const parsed = JSON.parse(candidate);
         if (parsed && typeof parsed === 'object' && Object.keys(parsed).length) return parsed;
-      } catch { /* Try the next known payload field. */ }
+      } catch { /* Try a hex-encoded JSON event payload next. */ }
+      if (/^0x(?:[0-9a-f]{2})+$/i.test(candidate)) {
+        try {
+          const bytes = Uint8Array.from(candidate.slice(2).match(/.{2}/g), (byte) => parseInt(byte, 16));
+          const parsed = JSON.parse(new TextDecoder().decode(bytes).replace(/\0+$/g, '').trim());
+          if (parsed && typeof parsed === 'object') return parsed;
+        } catch { /* Ignore malformed event data. */ }
+      }
     } else if (candidate && typeof candidate === 'object' && Object.keys(candidate).length) {
       return candidate;
     }
   }
   return {};
+}
+function rpcBaseFor(client) {
+  return String(client?.rpc || client?.defaultRpc || 'https://testnet.asentum.com').replace(/\/+$/, '');
+}
+async function readFinalizedHeads(client) {
+  const response = await fetch(rpcBaseFor(client) + '/v3/heads');
+  if (!response.ok) throw new Error(`Asentum heads request failed (HTTP ${response.status}).`);
+  return response.json();
+}
+async function readFinalizedLogs(client, address, fromBlock, toBlock) {
+  const rpc = rpcBaseFor(client);
+  const contract = normalizeAddress(address);
+  const logs = [];
+  const chunkSize = 9000;
+  for (let start = fromBlock; start <= toBlock; start += chunkSize) {
+    const end = Math.min(toBlock, start + chunkSize - 1);
+    const response = await fetch(rpc, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_getLogs',
+        params: [{ address: contract, fromBlock: '0x' + start.toString(16), toBlock: '0x' + end.toString(16) }],
+      }),
+    });
+    if (!response.ok) throw new Error(`Asentum event query failed (HTTP ${response.status}).`);
+    const body = await response.json();
+    if (body?.error) throw new Error(body.error.message || 'Asentum event query failed.');
+    if (!Array.isArray(body?.result)) throw new Error('Asentum returned an invalid event-log response.');
+    logs.push(...body.result);
+  }
+  return logs;
 }
 function normalizeChainLog(log, event) {
   return { ...log, event, payload: decodeLogPayload(log) };
@@ -111,46 +151,47 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   const loadChainAnalytics = useCallback(async () => {
     setChainAnalytics((current) => ({ ...current, loading: true, error: '' }));
     try {
-      // Load the official Asentum SDK lazily so the marketplace's trading UI remains usable
-      // even if the optional analytics module or RPC is temporarily unavailable.
-      const chain = client;
-      if (typeof chain?.getHeads !== 'function' || typeof chain?.getLogs !== 'function') {
-        throw new Error('The connected Asentum client does not expose finalized registry logs. Refresh the app after reconnecting to the Asentum network.');
-      }
-      const heads = await chain.getHeads();
+      // Read finalized chain events directly from the same RPC selected by the Asentum wallet.
+      // This avoids a runtime CDN import and keeps custom RPC selection intact.
+      const heads = await readFinalizedHeads(client);
       const finalizedBlock = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
       if (!Number.isFinite(finalizedBlock) || finalizedBlock < NAMES_HISTORY_START_BLOCK) {
         throw new Error('The finalized Asentum history is not available yet.');
       }
-      const readLogs = (address, event) => chain.getLogs({
-        address, event, fromBlock: NAMES_HISTORY_START_BLOCK, toBlock: finalizedBlock,
-      });
-      const [registryResults, marketplaceResults] = await Promise.all([
-        Promise.allSettled([
-          readLogs(NAMES_REGISTRY_ADDRESS, 'Registered'),
-          readLogs(NAMES_REGISTRY_ADDRESS, 'ReservedReleased'),
-          readLogs(NAMES_REGISTRY_ADDRESS, 'Transferred'),
-        ]),
-        Promise.allSettled([
-          readLogs(MARKETPLACE_ADDRESS, 'NameSold'),
-          readLogs(MARKETPLACE_ADDRESS, 'OfferAccepted'),
-          readLogs(MARKETPLACE_ADDRESS, 'OfferMade'),
-          readLogs(MARKETPLACE_ADDRESS, 'NameListed'),
-        ]),
+      const [registryLogs, marketplaceResult] = await Promise.all([
+        readFinalizedLogs(client, NAMES_REGISTRY_ADDRESS, NAMES_HISTORY_START_BLOCK, finalizedBlock),
+        readFinalizedLogs(client, MARKETPLACE_ADDRESS, NAMES_HISTORY_START_BLOCK, finalizedBlock)
+          .then((logs) => ({ logs, error: '' }))
+          .catch((e) => ({ logs: [], error: 'Registry ownership is verified, but some marketplace activity feeds are temporarily unavailable.' })),
       ]);
-      const registryFailure = registryResults.find((result) => result.status === 'rejected');
-      if (registryFailure) throw registryFailure.reason;
-      const [registeredLogs, releasedLogs, transferredLogs] = registryResults.map((result) => result.value);
-      const [soldResult, acceptedResult, offerResult, listedResult] = marketplaceResults;
-      const soldLogs = soldResult.status === 'fulfilled' ? soldResult.value : [];
-      const acceptedLogs = acceptedResult.status === 'fulfilled' ? acceptedResult.value : [];
-      const offerLogs = offerResult.status === 'fulfilled' ? offerResult.value : [];
-      const listedLogs = listedResult.status === 'fulfilled' ? listedResult.value : [];
-      const marketplaceError = marketplaceResults.some((result) => result.status === 'rejected')
-        ? 'Registry ownership is verified, but some marketplace activity feeds are temporarily unavailable.' : '';
+      // Registry event payloads are JSON. Their fields identify the three ownership
+      // changes we care about: Registered(owner), Transferred(from/to), ReservedReleased(to).
+      const registeredLogs = registryLogs.filter((log) => {
+        const p = decodeLogPayload(log); return Boolean(p.name && p.owner);
+      });
+      const transferredLogs = registryLogs.filter((log) => {
+        const p = decodeLogPayload(log); return Boolean(p.name && p.from && p.to);
+      });
+      const releasedLogs = registryLogs.filter((log) => {
+        const p = decodeLogPayload(log); return Boolean(p.name && p.to && !p.from && !p.owner);
+      });
+      const marketplaceLogs = marketplaceResult.logs;
+      const soldLogs = marketplaceLogs.filter((log) => {
+        const p = decodeLogPayload(log); return Boolean(p.name && p.seller && p.buyer && p.priceWei && !p.offerId);
+      });
+      const acceptedLogs = marketplaceLogs.filter((log) => {
+        const p = decodeLogPayload(log); return Boolean(p.name && p.seller && p.buyer && p.priceWei && p.offerId);
+      });
+      const offerLogs = marketplaceLogs.filter((log) => {
+        const p = decodeLogPayload(log); return Boolean(p.name && p.seller && p.buyer && p.amountWei);
+      });
+      const listedLogs = marketplaceLogs.filter((log) => {
+        const p = decodeLogPayload(log); return Boolean(p.name && p.seller && p.priceWei && !p.buyer);
+      });
+      const marketplaceError = marketplaceResult.error;
       const sales = [
-        ...(Array.isArray(soldLogs) ? soldLogs : []).map((log) => normalizeChainLog(log, 'NameSold')),
-        ...(Array.isArray(acceptedLogs) ? acceptedLogs : []).map((log) => normalizeChainLog(log, 'OfferAccepted')),
+        ...soldLogs.map((log) => normalizeChainLog(log, 'NameSold')),
+        ...acceptedLogs.map((log) => normalizeChainLog(log, 'OfferAccepted')),
       ].map((log) => {
         const p = log.payload;
         return {
@@ -164,8 +205,8 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         .sort((a, b) => blockOrder(b) - blockOrder(a));
       const activity = [
         ...sales,
-        ...(Array.isArray(offerLogs) ? offerLogs : []).map((log) => normalizeChainLog(log, 'OfferMade')),
-        ...(Array.isArray(listedLogs) ? listedLogs : []).map((log) => normalizeChainLog(log, 'NameListed')),
+        ...offerLogs.map((log) => normalizeChainLog(log, 'OfferMade')),
+        ...listedLogs.map((log) => normalizeChainLog(log, 'NameListed')),
       ].map((log) => {
         const p = log.payload || {};
         return {
