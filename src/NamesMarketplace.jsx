@@ -23,14 +23,10 @@ function decodeLogPayload(log) {
   return value && typeof value === 'object' ? value : {};
 }
 function normalizeChainLog(log, event) {
-  return { ...log, event: log?.event || log?.eventName || event, payload: decodeLogPayload(log) };
+  return { ...log, event, payload: decodeLogPayload(log) };
 }
 function blockOrder(log) {
   return Number(log?.blockNumber ?? log?.block ?? log?.height ?? 0) * 100000 + Number(log?.logIndex ?? log?.index ?? 0);
-}
-function shortAddress(value) {
-  const raw = String(value || '');
-  return raw.length > 15 ? raw.slice(0, 8) + '…' + raw.slice(-5) : raw || 'Unknown wallet';
 }
 
 function toWei(value) {
@@ -332,7 +328,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       await waitFor(tx);
       setNotice(method === 'acceptOffer' ? `Offer accepted for @${offer.name}.` : method === 'rejectOffer' ? 'Offer rejected.' : 'Offer cancelled and ASE returned.');
       await loadListings();
-      if (tab === 'my') {
+      if (tab === 'my' || tab === 'profile') {
         const [mine, own] = await Promise.all([
           client.view(MARKETPLACE_ADDRESS, 'getMyOffers', [walletAddress]),
           client.view(MARKETPLACE_ADDRESS, 'getMyListings', [walletAddress]),
@@ -400,9 +396,9 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         </section>
 
         <section className="nm-market-overview" aria-label="Marketplace trading statistics">
-          <article className="nm-market-stat"><span className="nm-market-stat-icon">₳</span><div><small>TOTAL TRADED VOLUME</small><strong>{fromWei(totalVolumeWei.toString())} <em>ASE</em></strong><span>Completed sales only</span></div></article>
-          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-violet">↗</span><div><small>COMPLETED TRADES</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.sales.length}</strong><span>Finalized on-chain sales</span></div></article>
-          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-green">◈</span><div><small>AVERAGE SALE</small><strong>{fromWei(averageSaleWei)} <em>ASE</em></strong><span>Across completed trades</span></div></article>
+          <article className="nm-market-stat"><span className="nm-market-stat-icon">₳</span><div><small>TOTAL TRADED VOLUME</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.error ? '—' : fromWei(totalVolumeWei.toString())} <em>ASE</em></strong><span>Completed sales only</span></div></article>
+          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-violet">↗</span><div><small>COMPLETED TRADES</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.error ? '—' : chainAnalytics.sales.length}</strong><span>Finalized on-chain sales</span></div></article>
+          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-green">◈</span><div><small>AVERAGE SALE</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.error ? '—' : fromWei(averageSaleWei)} <em>ASE</em></strong><span>Across completed trades</span></div></article>
           <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-blue">◎</span><div><small>ACTIVE LISTINGS</small><strong>{listings.length}</strong><span>Currently available</span></div></article>
         </section>
 
@@ -445,7 +441,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
                   </article>
                 ))}
               </div>
-            </div> : <div className="nm-exclusive-empty">{chainAnalytics.loading ? 'Checking finalized sales…' : 'No completed 500+ ASE sales yet. This showcase only fills when a qualifying trade is confirmed.'}</div>}
+            </div> : <div className="nm-exclusive-empty">{chainAnalytics.loading ? 'Checking finalized sales…' : chainAnalytics.error ? 'Unable to verify completed sales right now. The showcase will return when chain data is available.' : 'No completed 500+ ASE sales yet. This showcase only fills when a qualifying trade is confirmed.'}</div>}
             {showcasePreview && exclusiveSales.length === 0 && <span className="nm-preview-note">PREVIEW MODE · SAMPLE CARDS ONLY · NOT LIVE DATA</span>}
           </section>
 
@@ -591,7 +587,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
             </div>
             <section className="nm-activity-panel">
               <div className="nm-panel-heading"><div><div className="nm-kicker">NATIVE REGISTRY</div><h3>Names you currently own</h3></div><span>{chainAnalytics.ownedNames.length} OWNED</span></div>
-              {chainAnalytics.ownedNames.length ? <div className="nm-owned-name-grid">{chainAnalytics.ownedNames.map((ownedName) => <span className="nm-owned-name" key={ownedName}>@{ownedName}</span>)}</div> : <div className="nm-inline-empty">{chainAnalytics.loading ? 'Replaying finalized name ownership events…' : 'No names currently owned by this wallet.'}</div>}
+              {chainAnalytics.ownedNames.length ? <div className="nm-owned-name-grid">{chainAnalytics.ownedNames.map((ownedName) => <span className="nm-owned-name" key={ownedName}>@{ownedName}</span>)}</div> : <div className="nm-inline-empty">{chainAnalytics.loading ? 'Replaying finalized name ownership events…' : chainAnalytics.error ? 'Unable to verify current name ownership right now.' : 'No names currently owned by this wallet.'}</div>}
               {chainAnalytics.error && <div className="nm-analytics-warning">{chainAnalytics.error}</div>}
             </section>
             <section className="nm-activity-panel">
