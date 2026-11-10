@@ -143,10 +143,6 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   const [myOffers, setMyOffers] = useState([]);
   const [myListings, setMyListings] = useState([]);
   const [chainAnalytics, setChainAnalytics] = useState({ loading: true, error: '', ownershipVerified: false, finalizedBlock: 0, sales: [], activity: [], ownedNames: [] });
-  const showcasePreview = useMemo(() => {
-    try { return new URLSearchParams(window.location.search).get('showcasePreview') === '1'; }
-    catch { return false; }
-  }, []);
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [offerPrice, setOfferPrice] = useState({});
