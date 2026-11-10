@@ -38,8 +38,20 @@ function decodeLogPayload(log) {
 function rpcBaseFor(client) {
   return String(client?.rpc || client?.defaultRpc || 'https://testnet.asentum.com').replace(/\/+$/, '');
 }
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (error?.name === 'AbortError') throw new Error('Asentum RPC request timed out after 15 seconds. Please retry.');
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 async function readFinalizedHeads(client) {
-  const response = await fetch(rpcBaseFor(client) + '/v3/heads');
+  const response = await fetchWithTimeout(rpcBaseFor(client) + '/v3/heads', {}, 15000);
   if (!response.ok) throw new Error(`Asentum heads request failed (HTTP ${response.status}).`);
   return response.json();
 }
@@ -47,24 +59,33 @@ async function readFinalizedLogs(client, address, fromBlock, toBlock) {
   const rpc = rpcBaseFor(client);
   const contract = normalizeAddress(address);
   const logs = [];
-  // Keep the first request small enough for public RPC gateways. If a gateway
-  // still times out, split only that range and retry its smaller halves.
+  // Scan in parallel 9,000-block ranges (the node splits ranges above 10,000).
+  // Every request has a hard timeout; overloaded ranges are split and retried.
   async function readRange(start, end, depth = 0) {
-    const response = await fetch(rpc, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'eth_getLogs',
-        params: [{ address: contract, fromBlock: '0x' + start.toString(16), toBlock: '0x' + end.toString(16) }],
-      }),
-    });
+    let response;
+    try {
+      response = await fetchWithTimeout(rpc, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'eth_getLogs',
+          params: [{ address: contract, fromBlock: '0x' + start.toString(16), toBlock: '0x' + end.toString(16) }],
+        }),
+      }, 15000);
+    } catch (error) {
+      if (end > start && depth < 8) {
+        const middle = Math.floor((start + end) / 2);
+        await Promise.all([readRange(start, middle, depth + 1), readRange(middle + 1, end, depth + 1)]);
+        return;
+      }
+      throw new Error(`Asentum event query failed for blocks ${start}–${end}: ${error?.message || error}`);
+    }
     if (!response.ok) {
       if ((response.status === 504 || response.status === 502 || response.status === 429) && end > start && depth < 8) {
         const middle = Math.floor((start + end) / 2);
-        await readRange(start, middle, depth + 1);
-        await readRange(middle + 1, end, depth + 1);
+        await Promise.all([readRange(start, middle, depth + 1), readRange(middle + 1, end, depth + 1)]);
         return;
       }
       throw new Error(`Asentum event query failed (HTTP ${response.status}, blocks ${start}–${end}).`);
@@ -74,8 +95,7 @@ async function readFinalizedLogs(client, address, fromBlock, toBlock) {
       const message = String(body.error.message || 'Asentum event query failed.');
       if (/timeout|limit|too many results|range/i.test(message) && end > start && depth < 8) {
         const middle = Math.floor((start + end) / 2);
-        await readRange(start, middle, depth + 1);
-        await readRange(middle + 1, end, depth + 1);
+        await Promise.all([readRange(start, middle, depth + 1), readRange(middle + 1, end, depth + 1)]);
         return;
       }
       throw new Error(message);
@@ -83,10 +103,12 @@ async function readFinalizedLogs(client, address, fromBlock, toBlock) {
     if (!Array.isArray(body?.result)) throw new Error('Asentum returned an invalid event-log response.');
     logs.push(...body.result);
   }
-  const initialChunkSize = 1000;
+  const initialChunkSize = 9000;
+  const ranges = [];
   for (let start = fromBlock; start <= toBlock; start += initialChunkSize) {
-    await readRange(start, Math.min(toBlock, start + initialChunkSize - 1));
+    ranges.push([start, Math.min(toBlock, start + initialChunkSize - 1)]);
   }
+  await Promise.all(ranges.map(([start, end]) => readRange(start, end)));
   return logs;
 }
 function normalizeChainLog(log, event) {
