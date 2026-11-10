@@ -328,7 +328,8 @@ function writeSharedRegistryHistory(value) {
 function mergeRegistryHistory(previous, incoming) {
   const byKey = new Map();
   for (const log of [...previous, ...incoming]) {
-    const key = String(log?.transactionHash || log?.txHash || '') + ':' +
+    const key = String(log?.blockNumber ?? log?.block ?? '') + ':' +
+      String(log?.transactionHash || log?.txHash || '') + ':' +
       String(log?.logIndex ?? log?.index ?? '') + ':' + String(log?.topics?.[0] || '');
     byKey.set(key, log);
   }
