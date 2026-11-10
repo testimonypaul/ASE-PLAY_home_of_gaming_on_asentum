@@ -10,21 +10,45 @@ const WEI = 10n ** 18n;
 
 const NAMES_REGISTRY_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
 const NAMES_HISTORY_START_BLOCK = 1200000;
-function decodeLogPayload(log) {
-  for (const candidate of [log?.payload, log?.args, log?.data, log?.returnValue]) {
-    if (typeof candidate === 'string') {
+function isLogPayload(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length);
+}
+
+function parseLogPayloadText(value) {
+  const text = String(value || '').trim();
+  if (!text) return null;
+  try {
+    const parsed = JSON.parse(text);
+    return isLogPayload(parsed) ? parsed : null;
+  } catch { /* Try decoding UTF-8 hex or extracting a JSON object below. */ }
+
+  if (/^0x(?:[0-9a-f]{2})+$/i.test(text)) {
+    try {
+      const bytes = Uint8Array.from(text.slice(2).match(/.{2}/g), (byte) => parseInt(byte, 16));
+      const decoded = new TextDecoder().decode(bytes).replace(/\0/g, '').trim();
       try {
-        const parsed = JSON.parse(candidate);
-        if (parsed && typeof parsed === 'object' && Object.keys(parsed).length) return parsed;
-      } catch { /* Try a hex-encoded JSON event payload next. */ }
-      if (/^0x(?:[0-9a-f]{2})+$/i.test(candidate)) {
-        try {
-          const bytes = Uint8Array.from(candidate.slice(2).match(/.{2}/g), (byte) => parseInt(byte, 16));
-          const parsed = JSON.parse(new TextDecoder().decode(bytes).replace(/\0+$/g, '').trim());
-          if (parsed && typeof parsed === 'object') return parsed;
-        } catch { /* Ignore malformed event data. */ }
+        const parsed = JSON.parse(decoded);
+        if (isLogPayload(parsed)) return parsed;
+      } catch {
+        const start = decoded.indexOf('{');
+        const end = decoded.lastIndexOf('}');
+        if (start >= 0 && end > start) {
+          const parsed = JSON.parse(decoded.slice(start, end + 1));
+          if (isLogPayload(parsed)) return parsed;
+        }
       }
-    } else if (candidate && typeof candidate === 'object' && Object.keys(candidate).length) {
+    } catch { /* Ignore malformed UTF-8 event payloads. */ }
+  }
+  return null;
+}
+
+function decodeLogPayload(log) {
+  // Prefer the raw event payload over generic decoded args/return values.
+  for (const candidate of [log?.payload, log?.data, log?.args, log?.returnValue]) {
+    if (typeof candidate === 'string') {
+      const parsed = parseLogPayloadText(candidate);
+      if (parsed) return parsed;
+    } else if (isLogPayload(candidate)) {
       return candidate;
     }
   }
@@ -334,12 +358,14 @@ function blockOrder(log) {
   return Number(log?.blockNumber ?? log?.block ?? log?.height ?? 0) * 100000 + Number(log?.logIndex ?? log?.index ?? 0);
 }
 
-const MARKETPLACE_HISTORY_START_BLOCK = NAMES_HISTORY_START_BLOCK;
-const MARKETPLACE_HISTORY_CACHE_VERSION = 1;
-const MARKETPLACE_POLL_INTERVAL_MS = 10000;
+// The marketplace contract was deployed at this block. Starting here avoids
+// scanning unrelated registry history and keeps the public RPC workload small.
+const MARKETPLACE_HISTORY_START_BLOCK = 1269756;
+const MARKETPLACE_HISTORY_CACHE_VERSION = 2;
+const MARKETPLACE_POLL_INTERVAL_MS = 30000;
 
 function marketplaceHistoryStorageKey() {
-  return 'aseplay:names-marketplace:history:v1:' + normalizeAddress(MARKETPLACE_ADDRESS);
+  return 'aseplay:names-marketplace:history:v2:' + normalizeAddress(MARKETPLACE_ADDRESS);
 }
 
 function readMarketplaceHistoryCache() {
@@ -381,12 +407,15 @@ function writeMarketplaceHistoryCache(cache) {
 }
 
 function marketplaceRecordKey(item) {
+  // A finalized event is uniquely identified by its transaction and log index.
+  if (item?.txHash) {
+    return 'tx:' + String(item.txHash).toLowerCase() + ':' + String(item.logIndex ?? item.event ?? '');
+  }
   if (item?.event === 'NameSold' || item?.event === 'OfferAccepted') {
     if (item?.listingId) return 'sale-listing:' + String(item.listingId);
     if (item?.offerId) return 'sale-offer:' + String(item.offerId);
   }
   if (item?.offerId) return 'offer:' + String(item.offerId);
-  if (item?.txHash) return 'tx:' + String(item.txHash).toLowerCase() + ':' + String(item.logIndex ?? item.event ?? '');
   if (item?.listingId) return 'listing-event:' + String(item.listingId) + ':' + String(item.event || '') + ':' + String(item.blockNumber || '');
   return [item?.event, item?.name, item?.seller, item?.buyer, item?.blockNumber, item?.amountWei].join(':');
 }
@@ -404,6 +433,13 @@ function mergeMarketplaceRecords(previous, incoming) {
   return [...byKey.values()].sort((a, b) => blockOrder(b) - blockOrder(a));
 }
 
+const MARKETPLACE_EVENT_TOPICS = Object.freeze({
+  OfferAccepted: '0xdc7907aa2832d763dca3127b780170a6ac8c8b009799d59206f2df06bdf34631',
+});
+const MARKETPLACE_TOPIC_EVENTS = Object.fromEntries(
+  Object.entries(MARKETPLACE_EVENT_TOPICS).map(([event, topic]) => [topic, event]),
+);
+
 function parseMarketplaceLog(log) {
   const payload = decodeLogPayload(log);
   const name = String(payload?.name || '').replace(/^@/, '').toLowerCase();
@@ -411,7 +447,7 @@ function parseMarketplaceLog(log) {
 
   const seller = payload?.seller || '';
   const buyer = payload?.buyer || '';
-  const rawAmount = payload?.priceWei ?? payload?.amountWei ?? payload?.saleWei ?? '0';
+  const rawAmount = payload?.amountWei ?? payload?.priceWei ?? payload?.saleWei ?? '0';
   let amountWei = '0';
   try {
     const parsedAmount = BigInt(String(rawAmount));
@@ -420,13 +456,14 @@ function parseMarketplaceLog(log) {
     amountWei = '0';
   }
 
+  const topic = String(log?.topics?.[0] || '').toLowerCase();
   const explicitEvent = typeof log?.event === 'string'
     ? log.event
     : typeof log?.eventName === 'string'
       ? log.eventName
       : typeof log?.event?.name === 'string'
         ? log.event.name
-        : '';
+        : String(payload?.event || payload?.eventName || MARKETPLACE_TOPIC_EVENTS[topic] || '');
   const inferredEvent = explicitEvent ||
     (payload?.offerId ? 'OfferAccepted' :
       payload?.status === 'open' && payload?.buyer ? 'OfferMade' :
