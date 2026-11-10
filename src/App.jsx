@@ -1173,7 +1173,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       onMouseMove={handleMouseMove}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`aseflip-app relative ${neonTheme ? 'aseflip-neon' : ''} ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col justify-between overflow-x-clip selection:bg-indigo-500 selection:text-white`}
+      className={`aseflip-app relative ${neonTheme ? 'aseflip-neon' : ''} ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col ${activePage === 'names' ? 'justify-start' : 'justify-between'} overflow-x-clip selection:bg-indigo-500 selection:text-white`}
     >
       {showConfetti && <div className="aseflip-confetti pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden="true">{Array.from({ length: 42 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 9) * 0.08}s`, animationDuration: `${1.6 + (i % 8) * 0.14}s` }}>✦</span>)}</div>}
       {dailyRewardQueue.length > 0 && (
