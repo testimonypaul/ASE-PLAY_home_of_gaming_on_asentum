@@ -992,7 +992,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
                   </div>
                   <div className="nm-owned-name-card-foot"><span>ON-CHAIN ASSET</span><span>↗</span></div>
                 </article>;
-              })}</div> : <div className="nm-inline-empty">{chainAnalytics.loading ? 'Checking the Asentum registry and syncing every name owned by this wallet…' : chainAnalytics.ownershipVerified && chainAnalytics.ownedCount === 0 ? 'This wallet has no registered Asentum names yet.' : chainAnalytics.ownershipError || 'Unable to verify the complete name collection right now.'}</div>}
+              })}</div> : <div className="nm-inline-empty">{chainAnalytics.ownershipSyncing ? 'Checking the Asentum registry and syncing every name owned by this wallet…' : chainAnalytics.ownershipVerified && chainAnalytics.ownedCount === 0 ? 'This wallet has no registered Asentum names yet.' : chainAnalytics.ownershipError || 'Unable to verify the complete name collection right now.'}</div>}
               {chainAnalytics.ownershipError && chainAnalytics.ownedNames.length > 0 && <div className="nm-analytics-warning">{chainAnalytics.ownershipError}</div>}
               {chainAnalytics.ownershipVerified && chainAnalytics.namesSyncedBlock > 0 && <div className="nm-analytics-warning">Ownership verified against the registry · synced through finalized block {chainAnalytics.namesSyncedBlock.toLocaleString()}</div>}
             </section>
