@@ -289,7 +289,7 @@ async function readRegistryOwnershipLogs(client, fromBlock, toBlock, rpcUrl) {
   return logs.sort((a, b) => blockOrder(a) - blockOrder(b));
 }
 
-async function syncOwnedNameCollection(activeClient, activeRegistry, walletAddress, ownedCount, primaryName, finalizedBlock, activeRpcUrl, rpcUrl) {
+async function syncOwnedNameCollection(client, registryContract, walletAddress, ownedCount, primaryName, finalizedBlock, rpcUrl) {
   const wallet = normalizeAddress(walletAddress);
   if (!wallet) throw new Error('Connect an Asentum wallet to sync owned names.');
 
@@ -475,7 +475,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       }
 
       const ownedNames = await syncOwnedNameCollection(
-        client, registryContract, walletAddress, ownedCount, primaryName, finalizedBlock,
+        activeClient, activeRegistry, walletAddress, ownedCount, primaryName, finalizedBlock, activeRpcUrl,
       );
 
       setChainAnalytics((current) => ({
@@ -512,7 +512,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
     // to the latest 5,000 finalized blocks.
     try {
       if (!finalizedBlock) {
-        const heads = await readFinalizedHeads(client);
+        const heads = await readFinalizedHeads(activeClient, activeRpcUrl);
         finalizedBlock = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
       }
       if (!Number.isSafeInteger(finalizedBlock) || finalizedBlock < NAMES_HISTORY_START_BLOCK) {
