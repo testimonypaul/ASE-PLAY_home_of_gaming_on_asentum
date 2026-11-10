@@ -149,7 +149,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   useEffect(() => { loadListings(); }, [loadListings]);
 
   const loadChainAnalytics = useCallback(async () => {
-    setChainAnalytics((current) => ({ ...current, loading: true, error: '' }));
+    setChainAnalytics((current) => ({ ...current, loading: true, error: '', ownershipVerified: false, ownedNames: [], sales: [], activity: [] }));
     try {
       // Read finalized chain events directly from the same RPC selected by the Asentum wallet.
       // This avoids a runtime CDN import and keeps custom RPC selection intact.
@@ -162,7 +162,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         readFinalizedLogs(client, NAMES_REGISTRY_ADDRESS, NAMES_HISTORY_START_BLOCK, finalizedBlock),
         readFinalizedLogs(client, MARKETPLACE_ADDRESS, NAMES_HISTORY_START_BLOCK, finalizedBlock)
           .then((logs) => ({ logs, error: '' }))
-          .catch((e) => ({ logs: [], error: 'Registry ownership is verified, but some marketplace activity feeds are temporarily unavailable.' })),
+          .catch(() => ({ logs: [], error: 'Registry ownership is verified, but some marketplace activity feeds are temporarily unavailable.' })),
       ]);
       // Registry event payloads are JSON. Their fields identify the three ownership
       // changes we care about: Registered(owner), Transferred(from/to), ReservedReleased(to).
