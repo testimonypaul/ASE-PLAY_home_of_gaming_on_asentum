@@ -47,9 +47,9 @@ async function readFinalizedLogs(client, address, fromBlock, toBlock) {
   const rpc = rpcBaseFor(client);
   const contract = normalizeAddress(address);
   const logs = [];
-  const chunkSize = 9000;
-  for (let start = fromBlock; start <= toBlock; start += chunkSize) {
-    const end = Math.min(toBlock, start + chunkSize - 1);
+  // Keep the first request small enough for public RPC gateways. If a gateway
+  // still times out, split only that range and retry its smaller halves.
+  async function readRange(start, end, depth = 0) {
     const response = await fetch(rpc, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -60,11 +60,32 @@ async function readFinalizedLogs(client, address, fromBlock, toBlock) {
         params: [{ address: contract, fromBlock: '0x' + start.toString(16), toBlock: '0x' + end.toString(16) }],
       }),
     });
-    if (!response.ok) throw new Error(`Asentum event query failed (HTTP ${response.status}).`);
+    if (!response.ok) {
+      if ((response.status === 504 || response.status === 502 || response.status === 429) && end > start && depth < 8) {
+        const middle = Math.floor((start + end) / 2);
+        await readRange(start, middle, depth + 1);
+        await readRange(middle + 1, end, depth + 1);
+        return;
+      }
+      throw new Error(`Asentum event query failed (HTTP ${response.status}, blocks ${start}–${end}).`);
+    }
     const body = await response.json();
-    if (body?.error) throw new Error(body.error.message || 'Asentum event query failed.');
+    if (body?.error) {
+      const message = String(body.error.message || 'Asentum event query failed.');
+      if (/timeout|limit|too many results|range/i.test(message) && end > start && depth < 8) {
+        const middle = Math.floor((start + end) / 2);
+        await readRange(start, middle, depth + 1);
+        await readRange(middle + 1, end, depth + 1);
+        return;
+      }
+      throw new Error(message);
+    }
     if (!Array.isArray(body?.result)) throw new Error('Asentum returned an invalid event-log response.');
     logs.push(...body.result);
+  }
+  const initialChunkSize = 1000;
+  for (let start = fromBlock; start <= toBlock; start += initialChunkSize) {
+    await readRange(start, Math.min(toBlock, start + initialChunkSize - 1));
   }
   return logs;
 }
@@ -255,7 +276,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   const exclusiveSales = useMemo(() => chainAnalytics.sales.filter(
     (sale) => BigInt(sale.amountWei || '0') >= 500n * WEI
   ), [chainAnalytics.sales]);
-  const showcaseItems = exclusiveSales.length ? exclusiveSales : (showcasePreview ? EXCLUSIVE_PREVIEW_SALES : []);
+  const showcaseItems = exclusiveSales.length ? exclusiveSales : EXCLUSIVE_PREVIEW_SALES;
 
   useEffect(() => {
     if (!['my', 'profile'].includes(tab) || !connected || !MARKETPLACE_ADDRESS || !walletAddress) return;
@@ -508,7 +529,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
                 ))}
               </div>
             </div> : <div className="nm-exclusive-empty">{chainAnalytics.loading ? 'Checking finalized sales…' : chainAnalytics.error ? 'Unable to verify completed sales right now. The showcase will return when chain data is available.' : 'No completed 500+ ASE sales yet. This showcase only fills when a qualifying trade is confirmed.'}</div>}
-            {showcasePreview && exclusiveSales.length === 0 && <span className="nm-preview-note">PREVIEW MODE · SAMPLE CARDS ONLY · NOT LIVE DATA</span>}
+            {exclusiveSales.length === 0 && <span className="nm-preview-note">PREVIEW MODE · SAMPLE CARDS ONLY · NOT LIVE DATA</span>}
           </section>
 
           <section className="nm-recent-trades">
