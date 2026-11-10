@@ -1253,10 +1253,25 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
               <article className="nm-stat-card"><span className="nm-stat-icon">▧</span><small>ACTIVE LISTINGS</small><strong>{myListings.filter((x) => x.status === 'active').length}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-violet">↗</span><small>OPEN OFFERS RECEIVED</small><strong>{myOffers.filter((x) => x.direction === 'incoming' && x.status === 'open').length}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-green">₳</span><small>SALE FEE</small><strong>5<span>%</span></strong></article>
+              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-blue">↗</span><small>COMPLETED SALES</small><strong>{walletSales.length}</strong></article>
             </div>
             <section className="nm-activity-panel">
               <div className="nm-panel-heading"><div><div className="nm-kicker">FOR SALE</div><h3>Your active listings</h3></div><span>{myListings.filter((x) => x.status === 'active').length} ACTIVE</span></div>
               {myListings.filter((x) => x.status === 'active').length > 0 ? <div className="nm-activity-list">{myListings.filter((x) => x.status === 'active').map((item) => <div key={item.id} className="nm-activity-row"><div className="nm-row-avatar">@</div><div className="nm-row-main"><strong>{item.name}</strong><small>Listing #{item.id} · Active</small></div><div className="nm-row-value">{fromWei(item.priceWei)} <small>ASE</small></div><button type="button" disabled={busy} onClick={() => cancelListing(item)} className="nm-row-action nm-row-danger">Cancel listing</button></div>)}</div> : <div className="nm-inline-empty">No active listings yet. Head to <button type="button" onClick={() => setTab('sell')}>Sell a name</button> to get started.</div>}
+            </section>
+            <section className="nm-activity-panel">
+              <div className="nm-panel-heading"><div><div className="nm-kicker">COMPLETED</div><h3>Your completed sales & purchases</h3></div><span>{walletSales.length} TRADES</span></div>
+              {walletSales.length ? <div className="nm-activity-list">{walletSales.map((sale, index) => {
+                const wallet = normalizeAddress(walletAddress);
+                const isBuyer = normalizeAddress(sale.buyer) === wallet;
+                const counterparty = isBuyer ? sale.seller : sale.buyer;
+                return <div className="nm-activity-row" key={(sale.txHash || sale.listingId || sale.offerId || sale.name) + '-' + index}>
+                  <div className="nm-row-avatar nm-row-offer">↗</div>
+                  <div className="nm-row-main"><strong>@{sale.name}</strong><small>{isBuyer ? 'Purchased from' : 'Sold to'} {counterparty || 'wallet unavailable'} · {sale.blockNumber ? 'Block ' + sale.blockNumber : 'Confirmed on-chain'}</small></div>
+                  <div className="nm-row-value">{fromWei(sale.amountWei)} <small>ASE</small></div>
+                  {sale.txHash && <a className="nm-row-action" href={'https://explorer.asentum.com/tx/' + encodeURIComponent(sale.txHash)} target="_blank" rel="noreferrer">View tx</a>}
+                </div>;
+              })}</div> : <div className="nm-inline-empty">No completed marketplace sales have been returned for this wallet yet. Refresh the page after confirming a sale.</div>}
             </section>
             <section className="nm-activity-panel">
               <div className="nm-panel-heading"><div><div className="nm-kicker">OFFERS & BIDS</div><h3>Offer activity</h3></div><span>{myOffers.length} TOTAL</span></div>
