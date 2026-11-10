@@ -1209,8 +1209,8 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
             </div>
             {showcaseItems.length ? <div className="nm-marquee-window">
               <div className="nm-marquee-track">
-                {[...showcaseItems, ...showcaseItems].map((sale, index) => (
-                  <article className={'nm-exclusive-card' + (sale.preview ? ' is-preview' : '')} key={(sale.txHash || sale.name + sale.blockNumber) + '-' + index}>
+                {showcaseItems.map((sale) => (
+                  <article className={'nm-exclusive-card' + (sale.preview ? ' is-preview' : '')} key={sale.txHash ? sale.txHash.toLowerCase() + '-' + sale.logIndex : [sale.event, sale.listingId || sale.offerId || sale.name, sale.blockNumber].join('-')}>
                     <span className="nm-exclusive-crown">✦ EXCLUSIVE</span>
                     <strong>@{sale.name}</strong>
                     <span className="nm-exclusive-price">{fromWei(sale.amountWei)} <small>ASE</small></span>
