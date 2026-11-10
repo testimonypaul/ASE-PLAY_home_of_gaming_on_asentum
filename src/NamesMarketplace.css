@@ -370,3 +370,171 @@
 
 .nm-profile-stats { grid-template-columns:repeat(4,minmax(0,1fr)); }
 @media (max-width:900px) { .nm-profile-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+
+/* ASE-PLAY generated emblem + premium native-name identity cards. */
+.nm-brand-emblem {
+  display: block;
+  object-fit: cover;
+  border-radius: 50%;
+  background: #050816;
+  box-shadow: 0 0 18px rgba(80, 177, 255, .2), 0 0 28px rgba(158, 73, 255, .12);
+}
+.nm-eyebrow-mark.nm-brand-emblem {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border: 1px solid rgba(92, 218, 255, .5);
+}
+.nm-wallet-avatar.nm-brand-emblem {
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+  border: 1px solid rgba(92, 218, 255, .55);
+}
+.nm-owned-name-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  gap: 15px;
+}
+.nm-owned-name-card {
+  --owned-a: #31d9ff;
+  --owned-b: #6f55ff;
+  position: relative;
+  min-width: 0;
+  padding: 15px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--owned-a) 38%, transparent);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--owned-a) 18%, transparent), transparent 62%),
+    linear-gradient(145deg, rgba(13, 23, 43, .98), rgba(5, 10, 24, .98));
+  box-shadow: inset 0 1px rgba(255,255,255,.06), 0 12px 30px rgba(0,0,0,.16);
+  isolation: isolate;
+}
+.nm-owned-name-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  opacity: .45;
+  background: repeating-linear-gradient(135deg, transparent 0 15px, color-mix(in srgb, var(--owned-a) 10%, transparent) 16px 17px);
+  mask-image: linear-gradient(to bottom, black, transparent 85%);
+}
+.nm-owned-name-v1 { --owned-a: #b78aff; --owned-b: #ff67d6; }
+.nm-owned-name-v2 { --owned-a: #42e5bc; --owned-b: #36a8ff; }
+.nm-owned-name-v3 { --owned-a: #ffcf66; --owned-b: #ff7c9f; }
+.nm-owned-name-card-top, .nm-owned-name-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nm-owned-name-card-top img {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--owned-a) 55%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--owned-a) 30%, transparent);
+}
+.nm-owned-name-card-top > span:not(.nm-owned-live) {
+  margin-right: auto;
+  color: var(--nm-muted);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .13em;
+}
+.nm-owned-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #75e9b4;
+  font-size: 8px;
+  font-weight: 950;
+  letter-spacing: .1em;
+}
+.nm-owned-live i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #5ce4a8;
+  box-shadow: 0 0 9px rgba(92,228,168,.8);
+}
+.nm-owned-name-art {
+  position: relative;
+  display: flex;
+  min-height: 122px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 10px 0;
+  padding: 15px 8px;
+  border: 1px solid color-mix(in srgb, var(--owned-a) 22%, transparent);
+  border-radius: 13px;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--owned-a) 14%, transparent), transparent 70%);
+}
+.nm-owned-name-art::before, .nm-owned-name-art::after {
+  content: "";
+  position: absolute;
+  width: 104px;
+  height: 104px;
+  border: 1px solid color-mix(in srgb, var(--owned-a) 18%, transparent);
+  border-radius: 50%;
+  transform: rotate(-24deg) scaleX(1.35);
+  pointer-events: none;
+}
+.nm-owned-name-art::after {
+  width: 78px;
+  height: 78px;
+  border-color: color-mix(in srgb, var(--owned-b) 30%, transparent);
+  transform: rotate(35deg) scaleX(1.45);
+}
+.nm-owned-at {
+  color: var(--owned-a);
+  font-family: "Orbitron", sans-serif;
+  font-size: 17px;
+  font-weight: 900;
+  text-shadow: 0 0 15px color-mix(in srgb, var(--owned-a) 55%, transparent);
+}
+.nm-owned-name-art strong {
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #f2f8ff;
+  font-family: "Orbitron", "Rajdhani", sans-serif;
+  font-size: clamp(20px, 2.2vw, 27px);
+  font-weight: 950;
+  letter-spacing: -.035em;
+  text-align: center;
+  text-shadow: 0 0 20px color-mix(in srgb, var(--owned-a) 32%, transparent);
+}
+.nm-owned-name-art small {
+  margin-top: 7px;
+  color: color-mix(in srgb, var(--owned-a) 72%, white);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .17em;
+}
+.nm-owned-name-card-foot {
+  color: var(--nm-muted);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .12em;
+}
+.nm-owned-name-card-foot span:last-child {
+  color: var(--owned-a);
+  font-size: 15px;
+}
+.nm-app[data-theme="light"] .nm-owned-name-card {
+  background:
+    radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--owned-a) 12%, transparent), transparent 62%),
+    linear-gradient(145deg, #fff, #edf4fb);
+}
+.nm-app[data-theme="light"] .nm-owned-name-art strong { color: #15243a; }
+@media (max-width: 560px) {
+  .nm-owned-name-grid { grid-template-columns: 1fr; }
+  .nm-owned-name-card { padding: 13px; }
+  .nm-owned-name-art { min-height: 108px; }
+}
