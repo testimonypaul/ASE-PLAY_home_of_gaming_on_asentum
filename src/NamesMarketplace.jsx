@@ -55,7 +55,7 @@ function decodeLogPayload(log) {
   return {};
 }
 function rpcBaseFor(client, rpcUrl) {
-  return String(rpcUrl || client?.rpc || client?.defaultRpc || 'https://testnet.asentum.com').trim().replace(/\/+$/, '');
+  return String(rpcUrl || client?.rpc || client?.defaultRpc || 'https://explorer.asentum.com/rpc').trim().replace(/\/+$/, '');
 }
 async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
   const controller = new AbortController();
