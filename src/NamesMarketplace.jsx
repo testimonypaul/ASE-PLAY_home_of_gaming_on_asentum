@@ -142,7 +142,7 @@ function readOwnershipCache(address) {
 
 function writeOwnershipCache(address, names, lastScannedBlock) {
   try {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !Number.isSafeInteger(lastScannedBlock) || lastScannedBlock < NAMES_HISTORY_START_BLOCK) return;
     window.localStorage.setItem(
       'aseplay:native-name-ownership:v1:' + normalizeAddress(address),
       JSON.stringify({ version: OWNERSHIP_CACHE_VERSION, names, lastScannedBlock }),
@@ -408,10 +408,9 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         throw new Error('Connect an Asentum wallet to verify registry ownership.');
       }
 
-      const [primaryResult, countResult, heads] = await Promise.all([
+      const [primaryResult, countResult] = await Promise.all([
         registryContract.view('primaryOf', [walletAddress]),
         registryContract.view('namesOfCount', [walletAddress]),
-        readFinalizedHeads(client),
       ]);
 
       primaryName = String(primaryResult || '').replace(/^@/, '').toLowerCase();
@@ -421,12 +420,22 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       }
       countRead = true;
 
-      finalizedBlock = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
-      if (!Number.isSafeInteger(finalizedBlock) || finalizedBlock < NAMES_HISTORY_START_BLOCK) {
-        if (ownedCount > 1 || (ownedCount === 1 && !primaryName)) {
-          throw new Error('The finalized Asentum block is not available for syncing your complete name collection.');
-        }
-        finalizedBlock = NAMES_HISTORY_START_BLOCK;
+      // The count and primary read do not depend on the heads endpoint.
+      // A single-name wallet can still be verified with get(name); multi-name
+      // wallets need the finalized height to replay ownership events.
+      try {
+        const heads = await readFinalizedHeads(client);
+        finalizedBlock = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
+        if (!Number.isSafeInteger(finalizedBlock) || finalizedBlock < NAMES_HISTORY_START_BLOCK) finalizedBlock = 0;
+      } catch {
+        finalizedBlock = 0;
+      }
+
+      if (ownedCount > 1 && !finalizedBlock) {
+        throw new Error('Asentum returned the name count, but its finalized block endpoint is unavailable. The complete collection cannot be synced safely yet.');
+      }
+      if (ownedCount === 1 && !primaryName && !finalizedBlock) {
+        throw new Error('This wallet owns a name but has no primary name set. A finalized block is required to recover the full name list.');
       }
 
       const ownedNames = await syncOwnedNameCollection(
