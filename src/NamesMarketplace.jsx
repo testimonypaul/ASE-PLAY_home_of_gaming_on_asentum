@@ -8,6 +8,31 @@ const MARKETPLACE_ADDRESS_HEX = MARKETPLACE_ADDRESS
   : '';
 const WEI = 10n ** 18n;
 
+const NAMES_REGISTRY_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
+const NAMES_HISTORY_START_BLOCK = 1200000;
+const EXCLUSIVE_PREVIEW_SALES = [
+  { name: 'ase', amountWei: (500n * WEI).toString(), buyer: '0x9b7a...41c2', seller: '0x42d1...8f90', event: 'NameSold', blockNumber: 1204821, preview: true },
+  { name: 'milkie', amountWei: (1250n * WEI).toString(), buyer: '0x71a4...9d02', seller: '0x8c2f...3e11', event: 'OfferAccepted', blockNumber: 1204610, preview: true },
+  { name: 'asentum', amountWei: (800n * WEI).toString(), buyer: '0x5a31...bb19', seller: '0x19e2...a640', event: 'NameSold', blockNumber: 1204392, preview: true },
+];
+function decodeLogPayload(log) {
+  let value = log?.args ?? log?.data ?? log?.payload ?? log?.returnValue ?? {};
+  if (typeof value === 'string') {
+    try { value = JSON.parse(value); } catch { return {}; }
+  }
+  return value && typeof value === 'object' ? value : {};
+}
+function normalizeChainLog(log, event) {
+  return { ...log, event: log?.event || log?.eventName || event, payload: decodeLogPayload(log) };
+}
+function blockOrder(log) {
+  return Number(log?.blockNumber ?? log?.block ?? log?.height ?? 0) * 100000 + Number(log?.logIndex ?? log?.index ?? 0);
+}
+function shortAddress(value) {
+  const raw = String(value || '');
+  return raw.length > 15 ? raw.slice(0, 8) + '…' + raw.slice(-5) : raw || 'Unknown wallet';
+}
+
 function toWei(value) {
   const raw = String(value ?? '').trim();
   if (!/^\d+(?:\.\d{1,18})?$/.test(raw)) throw new Error('Enter a valid ASE price.');
@@ -54,6 +79,11 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   const [listings, setListings] = useState([]);
   const [myOffers, setMyOffers] = useState([]);
   const [myListings, setMyListings] = useState([]);
+  const [chainAnalytics, setChainAnalytics] = useState({ loading: true, error: '', finalizedBlock: 0, sales: [], activity: [], ownedNames: [] });
+  const showcasePreview = useMemo(() => {
+    try { return new URLSearchParams(window.location.search).get('showcasePreview') === '1'; }
+    catch { return false; }
+  }, []);
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [offerPrice, setOfferPrice] = useState({});
@@ -76,8 +106,97 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
 
   useEffect(() => { loadListings(); }, [loadListings]);
 
+  const loadChainAnalytics = useCallback(async () => {
+    setChainAnalytics((current) => ({ ...current, loading: true, error: '' }));
+    try {
+      // Load the official Asentum SDK lazily so the marketplace's trading UI remains usable
+      // even if the optional analytics module or RPC is temporarily unavailable.
+      const { AsentumClient } = await import(/* @vite-ignore */ 'https://esm.sh/@asentum/sdk@0.3.1?bundle');
+      const chain = new AsentumClient('https://testnet.asentum.com');
+      const heads = await chain.getHeads();
+      const finalizedBlock = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
+      if (!Number.isFinite(finalizedBlock) || finalizedBlock < NAMES_HISTORY_START_BLOCK) {
+        throw new Error('The finalized Asentum history is not available yet.');
+      }
+      const readLogs = (address, event) => chain.getLogs({
+        address, event, fromBlock: NAMES_HISTORY_START_BLOCK, toBlock: finalizedBlock,
+      });
+      const [soldLogs, acceptedLogs, offerLogs, listedLogs, registeredLogs, transferredLogs] = await Promise.all([
+        readLogs(MARKETPLACE_ADDRESS, 'NameSold'),
+        readLogs(MARKETPLACE_ADDRESS, 'OfferAccepted'),
+        readLogs(MARKETPLACE_ADDRESS, 'OfferMade'),
+        readLogs(MARKETPLACE_ADDRESS, 'NameListed'),
+        readLogs(NAMES_REGISTRY_ADDRESS, 'Registered'),
+        readLogs(NAMES_REGISTRY_ADDRESS, 'Transferred'),
+      ]);
+      const sales = [
+        ...(Array.isArray(soldLogs) ? soldLogs : []).map((log) => normalizeChainLog(log, 'NameSold')),
+        ...(Array.isArray(acceptedLogs) ? acceptedLogs : []).map((log) => normalizeChainLog(log, 'OfferAccepted')),
+      ].map((log) => {
+        const p = log.payload;
+        return {
+          ...log, name: String(p.name || '').replace(/^@/, ''),
+          seller: p.seller || '', buyer: p.buyer || '',
+          amountWei: String(p.priceWei ?? p.amountWei ?? '0'),
+          txHash: log.transactionHash || log.txHash || log.hash || '',
+          blockNumber: Number(log.blockNumber ?? log.block ?? p.saleBlock ?? 0),
+        };
+      }).filter((sale) => sale.name && BigInt(sale.amountWei || '0') > 0n)
+        .sort((a, b) => blockOrder(b) - blockOrder(a));
+      const activity = [
+        ...sales,
+        ...(Array.isArray(offerLogs) ? offerLogs : []).map((log) => normalizeChainLog(log, 'OfferMade')),
+        ...(Array.isArray(listedLogs) ? listedLogs : []).map((log) => normalizeChainLog(log, 'NameListed')),
+      ].map((log) => {
+        const p = log.payload || {};
+        return {
+          ...log,
+          name: String(log.name || p.name || '').replace(/^@/, ''),
+          amountWei: String(log.amountWei || p.priceWei || p.amountWei || '0'),
+          seller: log.seller || p.seller || '',
+          buyer: log.buyer || p.buyer || '',
+          blockNumber: Number(log.blockNumber ?? log.block ?? 0),
+          txHash: log.txHash || log.transactionHash || '',
+        };
+      }).filter((item) => item.name).sort((a, b) => blockOrder(b) - blockOrder(a)).slice(0, 12);
+
+      const ownershipEvents = [
+        ...(Array.isArray(registeredLogs) ? registeredLogs : []).map((log) => normalizeChainLog(log, 'Registered')),
+        ...(Array.isArray(transferredLogs) ? transferredLogs : []).map((log) => normalizeChainLog(log, 'Transferred')),
+      ].sort((a, b) => blockOrder(a) - blockOrder(b));
+      const owners = new Map();
+      ownershipEvents.forEach((log) => {
+        const p = log.payload || {};
+        const n = String(p.name || '').replace(/^@/, '').toLowerCase();
+        if (!n) return;
+        if (log.event === 'Registered' && p.owner) owners.set(n, normalizeAddress(p.owner));
+        if (log.event === 'Transferred' && p.to) owners.set(n, normalizeAddress(p.to));
+      });
+      const ownedNames = [...owners.entries()].filter(([, owner]) => owner === normalizeAddress(walletAddress))
+        .map(([ownedName]) => ownedName).sort();
+      setChainAnalytics({ loading: false, error: '', finalizedBlock, sales, activity, ownedNames });
+    } catch (e) {
+      setChainAnalytics((current) => ({
+        ...current, loading: false,
+        error: e?.message || 'Unable to load finalized marketplace activity.',
+      }));
+    }
+  }, [walletAddress]);
+
+  useEffect(() => { loadChainAnalytics(); }, [loadChainAnalytics]);
+
+  const totalVolumeWei = useMemo(() => chainAnalytics.sales.reduce(
+    (sum, sale) => sum + BigInt(sale.amountWei || '0'), 0n
+  ), [chainAnalytics.sales]);
+  const averageSaleWei = chainAnalytics.sales.length
+    ? (totalVolumeWei / BigInt(chainAnalytics.sales.length)).toString() : '0';
+  const exclusiveSales = useMemo(() => chainAnalytics.sales.filter(
+    (sale) => BigInt(sale.amountWei || '0') >= 500n * WEI
+  ), [chainAnalytics.sales]);
+  const showcaseItems = exclusiveSales.length ? exclusiveSales : (showcasePreview ? EXCLUSIVE_PREVIEW_SALES : []);
+
   useEffect(() => {
-    if (tab !== 'my' || !connected || !MARKETPLACE_ADDRESS || !walletAddress) return;
+    if (!['my', 'profile'].includes(tab) || !connected || !MARKETPLACE_ADDRESS || !walletAddress) return;
     let live = true;
     (async () => {
       try {
@@ -245,6 +364,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
     { id: 'explore', label: 'Explore' },
     { id: 'sell', label: 'Sell a name' },
     { id: 'my', label: 'My activity' },
+    { id: 'profile', label: 'Profile' },
   ];
 
   return (
@@ -279,6 +399,13 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
           <div className="nm-trust-item"><span className="nm-trust-icon">₳</span><div><strong>No listing charge</strong><small>5% fee on completed sales only</small></div></div>
         </section>
 
+        <section className="nm-market-overview" aria-label="Marketplace trading statistics">
+          <article className="nm-market-stat"><span className="nm-market-stat-icon">₳</span><div><small>TOTAL TRADED VOLUME</small><strong>{fromWei(totalVolumeWei.toString())} <em>ASE</em></strong><span>Completed sales only</span></div></article>
+          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-violet">↗</span><div><small>COMPLETED TRADES</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.sales.length}</strong><span>Finalized on-chain sales</span></div></article>
+          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-green">◈</span><div><small>AVERAGE SALE</small><strong>{fromWei(averageSaleWei)} <em>ASE</em></strong><span>Across completed trades</span></div></article>
+          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-blue">◎</span><div><small>ACTIVE LISTINGS</small><strong>{listings.length}</strong><span>Currently available</span></div></article>
+        </section>
+
         <nav className="nm-tabs" aria-label="Marketplace sections">
           <div className="nm-tab-list">
             {tabs.map((item) => (
@@ -300,6 +427,39 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
           <section className="nm-section-head">
             <div><div className="nm-kicker">THE NAME EXCHANGE</div><h2>Explore names</h2><p>Find your next identity on the Asentum network.</p></div>
             <div className="nm-result-count"><strong>{visibleListings.length}</strong><span>{visibleListings.length === 1 ? 'LISTING' : 'LISTINGS'}</span></div>
+          </section>
+
+          <section className="nm-exclusive-section">
+            <div className="nm-exclusive-heading">
+              <div><div className="nm-kicker">THE 500+ CLUB</div><h3>Exclusive name sales</h3><p>Names that have actually sold for 500 ASE or more.</p></div>
+              <span className="nm-exclusive-count">{exclusiveSales.length} VERIFIED SALES</span>
+            </div>
+            {showcaseItems.length ? <div className="nm-marquee-window">
+              <div className="nm-marquee-track">
+                {[...showcaseItems, ...showcaseItems].map((sale, index) => (
+                  <article className={'nm-exclusive-card' + (sale.preview ? ' is-preview' : '')} key={(sale.txHash || sale.name + sale.blockNumber) + '-' + index}>
+                    <span className="nm-exclusive-crown">✦ EXCLUSIVE</span>
+                    <strong>@{sale.name}</strong>
+                    <span className="nm-exclusive-price">{fromWei(sale.amountWei)} <small>ASE</small></span>
+                    <small className="nm-exclusive-proof">{sale.preview ? 'Preview sample · not a real sale' : sale.event === 'OfferAccepted' ? 'Accepted bid · finalized' : 'Buy now · finalized'}</small>
+                  </article>
+                ))}
+              </div>
+            </div> : <div className="nm-exclusive-empty">{chainAnalytics.loading ? 'Checking finalized sales…' : 'No completed 500+ ASE sales yet. This showcase only fills when a qualifying trade is confirmed.'}</div>}
+            {showcasePreview && exclusiveSales.length === 0 && <span className="nm-preview-note">PREVIEW MODE · SAMPLE CARDS ONLY · NOT LIVE DATA</span>}
+          </section>
+
+          <section className="nm-recent-trades">
+            <div className="nm-panel-heading"><div><div className="nm-kicker">ON-CHAIN FEED</div><h3>Recent marketplace activity</h3></div><button type="button" className="nm-feed-refresh" onClick={loadChainAnalytics} disabled={chainAnalytics.loading}>{chainAnalytics.loading ? 'Syncing…' : 'Refresh feed'}</button></div>
+            {chainAnalytics.activity.length ? <div className="nm-trade-feed">{chainAnalytics.activity.slice(0, 5).map((item, index) => (
+              <div className="nm-trade-feed-row" key={(item.txHash || item.name + item.blockNumber + item.event) + index}>
+                <span className={'nm-feed-mark ' + (item.event === 'NameSold' || item.event === 'OfferAccepted' ? 'is-sale' : '')}>{item.event === 'NameSold' || item.event === 'OfferAccepted' ? '↗' : item.event === 'OfferMade' ? '◇' : '＋'}</span>
+                <div className="nm-feed-main"><strong>@{item.name}</strong><small>{item.event === 'NameSold' ? 'Name purchased' : item.event === 'OfferAccepted' ? 'Bid accepted' : item.event === 'OfferMade' ? 'New bid placed' : 'New listing'} · Block {item.blockNumber || '—'}</small></div>
+                <strong className="nm-feed-amount">{fromWei(item.amountWei)} <small>ASE</small></strong>
+                {item.txHash && <a className="nm-feed-link" href={'https://explorer.asentum.com/tx/' + encodeURIComponent(item.txHash)} target="_blank" rel="noreferrer">View</a>}
+              </div>
+            ))}</div> : <div className="nm-inline-empty">{chainAnalytics.loading ? 'Loading finalized chain events…' : chainAnalytics.error ? 'Activity feed is temporarily unavailable.' : 'No marketplace trades or offers recorded yet.'}</div>}
+            {chainAnalytics.error && <div className="nm-analytics-warning">{chainAnalytics.error}</div>}
           </section>
 
           <div className="nm-search-bar">
@@ -412,7 +572,40 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
           </>}
         </div>}
 
-        <footer className="nm-footer"><span>ASE-PLAY NAMES MARKETPLACE</span><span>Asentum native registry <i /> 5% completed-sale fee <i /> Testnet environment</span></footer>
+        {tab === 'profile' && <div className="nm-activity">
+          <section className="nm-activity-header">
+            <div><div className="nm-kicker">YOUR ASENTUM IDENTITY</div><h2>Trader profile</h2><p>Your names, bids and completed marketplace trades in one place.</p></div>
+            <span className="nm-private-badge">WALLET-BASED PROFILE</span>
+          </section>
+          {!connected ? (
+            <section className="nm-connect-panel"><div className="nm-connect-symbol">⌑</div><h3>Your trading profile starts here.</h3><p>Connect your Asentum wallet to see the names you currently own, your bids and your trade history.</p><button type="button" onClick={openConnect} className="nm-primary-button">Connect wallet <span>→</span></button></section>
+          ) : <>
+            <section className="nm-wallet-card">
+              <div className="nm-wallet-card-main"><span className="nm-wallet-avatar">A</span><div><small>TRADER WALLET</small><strong>{walletDisplayAddress || 'Connected wallet'}</strong></div></div>
+              <span className="nm-wallet-live"><i /> CONNECTED</span>
+            </section>
+            <div className="nm-stat-grid">
+              <article className="nm-stat-card"><span className="nm-stat-icon">＠</span><small>NAMES YOU OWN</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.ownedNames.length}</strong></article>
+              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-violet">◇</span><small>YOUR BIDS</small><strong>{myOffers.filter((x) => x.direction === 'outgoing').length}</strong></article>
+              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-green">↗</span><small>COMPLETED TRADES</small><strong>{chainAnalytics.sales.filter((x) => [normalizeAddress(walletAddress)].includes(normalizeAddress(x.buyer)) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).length}</strong></article>
+            </div>
+            <section className="nm-activity-panel">
+              <div className="nm-panel-heading"><div><div className="nm-kicker">NATIVE REGISTRY</div><h3>Names you currently own</h3></div><span>{chainAnalytics.ownedNames.length} OWNED</span></div>
+              {chainAnalytics.ownedNames.length ? <div className="nm-owned-name-grid">{chainAnalytics.ownedNames.map((ownedName) => <span className="nm-owned-name" key={ownedName}>@{ownedName}</span>)}</div> : <div className="nm-inline-empty">{chainAnalytics.loading ? 'Replaying finalized name ownership events…' : 'No names currently owned by this wallet.'}</div>}
+              {chainAnalytics.error && <div className="nm-analytics-warning">{chainAnalytics.error}</div>}
+            </section>
+            <section className="nm-activity-panel">
+              <div className="nm-panel-heading"><div><div className="nm-kicker">YOUR MARKET HISTORY</div><h3>Completed trades</h3></div><span>{chainAnalytics.sales.filter((x) => normalizeAddress(x.buyer) === normalizeAddress(walletAddress) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).length} TRADES</span></div>
+              {chainAnalytics.sales.filter((x) => normalizeAddress(x.buyer) === normalizeAddress(walletAddress) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).length ? <div className="nm-activity-list">{chainAnalytics.sales.filter((x) => normalizeAddress(x.buyer) === normalizeAddress(walletAddress) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).map((sale, index) => <div className="nm-activity-row" key={(sale.txHash || sale.name + sale.blockNumber) + index}><div className="nm-row-avatar">↗</div><div className="nm-row-main"><strong>@{sale.name}</strong><small>{normalizeAddress(sale.buyer) === normalizeAddress(walletAddress) ? 'Bought' : 'Sold'} · Block {sale.blockNumber || '—'}</small></div><div className="nm-row-value">{fromWei(sale.amountWei)} <small>ASE</small></div>{sale.txHash && <a className="nm-row-action" href={'https://explorer.asentum.com/tx/' + encodeURIComponent(sale.txHash)} target="_blank" rel="noreferrer">View tx</a>}</div>)}</div> : <div className="nm-inline-empty">No completed trades for this wallet yet.</div>}
+            </section>
+            <section className="nm-activity-panel">
+              <div className="nm-panel-heading"><div><div className="nm-kicker">BIDS & OFFERS</div><h3>Your bid activity</h3></div><span>{myOffers.length} RECORDS</span></div>
+              {myOffers.length ? <div className="nm-activity-list">{myOffers.map((offer, index) => <div className="nm-activity-row" key={offer.id + '-' + index}><div className="nm-row-avatar nm-row-offer">◇</div><div className="nm-row-main"><strong>@{offer.name}</strong><small>{offer.direction === 'outgoing' ? 'Your bid' : 'Bid received'} · {offer.status}</small></div><div className="nm-row-value">{fromWei(offer.amountWei)} <small>ASE</small></div></div>)}</div> : <div className="nm-inline-empty">No bids or offers linked to this wallet yet.</div>}
+            </section>
+          </>}
+        </div>}
+
+        <footer className="nm-footer"><span>ASE-PLAY NAMES MARKETPLACE</span><span>Asentum native registry <i /> 5% completed-sale fee <i /> Testnet environment · Finalized data</span></footer>
       </div>
     </main>
   );
