@@ -117,14 +117,11 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       const readLogs = (address, event) => chain.getLogs({
         address, event, fromBlock: NAMES_HISTORY_START_BLOCK, toBlock: finalizedBlock,
       });
-      const [soldLogs, acceptedLogs, offerLogs, listedLogs, rejectedLogs, cancelledLogs, withdrawnLogs, registeredLogs, releasedLogs, transferredLogs] = await Promise.all([
+      const [soldLogs, acceptedLogs, offerLogs, listedLogs, registeredLogs, releasedLogs, transferredLogs] = await Promise.all([
         readLogs(MARKETPLACE_ADDRESS, 'NameSold'),
         readLogs(MARKETPLACE_ADDRESS, 'OfferAccepted'),
         readLogs(MARKETPLACE_ADDRESS, 'OfferMade'),
         readLogs(MARKETPLACE_ADDRESS, 'NameListed'),
-        readLogs(MARKETPLACE_ADDRESS, 'OfferRejected'),
-        readLogs(MARKETPLACE_ADDRESS, 'OfferCancelled'),
-        readLogs(MARKETPLACE_ADDRESS, 'OfferWithdrawn'),
         readLogs(NAMES_REGISTRY_ADDRESS, 'Registered'),
         readLogs(NAMES_REGISTRY_ADDRESS, 'ReservedReleased'),
         readLogs(NAMES_REGISTRY_ADDRESS, 'Transferred'),
@@ -147,9 +144,6 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         ...sales,
         ...(Array.isArray(offerLogs) ? offerLogs : []).map((log) => normalizeChainLog(log, 'OfferMade')),
         ...(Array.isArray(listedLogs) ? listedLogs : []).map((log) => normalizeChainLog(log, 'NameListed')),
-        ...(Array.isArray(rejectedLogs) ? rejectedLogs : []).map((log) => normalizeChainLog(log, 'OfferRejected')),
-        ...(Array.isArray(cancelledLogs) ? cancelledLogs : []).map((log) => normalizeChainLog(log, 'OfferCancelled')),
-        ...(Array.isArray(withdrawnLogs) ? withdrawnLogs : []).map((log) => normalizeChainLog(log, 'OfferWithdrawn')),
       ].map((log) => {
         const p = log.payload || {};
         return {
@@ -599,6 +593,10 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
               <div className="nm-panel-heading"><div><div className="nm-kicker">NATIVE REGISTRY</div><h3>Names you currently own</h3></div><span>{chainAnalytics.ownedNames.length} OWNED</span></div>
               {chainAnalytics.ownedNames.length ? <div className="nm-owned-name-grid">{chainAnalytics.ownedNames.map((ownedName) => <span className="nm-owned-name" key={ownedName}>@{ownedName}</span>)}</div> : <div className="nm-inline-empty">{chainAnalytics.loading ? 'Replaying finalized name ownership events…' : chainAnalytics.error ? 'Unable to verify current name ownership right now.' : 'No names currently owned by this wallet.'}</div>}
               {chainAnalytics.error && <div className="nm-analytics-warning">{chainAnalytics.error}</div>}
+            </section>
+            <section className="nm-activity-panel">
+              <div className="nm-panel-heading"><div><div className="nm-kicker">IN ESCROW</div><h3>Your active marketplace listings</h3></div><span>{myListings.filter((x) => x.status === 'active').length} LISTED</span></div>
+              {myListings.filter((x) => x.status === 'active').length ? <div className="nm-activity-list">{myListings.filter((x) => x.status === 'active').map((item) => <div className="nm-activity-row" key={item.id}><div className="nm-row-avatar">@</div><div className="nm-row-main"><strong>@{item.name}</strong><small>Held in marketplace escrow · Active listing</small></div><div className="nm-row-value">{fromWei(item.priceWei)} <small>ASE</small></div></div>)}</div> : <div className="nm-inline-empty">You have no active names listed in escrow.</div>}
             </section>
             <section className="nm-activity-panel">
               <div className="nm-panel-heading"><div><div className="nm-kicker">YOUR MARKET HISTORY</div><h3>Completed trades</h3></div><span>{chainAnalytics.sales.filter((x) => normalizeAddress(x.buyer) === normalizeAddress(walletAddress) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).length} TRADES</span></div>
