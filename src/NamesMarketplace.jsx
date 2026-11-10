@@ -386,9 +386,13 @@ function writeMarketplaceHistoryCache(cache) {
 }
 
 function marketplaceRecordKey(item) {
-  if (item?.listingId) return 'listing:' + String(item.listingId);
+  if (item?.event === 'NameSold' || item?.event === 'OfferAccepted') {
+    if (item?.listingId) return 'sale-listing:' + String(item.listingId);
+    if (item?.offerId) return 'sale-offer:' + String(item.offerId);
+  }
   if (item?.offerId) return 'offer:' + String(item.offerId);
   if (item?.txHash) return 'tx:' + String(item.txHash).toLowerCase() + ':' + String(item.logIndex ?? item.event ?? '');
+  if (item?.listingId) return 'listing-event:' + String(item.listingId) + ':' + String(item.event || '') + ':' + String(item.blockNumber || '');
   return [item?.event, item?.name, item?.seller, item?.buyer, item?.blockNumber, item?.amountWei].join(':');
 }
 
@@ -563,12 +567,12 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       if (!silent) setError('');
     } catch (e) {
       // Keep the last good inventory on transient RPC failures.
-      if (!silent && !listings.length) setError('Marketplace data is not available yet: ' + (e?.message || e));
+      if (!silent) setError('Marketplace data is not available yet: ' + (e?.message || e));
     } finally {
       if (!silent) setLoading(false);
       listingsBusyRef.current = false;
     }
-  }, [listings.length]);
+  }, []);
 
   const loadChainAnalytics = useCallback(async () => {
     const activeClient = clientRef.current;
@@ -578,9 +582,6 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       ...current,
       loading: !current.ownershipCountRead,
       ownershipSyncing: true,
-      feedLoading: true,
-      error: '',
-      feedError: '',
     }));
 
     let finalizedBlock = 0;
@@ -682,9 +683,10 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
     if (!activeClient) return;
 
     marketplaceFeedBusyRef.current = true;
+    const cachedSnapshot = marketplaceHistoryRef.current || readMarketplaceHistoryCache();
     setChainAnalytics((current) => ({
       ...current,
-      feedLoading: current.sales.length === 0,
+      feedLoading: current.feedLoading || !cachedSnapshot,
       feedError: '',
     }));
 
@@ -695,7 +697,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         throw new Error('Finalized marketplace history is not available yet.');
       }
 
-      let cache = marketplaceHistoryRef.current || readMarketplaceHistoryCache();
+      let cache = cachedSnapshot;
       if (!cache || cache.lastScannedBlock > finalizedBlock) {
         cache = {
           sales: [],
@@ -958,6 +960,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       setNotice(`@${normalized} is now listed for ${price} ASE.`);
       setName(''); setPrice('');
       await loadListings();
+      void loadMarketplaceFeed();
     } catch (e) {
       setError(e?.message || String(e));
     } finally { setBusy(false); }
@@ -974,6 +977,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       await waitFor(tx);
       setNotice(`Pending listing for @${normalized} was cleared. If the name was already deposited, it has been returned to your wallet.`);
       await loadListings();
+      void loadMarketplaceFeed();
     } catch (e) { setError(e?.message || String(e)); }
     finally { setBusy(false); }
   }
@@ -987,6 +991,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       await waitFor(tx);
       setNotice(`Purchase of @${item.name} confirmed.`);
       await loadListings();
+      void loadMarketplaceFeed();
     } catch (e) { setError(e?.message || String(e)); }
     finally { setBusy(false); }
   }
@@ -999,6 +1004,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       await waitFor(tx);
       setNotice(`@ ${item.name} has been returned to your wallet.`);
       await loadListings();
+      void loadMarketplaceFeed();
     } catch (e) { setError(e?.message || String(e)); }
     finally { setBusy(false); }
   }
@@ -1011,14 +1017,26 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       await waitFor(tx);
       setNotice(method === 'acceptOffer' ? `Offer accepted for @${offer.name}.` : method === 'rejectOffer' ? 'Offer rejected.' : 'Offer cancelled and ASE returned.');
       await loadListings();
+      void loadMarketplaceFeed();
       if (tab === 'my' || tab === 'profile') {
-        const [mine, own] = await Promise.all([
-          client.view(MARKETPLACE_ADDRESS, 'getMyOffers', [walletAddress]),
-          client.view(MARKETPLACE_ADDRESS, 'getMyListings', [walletAddress]),
+        const activeClient = clientRef.current;
+        const [mineResult, ownResult] = await Promise.all([
+          activeClient.view(MARKETPLACE_ADDRESS, 'getMyOffers', [walletAddress]),
+          activeClient.view(MARKETPLACE_ADDRESS, 'getMyListings', [walletAddress]),
         ]);
-        const incomingSets = await Promise.all((Array.isArray(own) ? own : []).map((item) => client.view(MARKETPLACE_ADDRESS, 'getOffers', [String(item.id)])));
-        setMyListings(Array.isArray(own) ? own : []);
-        setMyOffers([...(Array.isArray(mine) ? mine.map((x) => ({ ...x, direction: 'outgoing' })) : []), ...incomingSets.flatMap((items) => Array.isArray(items) ? items.map((x) => ({ ...x, direction: 'incoming' })) : [])]);
+        const mine = Array.isArray(mineResult) ? mineResult : [];
+        const own = Array.isArray(ownResult) ? ownResult : [];
+        const activeOwnListings = own.filter((item) => item.status === 'active');
+        const incomingSets = await Promise.all(activeOwnListings.map((item) =>
+          activeClient.view(MARKETPLACE_ADDRESS, 'getOffers', [String(item.id)]),
+        ));
+        setMyListings(own);
+        setMyOffers([
+          ...mine.map((item) => ({ ...item, direction: 'outgoing' })),
+          ...incomingSets.flatMap((items) => Array.isArray(items)
+            ? items.map((item) => ({ ...item, direction: 'incoming' }))
+            : []),
+        ]);
       }
     } catch (e) { setError(e?.message || String(e)); }
     finally { setBusy(false); }
@@ -1035,6 +1053,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       const tx = await marketplaceContract.call('makeOffer', [String(item.id)], amount);
       await waitFor(tx);
       setNotice(`Offer sent to the owner of @${item.name}.`);
+      void loadMarketplaceFeed();
     } catch (e) { setError(e?.message || String(e)); }
     finally { setBusy(false); }
   }
@@ -1269,7 +1288,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-violet">◇</span><small>BIDS MADE</small><strong>{myOffers.filter((x) => x.direction === 'outgoing').length}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-blue">⇄</span><small>BIDS RECEIVED</small><strong>{myOffers.filter((x) => x.direction === 'incoming').length}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-green">↗</span><small>COMPLETED TRADES</small><strong>{walletSales.length}</strong></article>
-              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-blue">₳</span><small>YOUR SALES VOLUME</small><strong>{fromWei(walletVolumeWei.toString())} <span>ASE</span></strong></article>
+              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-blue">₳</span><small>YOUR TRADED VOLUME</small><strong>{fromWei(walletVolumeWei.toString())} <span>ASE</span></strong></article>
             </div>
             <section className="nm-activity-panel">
               <div className="nm-panel-heading"><div><div className="nm-kicker">NATIVE REGISTRY</div><h3>Your on-chain name identity</h3></div><div className="nm-owned-heading-actions"><span>{chainAnalytics.ownershipCountRead ? chainAnalytics.ownedCount : 0} OWNED</span><button type="button" className="nm-feed-refresh" onClick={loadChainAnalytics} disabled={chainAnalytics.ownershipSyncing}>{chainAnalytics.ownershipSyncing ? 'Syncing…' : 'Sync names'}</button></div></div>
