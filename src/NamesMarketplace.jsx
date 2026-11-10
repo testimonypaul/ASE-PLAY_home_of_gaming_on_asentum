@@ -107,8 +107,10 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
     try {
       // Load the official Asentum SDK lazily so the marketplace's trading UI remains usable
       // even if the optional analytics module or RPC is temporarily unavailable.
-      const { AsentumClient } = await import(/* @vite-ignore */ 'https://esm.sh/@asentum/sdk@0.3.1?bundle');
-      const chain = new AsentumClient('https://testnet.asentum.com');
+      const chain = client;
+      if (typeof chain?.getHeads !== 'function' || typeof chain?.getLogs !== 'function') {
+        throw new Error('The connected Asentum client does not expose finalized registry logs. Refresh the app after reconnecting to the Asentum network.');
+      }
       const heads = await chain.getHeads();
       const finalizedBlock = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
       if (!Number.isFinite(finalizedBlock) || finalizedBlock < NAMES_HISTORY_START_BLOCK) {
@@ -117,15 +119,29 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       const readLogs = (address, event) => chain.getLogs({
         address, event, fromBlock: NAMES_HISTORY_START_BLOCK, toBlock: finalizedBlock,
       });
-      const [soldLogs, acceptedLogs, offerLogs, listedLogs, registeredLogs, releasedLogs, transferredLogs] = await Promise.all([
-        readLogs(MARKETPLACE_ADDRESS, 'NameSold'),
-        readLogs(MARKETPLACE_ADDRESS, 'OfferAccepted'),
-        readLogs(MARKETPLACE_ADDRESS, 'OfferMade'),
-        readLogs(MARKETPLACE_ADDRESS, 'NameListed'),
-        readLogs(NAMES_REGISTRY_ADDRESS, 'Registered'),
-        readLogs(NAMES_REGISTRY_ADDRESS, 'ReservedReleased'),
-        readLogs(NAMES_REGISTRY_ADDRESS, 'Transferred'),
+      const [registryResults, marketplaceResults] = await Promise.all([
+        Promise.allSettled([
+          readLogs(NAMES_REGISTRY_ADDRESS, 'Registered'),
+          readLogs(NAMES_REGISTRY_ADDRESS, 'ReservedReleased'),
+          readLogs(NAMES_REGISTRY_ADDRESS, 'Transferred'),
+        ]),
+        Promise.allSettled([
+          readLogs(MARKETPLACE_ADDRESS, 'NameSold'),
+          readLogs(MARKETPLACE_ADDRESS, 'OfferAccepted'),
+          readLogs(MARKETPLACE_ADDRESS, 'OfferMade'),
+          readLogs(MARKETPLACE_ADDRESS, 'NameListed'),
+        ]),
       ]);
+      const registryFailure = registryResults.find((result) => result.status === 'rejected');
+      if (registryFailure) throw registryFailure.reason;
+      const [registeredLogs, releasedLogs, transferredLogs] = registryResults.map((result) => result.value);
+      const [soldResult, acceptedResult, offerResult, listedResult] = marketplaceResults;
+      const soldLogs = soldResult.status === 'fulfilled' ? soldResult.value : [];
+      const acceptedLogs = acceptedResult.status === 'fulfilled' ? acceptedResult.value : [];
+      const offerLogs = offerResult.status === 'fulfilled' ? offerResult.value : [];
+      const listedLogs = listedResult.status === 'fulfilled' ? listedResult.value : [];
+      const marketplaceError = marketplaceResults.some((result) => result.status === 'rejected')
+        ? 'Registry ownership is verified, but some marketplace activity feeds are temporarily unavailable.' : '';
       const sales = [
         ...(Array.isArray(soldLogs) ? soldLogs : []).map((log) => normalizeChainLog(log, 'NameSold')),
         ...(Array.isArray(acceptedLogs) ? acceptedLogs : []).map((log) => normalizeChainLog(log, 'OfferAccepted')),
@@ -173,14 +189,14 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       });
       const ownedNames = [...owners.entries()].filter(([, owner]) => owner === normalizeAddress(walletAddress))
         .map(([ownedName]) => ownedName).sort();
-      setChainAnalytics({ loading: false, error: '', finalizedBlock, sales, activity, ownedNames });
+      setChainAnalytics({ loading: false, error: marketplaceError, finalizedBlock, sales, activity, ownedNames });
     } catch (e) {
       setChainAnalytics((current) => ({
         ...current, loading: false,
         error: e?.message || 'Unable to load finalized marketplace activity.',
       }));
     }
-  }, [walletAddress]);
+  }, [client, walletAddress]);
 
   useEffect(() => { loadChainAnalytics(); }, [loadChainAnalytics]);
 
@@ -371,7 +387,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       <div className="nm-shell">
         <header className="nm-header">
           <div className="nm-heading">
-            <div className="nm-eyebrow"><span className="nm-eyebrow-mark">A</span> ASE-PLAY <span className="nm-eyebrow-divider">/</span> NATIVE ASENTUM @NAMES</div>
+            <div className="nm-eyebrow"><img className="nm-eyebrow-mark nm-brand-emblem" src="/ase-play-names-emblem.jpg" alt="ASE-PLAY emblem" /> ASE-PLAY <span className="nm-eyebrow-divider">/</span> NATIVE ASENTUM @NAMES</div>
             <h1>Names <span>Marketplace</span></h1>
             <p>Discover, trade and collect registered Asentum names. Every name remains on the native registry, with secure escrow settlement powered by ASE-PLAY.</p>
             <div className="nm-header-badges">
@@ -552,7 +568,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
             <section className="nm-connect-panel"><div className="nm-connect-symbol">⌑</div><h3>Your marketplace, in one place.</h3><p>Connect your Asentum wallet to view your active listings, incoming offers and offer activity.</p><button type="button" onClick={openConnect} className="nm-primary-button">Connect wallet <span>→</span></button></section>
           ) : <>
             <section className="nm-wallet-card">
-              <div className="nm-wallet-card-main"><span className="nm-wallet-avatar">A</span><div><small>CONNECTED ASENTUM WALLET</small><strong>{walletDisplayAddress || 'Connected wallet'}</strong></div></div>
+              <div className="nm-wallet-card-main"><img className="nm-wallet-avatar nm-brand-emblem" src="/ase-play-names-emblem.jpg" alt="ASE-PLAY emblem" /><div><small>CONNECTED ASENTUM WALLET</small><strong>{walletDisplayAddress || 'Connected wallet'}</strong></div></div>
               <span className="nm-wallet-live"><i /> LIVE</span>
             </section>
             <div className="nm-stat-grid">
@@ -591,7 +607,22 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
             </div>
             <section className="nm-activity-panel">
               <div className="nm-panel-heading"><div><div className="nm-kicker">NATIVE REGISTRY</div><h3>Names you currently own</h3></div><span>{chainAnalytics.ownedNames.length} OWNED</span></div>
-              {chainAnalytics.ownedNames.length ? <div className="nm-owned-name-grid">{chainAnalytics.ownedNames.map((ownedName) => <span className="nm-owned-name" key={ownedName}>@{ownedName}</span>)}</div> : <div className="nm-inline-empty">{chainAnalytics.loading ? 'Replaying finalized name ownership events…' : chainAnalytics.error ? 'Unable to verify current name ownership right now.' : 'No names currently owned by this wallet.'}</div>}
+              {chainAnalytics.ownedNames.length ? <div className="nm-owned-name-grid">{chainAnalytics.ownedNames.map((ownedName) => {
+                const variant = [...ownedName].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 4;
+                return <article className={`nm-owned-name-card nm-owned-name-v${variant}`} key={ownedName}>
+                  <div className="nm-owned-name-card-top">
+                    <img src="/ase-play-names-emblem.jpg" alt="" />
+                    <span>REGISTRY VERIFIED</span>
+                    <span className="nm-owned-live"><i /> OWNED</span>
+                  </div>
+                  <div className="nm-owned-name-art">
+                    <span className="nm-owned-at">@</span>
+                    <strong>{ownedName}</strong>
+                    <small>ASENTUM NATIVE IDENTITY</small>
+                  </div>
+                  <div className="nm-owned-name-card-foot"><span>ON-CHAIN ASSET</span><span>↗</span></div>
+                </article>;
+              })}</div> : <div className="nm-inline-empty">{chainAnalytics.loading ? 'Replaying finalized name ownership events…' : chainAnalytics.error ? 'Unable to verify current name ownership right now.' : 'No names currently owned by this wallet.'}</div>}
               {chainAnalytics.error && <div className="nm-analytics-warning">{chainAnalytics.error}</div>}
             </section>
             <section className="nm-activity-panel">
