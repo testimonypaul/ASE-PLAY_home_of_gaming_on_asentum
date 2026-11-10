@@ -111,6 +111,208 @@ async function readFinalizedLogs(client, address, fromBlock, toBlock) {
   await Promise.all(ranges.map(([start, end]) => readRange(start, end)));
   return logs;
 }
+
+const REGISTRY_OWNERSHIP_TOPICS = Object.freeze({
+  Registered: '0x92aeebc3bc792ef367722d5bd4d302afe47f7b61e4b9f3916f92f7cf59391fac',
+  Transferred: '0x439987717eb8fa9cc6f7ed22b21badec33d58c5d2cc8caf9038a7fcee0b75620',
+  ReservedReleased: '0xf3874559adfaf76be09ed564887c1caf4b412d4ce882023bcdf0fbde1692cb36',
+});
+const REGISTRY_TOPIC_EVENTS = Object.fromEntries(
+  Object.entries(REGISTRY_OWNERSHIP_TOPICS).map(([event, topic]) => [topic, event]),
+);
+const OWNERSHIP_CACHE_VERSION = 1;
+
+function readOwnershipCache(address) {
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = window.localStorage.getItem('aseplay:native-name-ownership:v1:' + normalizeAddress(address));
+    if (!raw) return null;
+    const cache = JSON.parse(raw);
+    if (cache?.version !== OWNERSHIP_CACHE_VERSION || !Array.isArray(cache.names)) return null;
+    const names = cache.names
+      .map((value) => String(value || '').replace(/^@/, '').toLowerCase())
+      .filter((value) => /^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/.test(value) && !value.includes('--'));
+    const lastScannedBlock = Number(cache.lastScannedBlock);
+    if (!Number.isSafeInteger(lastScannedBlock) || lastScannedBlock < NAMES_HISTORY_START_BLOCK) return null;
+    return { names: [...new Set(names)], lastScannedBlock };
+  } catch {
+    return null;
+  }
+}
+
+function writeOwnershipCache(address, names, lastScannedBlock) {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(
+      'aseplay:native-name-ownership:v1:' + normalizeAddress(address),
+      JSON.stringify({ version: OWNERSHIP_CACHE_VERSION, names, lastScannedBlock }),
+    );
+  } catch {
+    // Ownership remains usable when browser storage is disabled or full.
+  }
+}
+
+function registryEventName(log) {
+  const explicit = typeof log?.event === 'string'
+    ? log.event
+    : typeof log?.eventName === 'string'
+      ? log.eventName
+      : typeof log?.event?.name === 'string'
+        ? log.event.name
+        : '';
+  if (explicit in REGISTRY_OWNERSHIP_TOPICS) return explicit;
+  const topic = String(log?.topics?.[0] || '').toLowerCase();
+  return REGISTRY_TOPIC_EVENTS[topic] || '';
+}
+
+function applyRegistryOwnershipLogs(previousNames, logs, walletAddress) {
+  const wallet = normalizeAddress(walletAddress);
+  const owned = new Set(previousNames);
+  const ordered = [...logs].sort((a, b) => blockOrder(a) - blockOrder(b));
+
+  for (const log of ordered) {
+    const event = registryEventName(log);
+    if (!event) continue;
+    const payload = decodeLogPayload(log);
+    const name = String(payload?.name || '').replace(/^@/, '').toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/.test(name) || name.includes('--')) continue;
+
+    if (event === 'Registered') {
+      const owner = normalizeAddress(payload?.owner);
+      if (owner && owner === wallet) owned.add(name);
+      else if (owner) owned.delete(name);
+    } else if (event === 'ReservedReleased') {
+      const owner = normalizeAddress(payload?.to);
+      if (owner && owner === wallet) owned.add(name);
+      else if (owner) owned.delete(name);
+    } else if (event === 'Transferred') {
+      const from = normalizeAddress(payload?.from);
+      const to = normalizeAddress(payload?.to);
+      if (from === wallet) owned.delete(name);
+      if (to === wallet) owned.add(name);
+    }
+  }
+
+  return [...owned].sort((a, b) => a.localeCompare(b));
+}
+
+async function readRegistryOwnershipLogs(client, fromBlock, toBlock) {
+  const rpc = rpcBaseFor(client);
+  const contract = normalizeAddress(NAMES_REGISTRY_ADDRESS);
+  const logs = [];
+  const topics = Object.values(REGISTRY_OWNERSHIP_TOPICS);
+
+  async function readRange(start, end, depth = 0) {
+    let response;
+    try {
+      response = await fetchWithTimeout(rpc, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'eth_getLogs',
+          params: [{
+            address: contract,
+            fromBlock: '0x' + start.toString(16),
+            toBlock: '0x' + end.toString(16),
+            topics: [topics],
+          }],
+        }),
+      }, 15000);
+    } catch (error) {
+      if (end > start && depth < 8 && /timeout|network|fetch|gateway/i.test(String(error?.message || error))) {
+        const middle = Math.floor((start + end) / 2);
+        await readRange(start, middle, depth + 1);
+        await readRange(middle + 1, end, depth + 1);
+        return;
+      }
+      throw new Error('Asentum name-history query failed for blocks ' + start + '–' + end + ': ' + (error?.message || error));
+    }
+
+    if (!response.ok) {
+      if ((response.status === 502 || response.status === 504) && end > start && depth < 8) {
+        const middle = Math.floor((start + end) / 2);
+        await readRange(start, middle, depth + 1);
+        await readRange(middle + 1, end, depth + 1);
+        return;
+      }
+      throw new Error('Asentum name-history query failed (HTTP ' + response.status + ', blocks ' + start + '–' + end + ').');
+    }
+
+    const body = await response.json();
+    if (body?.error) {
+      const message = String(body.error.message || 'Registry event query failed.');
+      if (/timeout|too many results|result limit|block range|range too wide/i.test(message) && end > start && depth < 8) {
+        const middle = Math.floor((start + end) / 2);
+        await readRange(start, middle, depth + 1);
+        await readRange(middle + 1, end, depth + 1);
+        return;
+      }
+      throw new Error(message);
+    }
+    if (!Array.isArray(body?.result)) throw new Error('Asentum returned an invalid name-history response.');
+    logs.push(...body.result);
+  }
+
+  // Keep registry-history requests sequential and narrowly filtered to avoid
+  // large parallel RPC bursts against public Asentum nodes.
+  const chunkSize = 9000;
+  for (let start = fromBlock; start <= toBlock; start += chunkSize) {
+    await readRange(start, Math.min(toBlock, start + chunkSize - 1));
+  }
+  return logs.sort((a, b) => blockOrder(a) - blockOrder(b));
+}
+
+async function syncOwnedNameCollection(client, registryContract, walletAddress, ownedCount, primaryName, finalizedBlock) {
+  const wallet = normalizeAddress(walletAddress);
+  if (!wallet) throw new Error('Connect an Asentum wallet to sync owned names.');
+
+  if (ownedCount === 0) {
+    writeOwnershipCache(walletAddress, [], finalizedBlock);
+    return [];
+  }
+
+  // A one-name wallet can be verified directly without scanning registry history.
+  if (ownedCount === 1 && primaryName) {
+    const record = await registryContract.view('get', [primaryName]);
+    if (!record || normalizeAddress(record.owner) !== wallet) {
+      throw new Error('The registry count says this wallet owns one name, but the primary name could not be verified against its owner record.');
+    }
+    writeOwnershipCache(walletAddress, [primaryName], finalizedBlock);
+    return [primaryName];
+  }
+
+  const cache = readOwnershipCache(walletAddress);
+  const cacheIsCurrent = cache && cache.lastScannedBlock <= finalizedBlock;
+  let names = cacheIsCurrent ? cache.names : [];
+  const fromBlock = cacheIsCurrent ? cache.lastScannedBlock + 1 : NAMES_HISTORY_START_BLOCK;
+  const logs = fromBlock <= finalizedBlock
+    ? await readRegistryOwnershipLogs(client, fromBlock, finalizedBlock)
+    : [];
+  names = applyRegistryOwnershipLogs(names, logs, walletAddress);
+
+  const matchesRegistry = (items) => (
+    items.length === ownedCount && (!primaryName || items.includes(primaryName))
+  );
+
+  // If the incremental cache is stale or incomplete, rebuild once from activation.
+  if (!matchesRegistry(names) && cacheIsCurrent) {
+    const completeHistory = await readRegistryOwnershipLogs(client, NAMES_HISTORY_START_BLOCK, finalizedBlock);
+    names = applyRegistryOwnershipLogs([], completeHistory, walletAddress);
+  }
+
+  if (!matchesRegistry(names)) {
+    throw new Error(
+      'Asentum confirms ' + ownedCount + ' name(s) for this wallet, but the registry ownership history resolved ' +
+      names.length + '. The marketplace will not display an incomplete collection. Please retry the sync.',
+    );
+  }
+
+  writeOwnershipCache(walletAddress, names, finalizedBlock);
+  return names;
+}
+
 function normalizeChainLog(log, event) {
   return { ...log, event, payload: decodeLogPayload(log) };
 }
@@ -164,7 +366,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   const [listings, setListings] = useState([]);
   const [myOffers, setMyOffers] = useState([]);
   const [myListings, setMyListings] = useState([]);
-  const [chainAnalytics, setChainAnalytics] = useState({ loading: true, feedLoading: true, error: '', feedError: '', ownershipVerified: false, finalizedBlock: 0, sales: [], activity: [], ownedNames: [], primaryName: '', ownedCount: 0 });
+  const [chainAnalytics, setChainAnalytics] = useState({ loading: true, feedLoading: true, error: '', feedError: '', ownershipVerified: false, ownershipCountRead: false, ownershipError: '', finalizedBlock: 0, namesSyncedBlock: 0, sales: [], activity: [], ownedNames: [], primaryName: '', ownedCount: 0 });
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [offerPrice, setOfferPrice] = useState({});
@@ -188,34 +390,82 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   useEffect(() => { loadListings(); }, [loadListings]);
 
   const loadChainAnalytics = useCallback(async () => {
-    setChainAnalytics((current) => ({ ...current, loading: true, feedLoading: true, error: '', feedError: '', ownershipVerified: false, ownedNames: [], primaryName: '', ownedCount: 0, sales: [], activity: [] }));
+    setChainAnalytics((current) => ({
+      ...current, loading: true, feedLoading: true, error: '', feedError: '',
+      ownershipVerified: false, ownershipCountRead: false, ownershipError: '',
+      ownedNames: [], primaryName: '', ownedCount: 0, namesSyncedBlock: 0,
+      sales: [], activity: [],
+    }));
 
-    // Fast registry views are independent of historical event indexing.
+    let finalizedBlock = 0;
+    let countRead = false;
+    let ownedCount = 0;
+    let primaryName = '';
+
+    // Read the authoritative count and primary name directly from the registry.
     try {
-      if (!registryContract?.view || !walletAddress) throw new Error('Connect an Asentum wallet to verify registry ownership.');
-      const [primaryResult, countResult] = await Promise.all([
+      if (!registryContract?.view || !walletAddress) {
+        throw new Error('Connect an Asentum wallet to verify registry ownership.');
+      }
+
+      const [primaryResult, countResult, heads] = await Promise.all([
         registryContract.view('primaryOf', [walletAddress]),
         registryContract.view('namesOfCount', [walletAddress]),
+        readFinalizedHeads(client),
       ]);
-      const primaryName = String(primaryResult || '').replace(/^@/, '').toLowerCase();
-      const ownedCount = Math.max(0, Number(countResult || 0));
+
+      primaryName = String(primaryResult || '').replace(/^@/, '').toLowerCase();
+      ownedCount = Number(countResult || 0);
+      if (!Number.isSafeInteger(ownedCount) || ownedCount < 0) {
+        throw new Error('Asentum returned an invalid owned-name count.');
+      }
+      countRead = true;
+
+      finalizedBlock = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
+      if (!Number.isSafeInteger(finalizedBlock) || finalizedBlock < NAMES_HISTORY_START_BLOCK) {
+        if (ownedCount > 1 || (ownedCount === 1 && !primaryName)) {
+          throw new Error('The finalized Asentum block is not available for syncing your complete name collection.');
+        }
+        finalizedBlock = NAMES_HISTORY_START_BLOCK;
+      }
+
+      const ownedNames = await syncOwnedNameCollection(
+        client, registryContract, walletAddress, ownedCount, primaryName, finalizedBlock,
+      );
+
       setChainAnalytics((current) => ({
-        ...current, loading: false, ownershipVerified: true,
-        primaryName, ownedCount, ownedNames: primaryName ? [primaryName] : [],
+        ...current,
+        loading: false,
+        ownershipVerified: true,
+        ownershipCountRead: true,
+        ownershipError: '',
+        finalizedBlock,
+        namesSyncedBlock: finalizedBlock,
+        primaryName,
+        ownedCount,
+        ownedNames,
       }));
     } catch (e) {
       setChainAnalytics((current) => ({
-        ...current, loading: false, ownershipVerified: false,
-        error: e?.message || 'Unable to read the native name registry.',
+        ...current,
+        loading: false,
+        ownershipVerified: false,
+        ownershipCountRead: countRead,
+        ownershipError: e?.message || 'Unable to read the native name registry.',
+        finalizedBlock,
+        primaryName,
+        ownedCount,
       }));
-      return;
     }
 
-    // Only recent marketplace activity is scanned, and it cannot block ownership.
+    // Marketplace activity is separate from name ownership and remains bounded
+    // to the latest 5,000 finalized blocks.
     try {
-      const heads = await readFinalizedHeads(client);
-      const finalizedBlock = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
-      if (!Number.isFinite(finalizedBlock) || finalizedBlock < NAMES_HISTORY_START_BLOCK) {
+      if (!finalizedBlock) {
+        const heads = await readFinalizedHeads(client);
+        finalizedBlock = Number(heads?.finalized ?? heads?.finalizedHeight ?? 0);
+      }
+      if (!Number.isSafeInteger(finalizedBlock) || finalizedBlock < NAMES_HISTORY_START_BLOCK) {
         throw new Error('Finalized marketplace activity is not available yet.');
       }
       const recentFromBlock = Math.max(NAMES_HISTORY_START_BLOCK, finalizedBlock - 5000);
@@ -657,30 +907,32 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
               <span className="nm-wallet-live"><i /> CONNECTED</span>
             </section>
             <div className="nm-stat-grid nm-profile-stats">
-              <article className="nm-stat-card"><span className="nm-stat-icon">＠</span><small>NAMES YOU OWN</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.ownershipVerified ? chainAnalytics.ownedCount : '—'}</strong></article>
+              <article className="nm-stat-card"><span className="nm-stat-icon">＠</span><small>NAMES YOU OWN</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.ownershipCountRead ? chainAnalytics.ownedCount : '—'}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-violet">◇</span><small>BIDS MADE</small><strong>{myOffers.filter((x) => x.direction === 'outgoing').length}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-blue">⇄</span><small>BIDS RECEIVED</small><strong>{myOffers.filter((x) => x.direction === 'incoming').length}</strong></article>
               <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-green">↗</span><small>COMPLETED TRADES</small><strong>{chainAnalytics.sales.filter((x) => normalizeAddress(x.buyer) === normalizeAddress(walletAddress) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).length}</strong></article>
             </div>
             <section className="nm-activity-panel">
               <div className="nm-panel-heading"><div><div className="nm-kicker">NATIVE REGISTRY</div><h3>Your on-chain name identity</h3></div><span>{chainAnalytics.ownershipVerified ? chainAnalytics.ownedCount : '—'} OWNED</span></div>
-              {chainAnalytics.primaryName ? <div className="nm-owned-name-grid">{chainAnalytics.ownedNames.map((ownedName) => {
+              {chainAnalytics.ownershipVerified && chainAnalytics.ownedNames.length > 0 ? <div className="nm-owned-name-grid">{chainAnalytics.ownedNames.map((ownedName) => {
                 const variant = [...ownedName].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 4;
+                const isPrimary = ownedName === chainAnalytics.primaryName;
                 return <article className={`nm-owned-name-card nm-owned-name-v${variant}`} key={ownedName}>
                   <div className="nm-owned-name-card-top">
                     <img src="/ase-play-names-emblem.jpg" alt="" />
-                    <span>PRIMARY NAME · REGISTRY VERIFIED</span>
+                    <span>{isPrimary ? 'PRIMARY NAME' : 'OWNED NAME'} · REGISTRY VERIFIED</span>
                     <span className="nm-owned-live"><i /> OWNED</span>
                   </div>
                   <div className="nm-owned-name-art">
                     <span className="nm-owned-at">@</span>
                     <strong>{ownedName}</strong>
-                    <small>ASENTUM PRIMARY IDENTITY</small>
+                    <small>{isPrimary ? 'ASENTUM PRIMARY IDENTITY' : 'ASENTUM NATIVE NAME'}</small>
                   </div>
                   <div className="nm-owned-name-card-foot"><span>ON-CHAIN ASSET</span><span>↗</span></div>
                 </article>;
-              })}</div> : <div className="nm-inline-empty">{chainAnalytics.loading ? 'Checking the Asentum name registry…' : chainAnalytics.ownershipVerified ? 'No primary name is set for this wallet.' : 'Unable to verify this wallet's registry data right now.'}</div>}
-              {chainAnalytics.error && <div className="nm-analytics-warning">{chainAnalytics.error}</div>}
+              })}</div> : <div className="nm-inline-empty">{chainAnalytics.loading ? 'Checking the Asentum registry and syncing every name owned by this wallet…' : chainAnalytics.ownershipVerified && chainAnalytics.ownedCount === 0 ? 'This wallet has no registered Asentum names yet.' : chainAnalytics.ownershipError || 'Unable to verify the complete name collection right now.'}</div>}
+              {chainAnalytics.ownershipError && <div className="nm-analytics-warning">{chainAnalytics.ownershipError}</div>}
+              {chainAnalytics.ownershipVerified && chainAnalytics.namesSyncedBlock > 0 && <div className="nm-analytics-warning">Ownership verified against the registry · synced through finalized block {chainAnalytics.namesSyncedBlock.toLocaleString()}</div>}
             </section>
             <section className="nm-activity-panel">
               <div className="nm-panel-heading"><div><div className="nm-kicker">IN ESCROW</div><h3>Your active marketplace listings</h3></div><span>{myListings.filter((x) => x.status === 'active').length} LISTED</span></div>
