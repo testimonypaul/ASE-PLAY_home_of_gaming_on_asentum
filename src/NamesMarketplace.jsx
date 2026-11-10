@@ -117,12 +117,16 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
       const readLogs = (address, event) => chain.getLogs({
         address, event, fromBlock: NAMES_HISTORY_START_BLOCK, toBlock: finalizedBlock,
       });
-      const [soldLogs, acceptedLogs, offerLogs, listedLogs, registeredLogs, transferredLogs] = await Promise.all([
+      const [soldLogs, acceptedLogs, offerLogs, listedLogs, rejectedLogs, cancelledLogs, withdrawnLogs, registeredLogs, releasedLogs, transferredLogs] = await Promise.all([
         readLogs(MARKETPLACE_ADDRESS, 'NameSold'),
         readLogs(MARKETPLACE_ADDRESS, 'OfferAccepted'),
         readLogs(MARKETPLACE_ADDRESS, 'OfferMade'),
         readLogs(MARKETPLACE_ADDRESS, 'NameListed'),
+        readLogs(MARKETPLACE_ADDRESS, 'OfferRejected'),
+        readLogs(MARKETPLACE_ADDRESS, 'OfferCancelled'),
+        readLogs(MARKETPLACE_ADDRESS, 'OfferWithdrawn'),
         readLogs(NAMES_REGISTRY_ADDRESS, 'Registered'),
+        readLogs(NAMES_REGISTRY_ADDRESS, 'ReservedReleased'),
         readLogs(NAMES_REGISTRY_ADDRESS, 'Transferred'),
       ]);
       const sales = [
@@ -143,6 +147,9 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         ...sales,
         ...(Array.isArray(offerLogs) ? offerLogs : []).map((log) => normalizeChainLog(log, 'OfferMade')),
         ...(Array.isArray(listedLogs) ? listedLogs : []).map((log) => normalizeChainLog(log, 'NameListed')),
+        ...(Array.isArray(rejectedLogs) ? rejectedLogs : []).map((log) => normalizeChainLog(log, 'OfferRejected')),
+        ...(Array.isArray(cancelledLogs) ? cancelledLogs : []).map((log) => normalizeChainLog(log, 'OfferCancelled')),
+        ...(Array.isArray(withdrawnLogs) ? withdrawnLogs : []).map((log) => normalizeChainLog(log, 'OfferWithdrawn')),
       ].map((log) => {
         const p = log.payload || {};
         return {
@@ -158,6 +165,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
 
       const ownershipEvents = [
         ...(Array.isArray(registeredLogs) ? registeredLogs : []).map((log) => normalizeChainLog(log, 'Registered')),
+        ...(Array.isArray(releasedLogs) ? releasedLogs : []).map((log) => normalizeChainLog(log, 'ReservedReleased')),
         ...(Array.isArray(transferredLogs) ? transferredLogs : []).map((log) => normalizeChainLog(log, 'Transferred')),
       ].sort((a, b) => blockOrder(a) - blockOrder(b));
       const owners = new Map();
@@ -166,6 +174,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         const n = String(p.name || '').replace(/^@/, '').toLowerCase();
         if (!n) return;
         if (log.event === 'Registered' && p.owner) owners.set(n, normalizeAddress(p.owner));
+        if (log.event === 'ReservedReleased' && p.to) owners.set(n, normalizeAddress(p.to));
         if (log.event === 'Transferred' && p.to) owners.set(n, normalizeAddress(p.to));
       });
       const ownedNames = [...owners.entries()].filter(([, owner]) => owner === normalizeAddress(walletAddress))
@@ -580,10 +589,11 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
               <div className="nm-wallet-card-main"><span className="nm-wallet-avatar">A</span><div><small>TRADER WALLET</small><strong>{walletDisplayAddress || 'Connected wallet'}</strong></div></div>
               <span className="nm-wallet-live"><i /> CONNECTED</span>
             </section>
-            <div className="nm-stat-grid">
+            <div className="nm-stat-grid nm-profile-stats">
               <article className="nm-stat-card"><span className="nm-stat-icon">＠</span><small>NAMES YOU OWN</small><strong>{chainAnalytics.loading ? '…' : chainAnalytics.ownedNames.length}</strong></article>
-              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-violet">◇</span><small>YOUR BIDS</small><strong>{myOffers.filter((x) => x.direction === 'outgoing').length}</strong></article>
-              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-green">↗</span><small>COMPLETED TRADES</small><strong>{chainAnalytics.sales.filter((x) => [normalizeAddress(walletAddress)].includes(normalizeAddress(x.buyer)) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).length}</strong></article>
+              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-violet">◇</span><small>BIDS MADE</small><strong>{myOffers.filter((x) => x.direction === 'outgoing').length}</strong></article>
+              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-blue">⇄</span><small>BIDS RECEIVED</small><strong>{myOffers.filter((x) => x.direction === 'incoming').length}</strong></article>
+              <article className="nm-stat-card"><span className="nm-stat-icon nm-stat-green">↗</span><small>COMPLETED TRADES</small><strong>{chainAnalytics.sales.filter((x) => normalizeAddress(x.buyer) === normalizeAddress(walletAddress) || normalizeAddress(x.seller) === normalizeAddress(walletAddress)).length}</strong></article>
             </div>
             <section className="nm-activity-panel">
               <div className="nm-panel-heading"><div><div className="nm-kicker">NATIVE REGISTRY</div><h3>Names you currently own</h3></div><span>{chainAnalytics.ownedNames.length} OWNED</span></div>
