@@ -10,11 +10,6 @@ const WEI = 10n ** 18n;
 
 const NAMES_REGISTRY_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
 const NAMES_HISTORY_START_BLOCK = 1200000;
-const EXCLUSIVE_PREVIEW_SALES = [
-  { name: 'ase', amountWei: (500n * WEI).toString(), buyer: '0x9b7a...41c2', seller: '0x42d1...8f90', event: 'NameSold', blockNumber: 1204821, preview: true },
-  { name: 'milkie', amountWei: (1250n * WEI).toString(), buyer: '0x71a4...9d02', seller: '0x8c2f...3e11', event: 'OfferAccepted', blockNumber: 1204610, preview: true },
-  { name: 'asentum', amountWei: (800n * WEI).toString(), buyer: '0x5a31...bb19', seller: '0x19e2...a640', event: 'NameSold', blockNumber: 1204392, preview: true },
-];
 function decodeLogPayload(log) {
   for (const candidate of [log?.payload, log?.args, log?.data, log?.returnValue]) {
     if (typeof candidate === 'string') {
@@ -455,10 +450,10 @@ function parseMarketplaceLog(log) {
   };
 
   const isSale = Boolean(
+    (inferredEvent === 'NameSold' || inferredEvent === 'OfferAccepted') &&
     seller &&
     buyer &&
-    amountWei !== '0' &&
-    payload?.status !== 'open'
+    amountWei !== '0'
   );
 
   return {
@@ -848,7 +843,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   const exclusiveSales = useMemo(() => chainAnalytics.sales.filter(
     (sale) => BigInt(sale.amountWei || '0') >= 500n * WEI
   ), [chainAnalytics.sales]);
-  const showcaseItems = exclusiveSales.length ? exclusiveSales.slice(0, 12) : EXCLUSIVE_PREVIEW_SALES;
+  const showcaseItems = exclusiveSales.slice(0, 12);
 
   useEffect(() => {
     if (!['my', 'profile'].includes(tab) || !connected || !MARKETPLACE_ADDRESS || !walletAddress) return;
@@ -1129,7 +1124,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
 
           <section className="nm-exclusive-section">
             <div className="nm-exclusive-heading">
-              <div><div className="nm-kicker">THE 500+ CLUB</div><h3>Exclusive name sales</h3><p>Names that have actually sold for 500 ASE or more.</p></div>
+              <div><div className="nm-kicker">THE 500+ CLUB</div><h3>Exclusive name sales</h3><p>Confirmed marketplace trades of 500 ASE or more.</p></div>
               <span className="nm-exclusive-count">{exclusiveSales.length} VERIFIED SALES</span>
             </div>
             {showcaseItems.length ? <div className="nm-marquee-window">
@@ -1139,12 +1134,11 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
                     <span className="nm-exclusive-crown">✦ EXCLUSIVE</span>
                     <strong>@{sale.name}</strong>
                     <span className="nm-exclusive-price">{fromWei(sale.amountWei)} <small>ASE</small></span>
-                    <small className="nm-exclusive-proof">{sale.preview ? 'Preview sample · not a real sale' : sale.event === 'OfferAccepted' ? 'Accepted bid · finalized' : 'Buy now · finalized'}</small>
+                    <small className="nm-exclusive-proof">{sale.preview ? 'Preview sample · not a real sale' : sale.event === 'OfferAccepted' ? 'Accepted bid · confirmed' : 'Buy now · confirmed'}</small>
                   </article>
                 ))}
               </div>
-            </div> : <div className="nm-exclusive-empty">{chainAnalytics.loading ? 'Checking finalized sales…' : chainAnalytics.error ? 'Unable to verify completed sales right now. The showcase will return when chain data is available.' : 'No completed 500+ ASE sales yet. This showcase only fills when a qualifying trade is confirmed.'}</div>}
-            {exclusiveSales.length === 0 && <span className="nm-preview-note">PREVIEW MODE · SAMPLE CARDS ONLY · NOT LIVE DATA</span>}
+            </div> : <div className="nm-exclusive-empty">{chainAnalytics.loading ? 'Checking on-chain sales…' : chainAnalytics.error ? 'Unable to verify completed sales right now. The showcase will return when chain data is available.' : 'No confirmed 500+ ASE marketplace trades yet. This showcase fills when a qualifying sale is detected on-chain.'}</div>}
           </section>
 
           <section className="nm-recent-trades">
@@ -1156,7 +1150,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
                 <strong className="nm-feed-amount">{fromWei(item.amountWei)} <small>ASE</small></strong>
                 {item.txHash && <a className="nm-feed-link" href={'https://explorer.asentum.com/tx/' + encodeURIComponent(item.txHash)} target="_blank" rel="noreferrer">View</a>}
               </div>
-            ))}</div> : <div className="nm-inline-empty">{chainAnalytics.feedLoading ? 'Loading recent marketplace events…' : chainAnalytics.feedError ? 'Activity feed is temporarily unavailable.' : 'No recent marketplace activity in the latest 5,000 finalized blocks.'}</div>}
+            ))}</div> : <div className="nm-inline-empty">{chainAnalytics.feedLoading ? 'Loading recent marketplace events…' : chainAnalytics.feedError ? 'Activity feed is temporarily unavailable.' : 'No marketplace activity has been indexed yet.'}</div>}
             {chainAnalytics.feedError && <div className="nm-analytics-warning">{chainAnalytics.feedError}</div>}
           </section>
 
