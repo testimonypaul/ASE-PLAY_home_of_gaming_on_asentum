@@ -538,3 +538,37 @@
   .nm-owned-name-card { padding: 13px; }
   .nm-owned-name-art { min-height: 108px; }
 }
+
+
+/* Branded, name-specific artwork for every live marketplace listing. */
+.nm-name-art {
+  border-color: color-mix(in srgb, var(--name-art-accent, #42d9ff) 30%, transparent);
+  background:
+    radial-gradient(ellipse at 50% 48%, color-mix(in srgb, var(--name-art-accent, #42d9ff) 17%, transparent), transparent 58%),
+    linear-gradient(135deg, rgba(9, 18, 39, .98), rgba(8, 12, 28, .98));
+}
+.nm-name-art-v1 { --name-art-accent: #b88aff; }
+.nm-name-art-v2 { --name-art-accent: #54e3b8; }
+.nm-name-art-v3 { --name-art-accent: #ffc96a; }
+.nm-name-art img {
+  position: relative;
+  z-index: 1;
+  width: 45px;
+  height: 45px;
+  margin-bottom: 4px;
+  object-fit: cover;
+  border: 1px solid color-mix(in srgb, var(--name-art-accent, #42d9ff) 55%, transparent);
+  border-radius: 50%;
+  background: #050816;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--name-art-accent, #42d9ff) 32%, transparent);
+}
+.nm-name-art .nm-name-at { color: var(--name-art-accent, var(--nm-cyan)); }
+.nm-name-art strong { text-shadow: 0 0 20px color-mix(in srgb, var(--name-art-accent, #42d9ff) 30%, transparent); }
+.nm-name-art small { color: color-mix(in srgb, var(--name-art-accent, #42d9ff) 65%, var(--nm-muted)); }
+.nm-name-art .nm-orbit-one { border-color: color-mix(in srgb, var(--name-art-accent, #42d9ff) 28%, transparent); }
+.nm-name-art .nm-orbit-two { border-color: color-mix(in srgb, var(--name-art-accent, #42d9ff) 22%, transparent); }
+.nm-app[data-theme="light"] .nm-name-art {
+  background:
+    radial-gradient(ellipse at 50% 48%, color-mix(in srgb, var(--name-art-accent, #42d9ff) 13%, transparent), transparent 58%),
+    linear-gradient(135deg, #f7fbff, #edf3fc);
+}
