@@ -86,7 +86,7 @@ async function readFinalizedHeads(client, rpcUrl) {
   if (!Number.isSafeInteger(finalized) || finalized <= 0) throw new Error('Invalid finalized block height.');
   return { finalized: String(finalized), tip: String(finalized), source: 'eth_blockNumber' };
 }
-async function readFinalizedLogs(client, address, fromBlock, toBlock, rpcUrl, onChunk) {
+async function readFinalizedLogs(client, address, fromBlock, toBlock, rpcUrl, onChunk, eventTopics = null) {
   const rpc = rpcBaseFor(client, rpcUrl);
   const contract = normalizeAddress(address);
   const logs = [];
@@ -102,7 +102,12 @@ async function readFinalizedLogs(client, address, fromBlock, toBlock, rpcUrl, on
           jsonrpc: '2.0',
           id: 1,
           method: 'eth_getLogs',
-          params: [{ address: contract, fromBlock: '0x' + start.toString(16), toBlock: '0x' + end.toString(16) }],
+          params: [{
+            address: contract,
+            fromBlock: '0x' + start.toString(16),
+            toBlock: '0x' + end.toString(16),
+            ...(Array.isArray(eventTopics) && eventTopics.length ? { topics: [eventTopics] } : {}),
+          }],
         }),
       }, 15000);
     } catch (error) {
@@ -402,50 +407,7 @@ function blockOrder(log) {
 // The marketplace contract was deployed at this block. Starting here avoids
 // scanning unrelated registry history and keeps the public RPC workload small.
 const MARKETPLACE_HISTORY_START_BLOCK = 1269756;
-const MARKETPLACE_HISTORY_CACHE_VERSION = 3;
 const MARKETPLACE_POLL_INTERVAL_MS = 30000;
-
-function marketplaceHistoryStorageKey() {
-  return 'aseplay:names-marketplace:history:v3:' + normalizeAddress(MARKETPLACE_ADDRESS);
-}
-
-function readMarketplaceHistoryCache() {
-  try {
-    if (typeof window === 'undefined') return null;
-    const raw = window.localStorage.getItem(marketplaceHistoryStorageKey());
-    if (!raw) return null;
-    const cache = JSON.parse(raw);
-    const lastScannedBlock = Number(cache?.lastScannedBlock);
-    if (
-      cache?.version !== MARKETPLACE_HISTORY_CACHE_VERSION ||
-      !Array.isArray(cache.sales) ||
-      !Array.isArray(cache.activity) ||
-      !Number.isSafeInteger(lastScannedBlock) ||
-      lastScannedBlock < MARKETPLACE_HISTORY_START_BLOCK - 1
-    ) return null;
-    return {
-      sales: cache.sales,
-      activity: cache.activity.slice(0, 12),
-      lastScannedBlock,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeMarketplaceHistoryCache(cache) {
-  try {
-    if (typeof window === 'undefined') return;
-    window.localStorage.setItem(marketplaceHistoryStorageKey(), JSON.stringify({
-      version: MARKETPLACE_HISTORY_CACHE_VERSION,
-      lastScannedBlock: cache.lastScannedBlock,
-      sales: cache.sales,
-      activity: cache.activity.slice(0, 12),
-    }));
-  } catch {
-    // The in-memory cache remains active if browser storage is unavailable or full.
-  }
-}
 
 function marketplaceRecordKey(item) {
   // A finalized event is uniquely identified by its transaction and log index.
@@ -475,7 +437,9 @@ function mergeMarketplaceRecords(previous, incoming) {
 }
 
 const MARKETPLACE_EVENT_TOPICS = Object.freeze({
-  // Event topics are BLAKE3 hashes of the event names on Asentum.
+  // Asentum event topics are BLAKE3 hashes of the exact event names.
+  NameListed: '0x304dbfa0e0cb96fdee9abb76061a4f8cf88c85d4c9640e480172084d37bfd4f0',
+  OfferMade: '0xa4e50cd4e97de6118329fafd94df70db3e5c36212e92843a498a1c37f7b74a03',
   NameSold: '0x5ac06b4a31b94837fa3f7f27cd716c81b8eb4181373e1549e1276627de471c0b',
   OfferAccepted: '0xdc7907aa2832d763dca3127b780170a6ac8c8b009799d59206f2df06bdf34631',
 });
@@ -484,36 +448,30 @@ const MARKETPLACE_TOPIC_EVENTS = Object.fromEntries(
 );
 
 function parseMarketplaceLog(log) {
+  const topic = String(log?.topics?.[0] || '').toLowerCase();
+  const event = MARKETPLACE_TOPIC_EVENTS[topic];
+  if (!event) return { sale: null, activity: null };
+
   const payload = decodeLogPayload(log);
   const name = String(payload?.name || '').replace(/^@/, '').toLowerCase();
   if (!name) return { sale: null, activity: null };
 
   const seller = payload?.seller || '';
   const buyer = payload?.buyer || '';
-  const rawAmount = payload?.amountWei ?? payload?.priceWei ?? payload?.saleWei ?? '0';
+  const rawAmount = event === 'NameSold'
+    ? payload?.priceWei
+    : event === 'OfferAccepted' || event === 'OfferMade'
+      ? payload?.amountWei
+      : payload?.priceWei;
   let amountWei = '0';
   try {
-    const parsedAmount = BigInt(String(rawAmount));
+    const parsedAmount = BigInt(String(rawAmount ?? '0'));
     if (parsedAmount > 0n) amountWei = parsedAmount.toString();
   } catch {
     amountWei = '0';
   }
 
-  const topic = String(log?.topics?.[0] || '').toLowerCase();
-  const explicitEvent = typeof log?.event === 'string'
-    ? log.event
-    : typeof log?.eventName === 'string'
-      ? log.eventName
-      : typeof log?.event?.name === 'string'
-        ? log.event.name
-        : String(payload?.event || payload?.eventName || MARKETPLACE_TOPIC_EVENTS[topic] || '');
-  const inferredEvent = explicitEvent ||
-    (payload?.offerId ? 'OfferAccepted' :
-      payload?.status === 'open' && payload?.buyer ? 'OfferMade' :
-        payload?.status === 'active' && payload?.seller ? 'NameListed' :
-          buyer && seller && amountWei !== '0' ? 'NameSold' : 'MarketplaceActivity');
-
-  const txHash = log?.transactionHash || log?.txHash || log?.hash || '';
+  const txHash = log?.transactionHash || log?.txHash || '';
   const blockNumber = Number(log?.blockNumber ?? log?.block ?? 0);
   const logIndex = Number(log?.logIndex ?? log?.index ?? 0);
   const base = {
@@ -526,22 +484,24 @@ function parseMarketplaceLog(log) {
     logIndex,
     listingId: payload?.listingId ? String(payload.listingId) : '',
     offerId: payload?.offerId ? String(payload.offerId) : '',
-    event: inferredEvent,
+    event,
   };
 
+  // SalePaid is deliberately not queried: each trade is counted once from
+  // NameSold (buy-now) or OfferAccepted (accepted offer).
   const isSale = Boolean(
-    (inferredEvent === 'NameSold' || inferredEvent === 'OfferAccepted') &&
+    (event === 'NameSold' || event === 'OfferAccepted') &&
     seller &&
     buyer &&
     amountWei !== '0'
   );
+  const isActivity = ['NameListed', 'OfferMade', 'NameSold', 'OfferAccepted'].includes(event);
 
   return {
     sale: isSale ? base : null,
-    activity: base,
+    activity: isActivity ? base : null,
   };
 }
-
 function sameSnapshot(left, right) {
   try { return JSON.stringify(left) === JSON.stringify(right); } catch { return false; }
 }
@@ -602,26 +562,24 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   const [listings, setListings] = useState([]);
   const [myOffers, setMyOffers] = useState([]);
   const [myListings, setMyListings] = useState([]);
-  const [chainAnalytics, setChainAnalytics] = useState(() => {
-    const cached = readMarketplaceHistoryCache();
-    return {
-      loading: true,
-      feedLoading: !cached,
-      error: '',
-      feedError: '',
-      ownershipVerified: false,
-      ownershipCountRead: false,
-      ownershipSyncing: false,
-      ownershipError: '',
-      finalizedBlock: 0,
-      namesSyncedBlock: 0,
-      sales: cached?.sales || [],
-      activity: cached?.activity || [],
-      ownedNames: [],
-      primaryName: '',
-      ownedCount: 0,
-    };
-  });
+  const [chainAnalytics, setChainAnalytics] = useState(() => ({
+    loading: true,
+    feedLoading: true,
+    feedVerified: false,
+    error: '',
+    feedError: '',
+    ownershipVerified: false,
+    ownershipCountRead: false,
+    ownershipSyncing: false,
+    ownershipError: '',
+    finalizedBlock: 0,
+    namesSyncedBlock: 0,
+    sales: [],
+    activity: [],
+    ownedNames: [],
+    primaryName: '',
+    ownedCount: 0,
+  }));
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [offerPrice, setOfferPrice] = useState({});
@@ -758,10 +716,10 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
     if (!activeClient) return;
 
     marketplaceFeedBusyRef.current = true;
-    const cachedSnapshot = marketplaceHistoryRef.current || readMarketplaceHistoryCache();
+    const previousSnapshot = marketplaceHistoryRef.current;
     setChainAnalytics((current) => ({
       ...current,
-      feedLoading: current.feedLoading || !cachedSnapshot,
+      feedLoading: !current.feedVerified,
       feedError: '',
     }));
 
@@ -772,7 +730,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         throw new Error('Finalized marketplace history is not available yet.');
       }
 
-      let cache = cachedSnapshot;
+      let cache = previousSnapshot;
       if (!cache || cache.lastScannedBlock > finalizedBlock) {
         cache = {
           sales: [],
@@ -804,38 +762,27 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
               parsed.map((entry) => entry.activity).filter(Boolean),
             ).slice(0, 12);
             cursor = completedThroughBlock;
-
-            cache = { sales, activity, lastScannedBlock: cursor };
-            marketplaceHistoryRef.current = cache;
-            writeMarketplaceHistoryCache(cache);
-
-            setChainAnalytics((current) => ({
-              ...current,
-              finalizedBlock,
-              sales: sameSnapshot(current.sales, sales) ? current.sales : sales,
-              activity: sameSnapshot(current.activity, activity) ? current.activity : activity,
-              feedError: '',
-            }));
           },
+          Object.values(MARKETPLACE_EVENT_TOPICS),
         );
       }
 
       cache = { sales, activity, lastScannedBlock: cursor };
       marketplaceHistoryRef.current = cache;
-      writeMarketplaceHistoryCache(cache);
       setChainAnalytics((current) => ({
         ...current,
         finalizedBlock,
         sales: sameSnapshot(current.sales, sales) ? current.sales : sales,
         activity: sameSnapshot(current.activity, activity) ? current.activity : activity,
         feedLoading: false,
+        feedVerified: true,
         feedError: '',
       }));
     } catch (e) {
       setChainAnalytics((current) => ({
         ...current,
         feedLoading: false,
-        feedError: e?.message || 'Recent marketplace activity is temporarily unavailable.',
+        feedError: e?.message || 'On-chain marketplace history is temporarily unavailable.',
       }));
     } finally {
       marketplaceFeedBusyRef.current = false;
@@ -1173,9 +1120,9 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         </section>
 
         <section className="nm-market-overview" aria-label="Marketplace trading statistics">
-          <article className="nm-market-stat"><span className="nm-market-stat-icon">₳</span><div><small>TOTAL TRADED VOLUME</small><strong>{fromWei(totalVolumeWei.toString())} <em>ASE</em></strong><span>Completed sales only</span></div></article>
-          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-violet">↗</span><div><small>COMPLETED TRADES</small><strong>{chainAnalytics.sales.length}</strong><span>Finalized on-chain sales</span></div></article>
-          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-green">◈</span><div><small>AVERAGE SALE</small><strong>{fromWei(averageSaleWei)} <em>ASE</em></strong><span>Across completed trades</span></div></article>
+          <article className="nm-market-stat"><span className="nm-market-stat-icon">₳</span><div><small>TOTAL TRADED VOLUME</small><strong>{chainAnalytics.feedVerified ? <>{fromWei(totalVolumeWei.toString())} <em>ASE</em></> : chainAnalytics.feedLoading ? 'Verifying…' : 'Unavailable'}</strong><span>{chainAnalytics.feedVerified ? 'Completed sales only' : chainAnalytics.feedLoading ? 'Reading finalized on-chain sales' : 'Could not verify on-chain sales'}</span></div></article>
+          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-violet">↗</span><div><small>COMPLETED TRADES</small><strong>{chainAnalytics.feedVerified ? chainAnalytics.sales.length : chainAnalytics.feedLoading ? '…' : '—'}</strong><span>{chainAnalytics.feedVerified ? 'Finalized on-chain sales' : chainAnalytics.feedLoading ? 'Verifying finalized events' : 'Could not verify on-chain sales'}</span></div></article>
+          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-green">◈</span><div><small>AVERAGE SALE</small><strong>{chainAnalytics.feedVerified ? <>{fromWei(averageSaleWei)} <em>ASE</em></> : chainAnalytics.feedLoading ? 'Verifying…' : 'Unavailable'}</strong><span>{chainAnalytics.feedVerified ? 'Across completed trades' : chainAnalytics.feedLoading ? 'Reading finalized on-chain sales' : 'Could not verify on-chain sales'}</span></div></article>
           <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-blue">◎</span><div><small>ACTIVE LISTINGS</small><strong>{listings.length}</strong><span>Currently available</span></div></article>
         </section>
 
@@ -1205,7 +1152,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
           <section className="nm-exclusive-section">
             <div className="nm-exclusive-heading">
               <div><div className="nm-kicker">THE 500+ CLUB</div><h3>Exclusive name sales</h3><p>Confirmed marketplace trades of 500 ASE or more.</p></div>
-              <span className="nm-exclusive-count">{exclusiveSales.length} VERIFIED SALES</span>
+              <span className="nm-exclusive-count">{chainAnalytics.feedVerified ? `${exclusiveSales.length} VERIFIED SALES` : chainAnalytics.feedLoading ? 'VERIFYING…' : 'UNAVAILABLE'}</span>
             </div>
             {showcaseItems.length ? <div className="nm-marquee-window">
               <div className="nm-marquee-track">
@@ -1218,7 +1165,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
                   </article>
                 ))}
               </div>
-            </div> : <div className="nm-exclusive-empty">{chainAnalytics.loading ? 'Checking on-chain sales…' : chainAnalytics.error ? 'Unable to verify completed sales right now. The showcase will return when chain data is available.' : 'No confirmed 500+ ASE marketplace trades yet. This showcase fills when a qualifying sale is detected on-chain.'}</div>}
+            </div> : <div className="nm-exclusive-empty">{!chainAnalytics.feedVerified ? chainAnalytics.feedLoading ? 'Verifying finalized on-chain sales…' : 'Unable to verify completed sales right now. The showcase will return when chain data is available.' : 'No confirmed 500+ ASE marketplace trades yet. This showcase fills when a qualifying sale is detected on-chain.'}</div>}
           </section>
 
           <section className="nm-recent-trades">
