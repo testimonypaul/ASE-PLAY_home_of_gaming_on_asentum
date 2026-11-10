@@ -602,7 +602,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
             <section className="nm-connect-panel"><div className="nm-connect-symbol">⌑</div><h3>Your trading profile starts here.</h3><p>Connect your Asentum wallet to see the names you currently own, your bids and your trade history.</p><button type="button" onClick={openConnect} className="nm-primary-button">Connect wallet <span>→</span></button></section>
           ) : <>
             <section className="nm-wallet-card">
-              <div className="nm-wallet-card-main"><span className="nm-wallet-avatar">A</span><div><small>TRADER WALLET</small><strong>{walletDisplayAddress || 'Connected wallet'}</strong></div></div>
+              <div className="nm-wallet-card-main"><img className="nm-wallet-avatar nm-brand-emblem" src="/ase-play-names-emblem.jpg" alt="ASE-PLAY emblem" /><div><small>TRADER WALLET</small><strong>{walletDisplayAddress || 'Connected wallet'}</strong></div></div>
               <span className="nm-wallet-live"><i /> CONNECTED</span>
             </section>
             <div className="nm-stat-grid nm-profile-stats">
