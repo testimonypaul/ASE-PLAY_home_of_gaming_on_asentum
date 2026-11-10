@@ -221,7 +221,7 @@ async function readRegistryOwnershipLogs(client, fromBlock, toBlock) {
         }),
       }, 15000);
     } catch (error) {
-      if (end > start && depth < 8 && /timeout|network|fetch|gateway/i.test(String(error?.message || error))) {
+      if (end > start && depth < 4 && /timeout|timed out|abort/i.test(String(error?.message || error))) {
         const middle = Math.floor((start + end) / 2);
         await readRange(start, middle, depth + 1);
         await readRange(middle + 1, end, depth + 1);
@@ -231,7 +231,7 @@ async function readRegistryOwnershipLogs(client, fromBlock, toBlock) {
     }
 
     if (!response.ok) {
-      if ((response.status === 502 || response.status === 504) && end > start && depth < 8) {
+      if ((response.status === 502 || response.status === 504) && end > start && depth < 4) {
         const middle = Math.floor((start + end) / 2);
         await readRange(start, middle, depth + 1);
         await readRange(middle + 1, end, depth + 1);
@@ -243,7 +243,7 @@ async function readRegistryOwnershipLogs(client, fromBlock, toBlock) {
     const body = await response.json();
     if (body?.error) {
       const message = String(body.error.message || 'Registry event query failed.');
-      if (/timeout|too many results|result limit|block range|range too wide/i.test(message) && end > start && depth < 8) {
+      if (/timeout|too many results|result limit|block range|range too wide/i.test(message) && end > start && depth < 4) {
         const middle = Math.floor((start + end) / 2);
         await readRange(start, middle, depth + 1);
         await readRange(middle + 1, end, depth + 1);
