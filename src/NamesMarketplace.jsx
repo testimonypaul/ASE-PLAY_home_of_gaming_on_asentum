@@ -55,7 +55,20 @@ function decodeLogPayload(log) {
   return {};
 }
 function rpcBaseFor(client, rpcUrl) {
-  return String(rpcUrl || client?.rpc || client?.defaultRpc || 'https://explorer.asentum.com/rpc').trim().replace(/\/+$/, '');
+  // explorer.asentum.com exposes REST routes under /rpc, but Ethereum JSON-RPC
+  // methods (eth_blockNumber / eth_getLogs) are served at POST / on the host.
+  const candidate = String(rpcUrl || client?.rpc || client?.defaultRpc || 'https://testnet.asentum.com')
+    .trim()
+    .replace(/\/+$/, '');
+  try {
+    const endpoint = new URL(candidate);
+    if (endpoint.hostname === 'explorer.asentum.com' && endpoint.pathname.replace(/\/+$/, '') === '/rpc') {
+      endpoint.pathname = '';
+    }
+    return endpoint.toString().replace(/\/+$/, '');
+  } catch {
+    return candidate;
+  }
 }
 async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
   const controller = new AbortController();
