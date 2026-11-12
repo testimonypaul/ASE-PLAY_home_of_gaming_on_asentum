@@ -9,6 +9,9 @@ const SCORE_SUBMISSION_SECONDS = 120;
 const LOBBY_COUNTDOWN_SECONDS = 60;
 const PRACTICE_ENTRY_ASE = 5;
 const LOBBY_ENTRY_ASE = 10;
+const COMPETITION_PREVIEW = true;
+const COMPETITION_PRIZE_POOL_ASE = 4000;
+const COMPETITION_ENTRY_ASE = 1;
 const LOBBY_MAINTENANCE = false;
 const MIN_LOBBY_PLAYERS = 3;
 const WORMHOLE_REALTIME_URL = String(import.meta.env.VITE_WORMHOLE_REALTIME_URL || '').trim();
@@ -3897,11 +3900,25 @@ export default function WormholeCity({
           <div className="wh-eyebrow"><span className="wh-live-dot" /> ASENTUM TESTNET · MATCH #{activeChainMatchId || '—'}</div>
           <h1 className="wh-menu-title">CARTOON<br /><span>ARENA</span></h1>
           <p className="wh-menu-copy">Join the arena, wait for the shared countdown, and compete for the winner’s share of the entry pool.</p>
+          {COMPETITION_PREVIEW && <section className="wh-competition-banner" aria-label="Wormhole City competition preview">
+            <div className="wh-competition-kicker"><span className="wh-live-dot" /> SPECIAL COMPETITION PREVIEW</div>
+            <div className="wh-competition-prize"><strong>{COMPETITION_PRIZE_POOL_ASE.toLocaleString()} ASE</strong><span>PRIZE POOL · TOP 2 FINISHERS</span></div>
+            <div className="wh-competition-facts"><span><b>{COMPETITION_ENTRY_ASE} ASE</b> planned event entry</span><span><b>2 AI rivals</b> planned</span><span><b>DATE &amp; TIME</b> to be announced</span></div>
+            <p>First, test live player visibility and movement. The two competition bots will be enabled after multiplayer sync is verified.</p>
+            <small>TEST NOTE: V12 currently charges {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE. The 1 ASE event entry needs an approved contract-rule update before paid competition entry is enabled.</small>
+          </section>}
           <div className="wh-countdown-panel">
             <small>{chainPhase === 'refunding' ? 'MINIMUM NOT MET · REFUND AVAILABLE' : chainPhase === 'settled' ? 'RESULT READY' : chainPhase === 'playing' ? 'MATCH IN PROGRESS' : chainPhase === 'submitting' ? 'WAITING FOR SCORES' : 'LOBBY COUNTDOWN'}</small>
             <strong>{chainPhase === 'lobby' ? formatTime(chainMatchCountdown) : chainPhase === 'playing' ? formatTime(Math.max(0, Math.ceil(Number(chainMatch?.endsAt || 0) - Date.now() / 1000))) : chainPhase === 'refunding' ? 'REFUND' : chainPhase === 'settled' ? 'RESULT' : '—'}</strong>
             <span>Shared lobby countdown: {formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} → 2-minute match</span>
           </div>
+          {COMPETITION_PREVIEW && <section className="wh-competition-banner wh-competition-banner-lobby" aria-label="Competition preview rules">
+            <div className="wh-competition-kicker"><span className="wh-live-dot" /> SPECIAL COMPETITION PREVIEW</div>
+            <div className="wh-competition-prize"><strong>{COMPETITION_PRIZE_POOL_ASE.toLocaleString()} ASE</strong><span>PRIZE POOL · TOP 2 FINISHERS</span></div>
+            <div className="wh-competition-facts"><span><b>{COMPETITION_ENTRY_ASE} ASE</b> planned entry</span><span><b>2 AI rivals</b> planned</span><span><b>DATE &amp; TIME</b> TBA</span></div>
+            <p>Multiplayer visibility test first. AI rivals come after real-player sync is confirmed.</p>
+            <small>Current V12 contract entry: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE. No 1 ASE charge is being represented as active.</small>
+          </section>}
           <div className="wh-player-slots" aria-label="Arena players">
             <div className="wh-player-slots-head"><strong>PLAYERS IN LOBBY</strong><span>{chainPlayers.length} / {Number(chainPolicy?.maximumPlayers || 16)} joined · {Number(chainMatch?.minP || chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS)} minimum</span></div>
             <div className="wh-player-slot-list">
@@ -3913,6 +3930,11 @@ export default function WormholeCity({
               {Array.from({ length: Math.max(0, Number(chainMatch?.minP || chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS) - chainPlayers.length) }, (_, index) => <div className="wh-player-slot is-waiting" key={`waiting-${index}`}><span className="wh-slot-dot" />Waiting for player {chainPlayers.length + index + 1}<b>MINIMUM REQUIRED</b></div>)}
             </div>
             <p>{lobbyStatus}</p>
+            <div className="wh-lobby-sync-status" role="status">
+              <span className={realtimeStatus === 'connected' ? 'is-connected' : ''} />
+              <strong>{realtimeStatus === 'connected' ? 'LIVE PLAYER SYNC CONNECTED' : realtimeStatus === 'error' || realtimeStatus === 'disconnected' ? 'RECONNECTING TO PLAYER SYNC' : realtimeStatus === 'not-configured' ? 'REALTIME SERVICE NOT CONFIGURED' : 'CONNECTING TO PLAYER SYNC'}</strong>
+              <small>{liveCompetitors.filter((player) => chainPlayers.some((address) => sameAddress(address, player.wallet))).length} of {Math.max(0, chainPlayers.length - 1)} other player profiles received</small>
+            </div>
           </div>
           <div className="wh-lobby-rules-grid">
             <div><small>ENTRY PER PLAYER</small><strong>{chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE</strong><span>Charged when you join</span></div>
