@@ -657,6 +657,8 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   }, [theme]);
   const [search, setSearch] = useState('');
   const [listings, setListings] = useState([]);
+  const [listingsVerified, setListingsVerified] = useState(false);
+  const [listingsError, setListingsError] = useState('');
   const [myOffers, setMyOffers] = useState([]);
   const [myListings, setMyListings] = useState([]);
   const [chainAnalytics, setChainAnalytics] = useState(() => ({
@@ -692,12 +694,20 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
     if (!silent) setLoading(true);
     try {
       const result = await activeClient.view(MARKETPLACE_ADDRESS, 'getListings', []);
-      const nextListings = Array.isArray(result) ? result : [];
+      if (!Array.isArray(result)) {
+        throw new Error('getListings() returned an unexpected response; the active listing count is unverified.');
+      }
+      const nextListings = result;
       setListings((current) => sameSnapshot(current, nextListings) ? current : nextListings);
+      setListingsVerified(true);
+      setListingsError('');
       if (!silent) setError('');
     } catch (e) {
-      // Keep the last good inventory on transient RPC failures.
-      if (!silent) setError('Marketplace data is not available yet: ' + (e?.message || e));
+      // Keep the last verified inventory on transient RPC failures. Never turn
+      // a failed or malformed read into a real-looking zero listing count.
+      const message = e?.message || String(e);
+      setListingsError(message);
+      if (!silent) setError('Marketplace data is not available yet: ' + message);
     } finally {
       if (!silent) setLoading(false);
       listingsBusyRef.current = false;
@@ -1220,7 +1230,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
           <article className="nm-market-stat"><span className="nm-market-stat-icon">₳</span><div><small>TOTAL TRADED VOLUME</small><strong>{chainAnalytics.feedVerified ? <>{fromWei(totalVolumeWei.toString())} <em>ASE</em></> : chainAnalytics.feedLoading ? 'Verifying…' : 'Unavailable'}</strong><span>{chainAnalytics.feedVerified ? 'Completed sales only' : chainAnalytics.feedLoading ? 'Reading finalized on-chain sales' : 'Could not verify on-chain sales'}</span></div></article>
           <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-violet">↗</span><div><small>COMPLETED TRADES</small><strong>{chainAnalytics.feedVerified ? chainAnalytics.sales.length : chainAnalytics.feedLoading ? '…' : '—'}</strong><span>{chainAnalytics.feedVerified ? 'Finalized on-chain sales' : chainAnalytics.feedLoading ? 'Verifying finalized events' : 'Could not verify on-chain sales'}</span></div></article>
           <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-green">◈</span><div><small>AVERAGE SALE</small><strong>{chainAnalytics.feedVerified ? <>{fromWei(averageSaleWei)} <em>ASE</em></> : chainAnalytics.feedLoading ? 'Verifying…' : 'Unavailable'}</strong><span>{chainAnalytics.feedVerified ? 'Across completed trades' : chainAnalytics.feedLoading ? 'Reading finalized on-chain sales' : 'Could not verify on-chain sales'}</span></div></article>
-          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-blue">◎</span><div><small>ACTIVE LISTINGS</small><strong>{listings.length}</strong><span>Currently available</span></div></article>
+          <article className="nm-market-stat"><span className="nm-market-stat-icon nm-market-blue">◎</span><div><small>ACTIVE LISTINGS</small><strong>{listingsVerified ? listings.length : loading ? '…' : 'Unavailable'}</strong><span>{listingsVerified ? 'Currently available' : listingsError || 'Reading current contract listings'}</span></div></article>
         </section>
 
         <nav className="nm-tabs" aria-label="Marketplace sections">
@@ -1243,7 +1253,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
         {tab === 'explore' && <>
           <section className="nm-section-head">
             <div><div className="nm-kicker">THE NAME EXCHANGE</div><h2>Explore names</h2><p>Find your next identity on the Asentum network.</p></div>
-            <div className="nm-result-count"><strong>{visibleListings.length}</strong><span>{visibleListings.length === 1 ? 'LISTING' : 'LISTINGS'}</span></div>
+            <div className="nm-result-count"><strong>{listingsVerified ? visibleListings.length : loading ? '…' : 'Unavailable'}</strong><span>{listingsVerified ? visibleListings.length === 1 ? 'LISTING' : 'LISTINGS' : 'NOT VERIFIED'}</span></div>
           </section>
 
           <section className="nm-exclusive-section">
