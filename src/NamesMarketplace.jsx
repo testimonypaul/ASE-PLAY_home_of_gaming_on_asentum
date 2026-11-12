@@ -76,88 +76,172 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
   try {
     return await fetch(url, { ...options, signal: controller.signal });
   } catch (error) {
-    if (error?.name === 'AbortError') throw new Error('Asentum RPC request timed out after 15 seconds. Please retry.');
+    if (error?.name === 'AbortError') throw new Error('Asentum RPC request timed out after ' + Math.round(timeoutMs / 1000) + ' seconds.');
+    if (error instanceof TypeError) throw new Error('Could not reach Asentum JSON-RPC. Check the RPC URL, CORS and network connection.');
     throw error;
   } finally {
     clearTimeout(timeout);
   }
 }
+
+function retryAfterDelayMs(value, attempt) {
+  const raw = String(value || '').trim();
+  let delayMs = Number(raw) * 1000;
+  if (!Number.isFinite(delayMs) || delayMs <= 0) {
+    const date = Date.parse(raw);
+    delayMs = Number.isFinite(date) ? date - Date.now() : 1000 * (2 ** attempt);
+  }
+  return Math.max(250, Math.min(10000, delayMs));
+}
+
+async function postJsonRpc(url, payload, timeoutMs = 15000, max429Retries = 2) {
+  for (let attempt = 0; ; attempt += 1) {
+    let response;
+    try {
+      response = await fetchWithTimeout(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        cache: 'no-store',
+      }, timeoutMs);
+    } catch (error) {
+      const wrapped = new Error(error?.message || 'Asentum RPC network request failed.');
+      wrapped.kind = 'network';
+      throw wrapped;
+    }
+
+    const responseText = await response.text();
+    if (response.status === 429) {
+      if (attempt < max429Retries) {
+        await new Promise((resolve) => setTimeout(
+          resolve,
+          retryAfterDelayMs(response.headers.get('Retry-After'), attempt),
+        ));
+        continue;
+      }
+      const limited = new Error('Asentum RPC rate limit reached (HTTP 429). Retry after a short pause.');
+      limited.kind = 'rate_limited';
+      limited.status = 429;
+      throw limited;
+    }
+
+    let body;
+    try {
+      body = JSON.parse(responseText);
+    } catch {
+      const nonJson = new Error(
+        'Asentum RPC returned a non-JSON response (HTTP ' + response.status + '). ' +
+        responseText.slice(0, 180).replace(/\s+/g, ' '),
+      );
+      nonJson.kind = 'non_json';
+      nonJson.status = response.status;
+      throw nonJson;
+    }
+
+    if (!response.ok) {
+      const httpError = new Error(
+        'Asentum RPC HTTP ' + response.status + ': ' +
+        String(body?.message || body?.error?.message || body?.error || 'request failed'),
+      );
+      httpError.kind = 'http';
+      httpError.status = response.status;
+      throw httpError;
+    }
+
+    if (body?.error) {
+      const message = typeof body.error === 'string'
+        ? body.error
+        : String(body.error.message || 'Asentum JSON-RPC request failed.');
+      const rpcError = new Error(message);
+      rpcError.kind = 'rpc';
+      rpcError.code = Number(body.error.code);
+      throw rpcError;
+    }
+
+    if (!Object.prototype.hasOwnProperty.call(body || {}, 'result')) {
+      const invalid = new Error('Asentum returned no JSON-RPC result.');
+      invalid.kind = 'invalid_response';
+      throw invalid;
+    }
+    return body.result;
+  }
+}
+
 async function readFinalizedHeads(client, rpcUrl) {
   const rpc = rpcBaseFor(client, rpcUrl);
-  const response = await fetchWithTimeout(rpc, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }),
+  const result = await postJsonRpc(rpc, {
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'eth_blockNumber',
+    params: [],
   }, 10000);
-  if (!response.ok) throw new Error('Finalized block lookup failed (JSON-RPC HTTP ' + response.status + ').');
-  const body = await response.json();
-  if (body?.error || typeof body?.result !== 'string') {
-    throw new Error('Finalized block lookup failed (' + (body?.error?.message || 'invalid eth_blockNumber response') + ').');
+  if (typeof result !== 'string') {
+    throw new Error('Finalized block lookup failed: invalid eth_blockNumber result.');
   }
   let finalized = 0;
-  try { finalized = Number(BigInt(body.result)); } catch { finalized = 0; }
+  try { finalized = Number(BigInt(result)); } catch { finalized = 0; }
   if (!Number.isSafeInteger(finalized) || finalized <= 0) throw new Error('Invalid finalized block height.');
   return { finalized: String(finalized), tip: String(finalized), source: 'eth_blockNumber' };
 }
+
 async function readFinalizedLogs(client, address, fromBlock, toBlock, rpcUrl, onChunk, eventTopics = null) {
   const rpc = rpcBaseFor(client, rpcUrl);
   const contract = normalizeAddress(address);
   const logs = [];
   if (!Number.isSafeInteger(fromBlock) || !Number.isSafeInteger(toBlock) || toBlock < fromBlock) return logs;
 
+  const startedAt = Date.now();
+  const maxDurationMs = 60000;
+  const maxRangeRequests = 80;
+  let rangeRequests = 0;
+
   async function readRange(start, end, depth = 0) {
-    let response;
+    if (Date.now() - startedAt >= maxDurationMs) {
+      throw new Error('Marketplace history scan stopped after its 60-second safety budget. Refresh to continue.');
+    }
+    rangeRequests += 1;
+    if (rangeRequests > maxRangeRequests) {
+      throw new Error('Marketplace history scan stopped after 80 range requests. Reduce the scan range or use a retained-history index.');
+    }
+
     try {
-      response = await fetchWithTimeout(rpc, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'eth_getLogs',
-          params: [{
-            address: contract,
-            fromBlock: '0x' + start.toString(16),
-            toBlock: '0x' + end.toString(16),
-            ...(Array.isArray(eventTopics) && eventTopics.length ? { topics: [eventTopics] } : {}),
-          }],
-        }),
-      }, 15000);
+      const remainingMs = Math.max(1000, maxDurationMs - (Date.now() - startedAt));
+      const result = await postJsonRpc(rpc, {
+        jsonrpc: '2.0',
+        id: rangeRequests,
+        method: 'eth_getLogs',
+        params: [{
+          address: contract,
+          fromBlock: '0x' + start.toString(16),
+          toBlock: '0x' + end.toString(16),
+          ...(Array.isArray(eventTopics) && eventTopics.length ? { topics: [eventTopics] } : {}),
+        }],
+      }, Math.min(15000, remainingMs));
+
+      if (!Array.isArray(result)) {
+        throw new Error('Asentum returned an invalid event-log response for blocks ' + start + '–' + end + '.');
+      }
+      logs.push(...result);
     } catch (error) {
-      if (end > start && depth < 8) {
+      const isExplicitRangeLimit = error?.kind === 'rpc' &&
+        error.code === -32602 &&
+        /log scan:\s*requested range\s+\d+\s+exceeds\s+10000-block limit/i.test(String(error.message || ''));
+      if (isExplicitRangeLimit && end > start && depth < 8) {
         const middle = Math.floor((start + end) / 2);
         await readRange(start, middle, depth + 1);
         await readRange(middle + 1, end, depth + 1);
         return;
       }
-      throw new Error('Asentum event query failed for blocks ' + start + '–' + end + ': ' + (error?.message || error));
+      throw new Error(
+        'Asentum event query failed for blocks ' + start + '–' + end + ': ' +
+        (error?.message || String(error)),
+      );
     }
-
-    if (!response.ok) {
-      if ((response.status === 504 || response.status === 502 || response.status === 429) && end > start && depth < 8) {
-        const middle = Math.floor((start + end) / 2);
-        await readRange(start, middle, depth + 1);
-        await readRange(middle + 1, end, depth + 1);
-        return;
-      }
-      throw new Error('Asentum event query failed (HTTP ' + response.status + ', blocks ' + start + '–' + end + ').');
-    }
-
-    const body = await response.json();
-    if (body?.error) {
-      const message = String(body.error.message || 'Asentum event query failed.');
-      if (/timeout|limit|too many results|range/i.test(message) && end > start && depth < 8) {
-        const middle = Math.floor((start + end) / 2);
-        await readRange(start, middle, depth + 1);
-        await readRange(middle + 1, end, depth + 1);
-        return;
-      }
-      throw new Error(message);
-    }
-    if (!Array.isArray(body?.result)) throw new Error('Asentum returned an invalid event-log response.');
-    logs.push(...body.result);
   }
 
+  // Asentum accepts at most 10,000 blocks per request (inclusive).
+  // Use smaller sequential chunks; only an explicit -32602 range-limit response
+  // can trigger subdivision. Network/CORS/429/non-JSON failures stop the scan.
   const chunkSize = 9000;
   for (let start = fromBlock; start <= toBlock; start += chunkSize) {
     const end = Math.min(toBlock, start + chunkSize - 1);
