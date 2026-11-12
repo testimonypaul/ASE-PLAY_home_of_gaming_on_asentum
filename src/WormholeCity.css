@@ -653,3 +653,23 @@
  .wormhole-game.wh-root *, .wormhole-game.wh-root *::before, .wormhole-game.wh-root *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
+
+
+/* Competition preview: ASE-PLAY electric-blue / neon-cyan event identity. */
+.wh-competition-banner{display:grid;gap:10px;margin:14px 0;padding:15px;border:1px solid rgba(43,211,255,.48);border-radius:15px;background:radial-gradient(ellipse at 100% 0,rgba(0,190,255,.17),transparent 48%),linear-gradient(135deg,rgba(5,25,43,.98),rgba(7,43,65,.96));box-shadow:0 0 26px rgba(0,183,255,.1),inset 0 1px rgba(185,245,255,.08)}
+.wh-competition-kicker{display:flex;align-items:center;gap:8px;color:#75eaff;font-size:9px;font-weight:1000;letter-spacing:.17em}
+.wh-competition-prize{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.wh-competition-prize strong{color:#e5fbff;font-family:Orbitron,monospace;font-size:clamp(24px,5vw,34px);font-weight:1000;text-shadow:0 0 18px rgba(0,207,255,.35)}
+.wh-competition-prize span{color:#7be9ff;font-size:9px;font-weight:950;letter-spacing:.12em}
+.wh-competition-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.wh-competition-facts span{display:grid;gap:4px;padding:9px;border:1px solid rgba(91,219,244,.17);border-radius:9px;background:rgba(3,14,26,.55);color:#8eb5c8;font-size:9px;line-height:1.35}
+.wh-competition-facts b{color:#e0faff;font-size:11px;font-weight:950}
+.wh-competition-banner p{margin:0;color:#c1e7f2;font-size:10px;line-height:1.55}
+.wh-competition-banner small{color:#f4c978;font-size:9px;line-height:1.5}
+.wh-competition-banner-lobby{margin-top:0}
+.wh-lobby-sync-status{display:grid;grid-template-columns:10px 1fr;align-items:center;gap:4px 8px;margin-top:10px;padding:10px;border:1px solid rgba(91,219,244,.2);border-radius:10px;background:rgba(3,20,32,.7)}
+.wh-lobby-sync-status>span{width:8px;height:8px;border-radius:50%;background:#f3b64b;box-shadow:0 0 10px rgba(243,182,75,.4)}
+.wh-lobby-sync-status>span.is-connected{background:#49edc0;box-shadow:0 0 12px rgba(73,237,192,.7)}
+.wh-lobby-sync-status strong{color:#c7f5ff;font-size:9px;font-weight:1000;letter-spacing:.08em}
+.wh-lobby-sync-status small{grid-column:2;color:#85b8ca;font-size:9px}
+@media(max-width:520px){.wh-competition-facts{grid-template-columns:1fr}.wh-competition-facts span{grid-template-columns:1fr auto;align-items:center}.wh-competition-facts b{font-size:10px}.wh-competition-banner{padding:12px}}
