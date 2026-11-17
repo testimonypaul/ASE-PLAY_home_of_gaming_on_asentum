@@ -163,3 +163,62 @@
 @media(max-width:850px){.play-presale-promo-orb{right:8%;top:28%;width:135px;opacity:.48}.play-presale-promo-glyph{width:65px;height:65px}}
 @media(max-width:620px){.play-presale-token-card{min-height:205px}.play-presale-token-mark{width:210px;height:132px;top:50%}.play-presale-token-mark .play-presale-token-orbit-one{width:165px;height:73px}.play-presale-token-mark .play-presale-token-orbit-two{width:137px;height:97px}.play-presale-token-mark .play-presale-token-orbit-three{width:195px;height:87px}.play-token-wordmark-emblem{font-size:34px}.play-presale-promo-title{gap:5px}}
 @media(prefers-reduced-motion:reduce){.play-presale-token-card:before,.play-presale-token-mark:before,.play-presale-token-mark .play-presale-token-orbit,.play-presale-promo-glyph,.play-presale-promo-orb,.play-presale-token-card:after{animation:none!important}}
+
+
+/* Alignment correction: anchor the three orbital tracks to the exact centre of the PLAY wordmark. */
+.play-presale-token-mark{
+  top:50%!important;
+  left:50%!important;
+  width:238px!important;
+  height:146px!important;
+  margin:0!important;
+  transform:translate(-50%,-50%)!important;
+  display:grid!important;
+  place-items:center!important;
+}
+.play-presale-token-core{
+  position:absolute!important;
+  inset:0!important;
+  display:grid!important;
+  place-items:center!important;
+  width:100%!important;
+  height:100%!important;
+  margin:0!important;
+  padding:0!important;
+  transform:none!important;
+}
+.play-token-wordmark-emblem{
+  position:relative!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:.015em!important;
+  margin:0!important;
+  padding:0!important;
+  line-height:1!important;
+  transform:none!important;
+  transform-origin:center center!important;
+}
+.play-presale-token-mark .play-presale-token-orbit{
+  position:absolute!important;
+  top:50%!important;
+  left:50%!important;
+  right:auto!important;
+  bottom:auto!important;
+  margin:0!important;
+  transform-origin:50% 50%!important;
+  translate:none!important;
+  transform-box:border-box!important;
+}
+.play-presale-token-mark .play-presale-token-orbit-one{
+  animation:play-token-orbit-one 5.8s linear infinite!important;
+}
+.play-presale-token-mark .play-presale-token-orbit-two{
+  animation:play-token-orbit-two 8.2s linear infinite!important;
+}
+.play-presale-token-mark .play-presale-token-orbit-three{
+  animation:play-token-orbit-three 17s linear infinite!important;
+}
+@media(max-width:620px){
+  .play-presale-token-mark{width:210px!important;height:132px!important}
+}
