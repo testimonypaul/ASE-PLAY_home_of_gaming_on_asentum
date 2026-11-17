@@ -3,6 +3,7 @@ import { AsentumProvider, ConnectButton, useAsentum, useBalance, useContract, us
 import { AseVaultWalletProvider, WalletChooser, shortAddress, useAseVault } from './aseVault.jsx';
 import './aseplay-cyber.css';
 import NamesMarketplace from './NamesMarketplace.jsx';
+import PlayPresale, { PlayPresalePromo } from './PlayPresale.jsx';
 
 const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
@@ -163,6 +164,7 @@ function pageFromPath(pathname) {
   if (path === '/Games/aseflip' || path === '/group/aseflip' || path === '/game/aseflip' || path === '/casino/group/aseflip') return 'aseflip';
   if (path === '/Games/wormhole-city' || path === '/game/wormhole-city' || path === '/casino/game/wormhole-city') return 'wormhole';
   if (path === '/game/minebet' || path === '/casino/game/minebet') return 'minebet';
+  if (path === '/play-presale' || path === '/presale') return 'presale';
   if (path === '/names' || path === '/marketplace/names') return 'names';
   return 'lobby';
 }
@@ -174,6 +176,7 @@ const PAGE_PATHS = {
   wormhole: '/Games/wormhole-city',
   minebet: '/game/minebet',
   names: '/names',
+  presale: '/play-presale',
 };
 
 const SUPPORT_LINKS = {
@@ -196,7 +199,7 @@ function SupportLinks({ compact = false }) {
   );
 }
 
-function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
+function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = false, walletAddress = '', openConnect = () => {} }) {
   const [search, setSearch] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('asecasino:sidebar-collapsed') === 'true'; } catch { return false; } });
   const [utilityPanel, setUtilityPanel] = useState('');
@@ -266,6 +269,9 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
           <button type="button" title="Names Marketplace" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={() => onNavigate('names')}>
             <span aria-hidden="true">＠</span><span>Names Marketplace</span>
           </button>
+          <button type="button" title="$PLAY Token Presale" className={`asecasino-nav-item play-presale-nav-item ${page === 'presale' ? 'is-active' : ''}`} onClick={() => onNavigate('presale')}>
+            <span aria-hidden="true">✦</span><span>$PLAY Presale</span><span className="asecasino-nav-soon">SOON</span>
+          </button>
         </div>
         <div className="asecasino-sidebar-caption">DOCUMENTATION</div>
         <div className="asecasino-nav-group">
@@ -316,10 +322,10 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
         <div className="asecasino-page-heading">
           <div>
             <div className="asecasino-eyebrow">THE HOME OF GAMING ON ASENTUM</div>
-            <h2>{page === 'names' ? 'Asentum Names Marketplace' : page === 'casino' ? 'Explore the Ase-play gaming Ecosystem' : 'Welcome to ASE-PLAY'}</h2>
-            <p>{page === 'names' ? 'Native Asentum @Names trading is in development. The marketplace will open after testing is complete.' : page === 'casino' ? 'Browse games available now and discover what is coming next.' : 'A gaming home on Asentum, bringing together original titles and an expanding catalogue of player experiences.'}</p>
+            <h2>{page === 'presale' ? '$PLAY Token Presale' : page === 'names' ? 'Asentum Names Marketplace' : page === 'casino' ? 'Explore the Ase-play gaming Ecosystem' : 'Welcome to ASE-PLAY'}</h2>
+            <p>{page === 'presale' ? 'Explore the proposed $PLAY utility, holder benefits and upcoming presale details.' : page === 'names' ? 'Native Asentum @Names trading is in development. The marketplace will open after testing is complete.' : page === 'casino' ? 'Browse games available now and discover what is coming next.' : 'A gaming home on Asentum, bringing together original titles and an expanding catalogue of player experiences.'}</p>
           </div>
-{page !== 'names' && (
+{page !== 'names' && page !== 'presale' && (
           <label className="asecasino-search">
             <span aria-hidden="true">⌕</span>
             <input ref={searchRef} value={search} onChange={(event) => setSearch(event.target.value)} type="search" placeholder="Search games" aria-label="Search games" />
@@ -355,6 +361,8 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
             </div>
           </section>
 
+          <PlayPresalePromo onOpen={() => onNavigate('presale')} />
+
           <section className="asecyber-banner" aria-labelledby="asecyber-banner-title">
             <img
               className="asecyber-banner-image"
@@ -381,7 +389,9 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending }) {
           </>
         )}
 
-        {page === 'names' ? (
+        {page === 'presale' ? (
+          <PlayPresale connected={connected} walletAddress={walletAddress} openConnect={openConnect} onBack={() => onNavigate('lobby')} />
+        ) : page === 'names' ? (
           <section className="ase-names-coming-soon" aria-labelledby="ase-names-coming-soon-title">
             <div className="ase-names-soon-orbit ase-names-soon-orbit-one" aria-hidden="true" />
             <div className="ase-names-soon-orbit ase-names-soon-orbit-two" aria-hidden="true" />
@@ -1595,8 +1605,8 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <iframe src="https://minebet.asebet.uk" title="Mine$Bet multiplayer game" className="h-[70vh] min-h-[560px] w-full" allow="fullscreen; pointer-lock; autoplay; microphone" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
           </div>
         </main>
-      ) : (activePage === 'lobby' || activePage === 'casino' || activePage === 'names') ? (
-        <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} />
+      ) : (activePage === 'lobby' || activePage === 'casino' || activePage === 'names' || activePage === 'presale') ? (
+        <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} connected={connected} walletAddress={walletNativeAddress || address} openConnect={openConnect} />
       ) : (
       <>
       <nav className="relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
