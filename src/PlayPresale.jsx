@@ -1,6 +1,27 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import './PlayPresale.css';
 
+function PlayTokenGlyph({ className = '' }) {
+  return (
+    <svg className={className} viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <path d="M32 3.8 55.5 17.4v29.2L32 60.2 8.5 46.6V17.4L32 3.8Z" stroke="currentColor" strokeWidth="2.2" />
+      <path d="m25 17 22 15-22 15V17Z" fill="currentColor" />
+      <path d="M15 23v18M20 20v24" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" opacity=".62" />
+      <path d="M32 9.5 50 20v24L32 54.5 14 44V20L32 9.5Z" stroke="currentColor" strokeWidth="1" opacity=".34" />
+    </svg>
+  );
+}
+
+function PlayTokenWordmark({ className = '' }) {
+  return (
+    <span className={'play-token-wordmark ' + className} aria-label="$PLAY">
+      <span className="play-token-wordmark-letter">P</span>
+      <PlayTokenGlyph className="play-token-wordmark-glyph" />
+      <span className="play-token-wordmark-letter">LAY</span>
+    </span>
+  );
+}
+
 const PRESALE_START = String(import.meta.env.VITE_PLAY_PRESALE_STARTS_AT || '').trim();
 const PRESALE_END = String(import.meta.env.VITE_PLAY_PRESALE_ENDS_AT || '').trim();
 const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || '').trim();
@@ -60,7 +81,7 @@ export function PlayPresalePromo({ onOpen = () => {} }) {
       <div className="play-presale-promo-mesh" aria-hidden="true" />
       <div className="play-presale-promo-copy">
         <div className="play-presale-kicker"><i /> ASE-PLAY TOKEN DEBUT</div>
-        <h3>Meet <span>$PLAY</span>.</h3>
+        <h3 className="play-presale-promo-title">Meet <PlayTokenWordmark className="play-token-wordmark-promo" />.</h3>
         <p>A separate community utility token for ASE-PLAY's games, NFT experiences and programmes. $PLAY does not replace ASE, Asentum's native network asset.</p>
         <div className="play-presale-promo-meta"><span>ASENTUM</span><b /> <span>COMMUNITY UTILITY TOKEN</span></div>
       </div>
@@ -70,7 +91,7 @@ export function PlayPresalePromo({ onOpen = () => {} }) {
         <button type="button" onClick={onOpen}>EXPLORE $PLAY PRESALE <span aria-hidden="true">↗</span></button>
         <small>Sale details and purchase access will open after on-chain setup is verified.</small>
       </div>
-      <div className="play-presale-promo-orb" aria-hidden="true"><span>₱</span></div>
+      <div className="play-presale-promo-orb" aria-hidden="true"><PlayTokenGlyph className="play-presale-promo-glyph" /></div>
     </section>
   );
 }
@@ -118,8 +139,13 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
       <div className="play-presale-main-grid">
         <section className="play-presale-overview">
           <div className="play-presale-token-card">
-            <div className="play-presale-token-card-top"><span>ASE-PLAY NATIVE UTILITY</span><b>$PLAY</b></div>
-            <div className="play-presale-token-mark" aria-hidden="true"><span>P</span><i /><i /><i /></div>
+            <div className="play-presale-token-card-top"><span>ASE-PLAY NATIVE UTILITY</span><PlayTokenWordmark className="play-token-wordmark-card-top" /></div>
+            <div className="play-presale-token-mark" aria-hidden="true">
+              <i className="play-presale-token-orbit play-presale-token-orbit-one" />
+              <i className="play-presale-token-orbit play-presale-token-orbit-two" />
+              <i className="play-presale-token-orbit play-presale-token-orbit-three" />
+              <div className="play-presale-token-core"><PlayTokenWordmark className="play-token-wordmark-emblem" /></div>
+            </div>
             <div className="play-presale-token-card-bottom"><div><small>ASSET</small><strong>$PLAY TOKEN</strong></div><span>BUILT ON ASENTUM</span></div>
           </div>
           <div className="play-presale-contract-grid">
