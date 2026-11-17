@@ -61,7 +61,7 @@ export function PlayPresalePromo({ onOpen = () => {} }) {
       <div className="play-presale-promo-copy">
         <div className="play-presale-kicker"><i /> ASE-PLAY TOKEN DEBUT</div>
         <h3>Meet <span>$PLAY</span>.</h3>
-        <p>A new utility layer for the games, NFT experiences and community programmes growing across ASE-PLAY.</p>
+        <p>A separate community utility token for ASE-PLAY's games, NFT experiences and programmes. $PLAY does not replace ASE, Asentum's native network asset.</p>
         <div className="play-presale-promo-meta"><span>ASENTUM</span><b /> <span>COMMUNITY UTILITY TOKEN</span></div>
       </div>
       <div className="play-presale-promo-side">
@@ -95,7 +95,7 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
         <div>
           <div className="play-presale-kicker"><i /> ASE-PLAY / TOKEN 001</div>
           <h1>The next chapter<br /><span>has a token.</span></h1>
-          <p>$PLAY is being designed as a community utility token for the growing ASE-PLAY ecosystem on Asentum.</p>
+          <p>$PLAY is a proposed community utility token for ASE-PLAY games, NFT experiences and future programmes on Asentum. It is separate from ASE, the network's native asset.</p>
         </div>
         <div className="play-presale-head-status"><span className="play-presale-status-dot" /> PRESALE SETUP PREVIEW</div>
       </header>
