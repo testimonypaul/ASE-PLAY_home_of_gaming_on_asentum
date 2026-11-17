@@ -3900,25 +3900,13 @@ export default function WormholeCity({
           <div className="wh-eyebrow"><span className="wh-live-dot" /> ASENTUM TESTNET · MATCH #{activeChainMatchId || '—'}</div>
           <h1 className="wh-menu-title">CARTOON<br /><span>ARENA</span></h1>
           <p className="wh-menu-copy">Join the arena, wait for the shared countdown, and compete for the winner’s share of the entry pool.</p>
-          {COMPETITION_PREVIEW && <section className="wh-competition-banner" aria-label="Wormhole City competition preview">
-            <div className="wh-competition-kicker"><span className="wh-live-dot" /> SPECIAL COMPETITION PREVIEW</div>
-            <div className="wh-competition-prize"><strong>{COMPETITION_PRIZE_POOL_ASE.toLocaleString()} ASE</strong><span>PRIZE POOL · TOP 2 FINISHERS</span></div>
-            <div className="wh-competition-facts"><span><b>{COMPETITION_ENTRY_ASE} ASE</b> planned event entry</span><span><b>2 AI rivals</b> planned</span><span><b>DATE &amp; TIME</b> to be announced</span></div>
-            <p>First, test live player visibility and movement. The two competition bots will be enabled after multiplayer sync is verified.</p>
-            <small>TEST NOTE: V12 currently charges {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE. The 1 ASE event entry needs an approved contract-rule update before paid competition entry is enabled.</small>
-          </section>}
+          {COMPETITION_PREVIEW && <div className="wh-competition-lobby-chip"><strong>COMPETITION PREVIEW</strong><span>4,000 ASE target · Top 2 · Event date TBA</span></div>}
           <div className="wh-countdown-panel">
             <small>{chainPhase === 'refunding' ? 'MINIMUM NOT MET · REFUND AVAILABLE' : chainPhase === 'settled' ? 'RESULT READY' : chainPhase === 'playing' ? 'MATCH IN PROGRESS' : chainPhase === 'submitting' ? 'WAITING FOR SCORES' : 'LOBBY COUNTDOWN'}</small>
             <strong>{chainPhase === 'lobby' ? formatTime(chainMatchCountdown) : chainPhase === 'playing' ? formatTime(Math.max(0, Math.ceil(Number(chainMatch?.endsAt || 0) - Date.now() / 1000))) : chainPhase === 'refunding' ? 'REFUND' : chainPhase === 'settled' ? 'RESULT' : '—'}</strong>
             <span>Shared lobby countdown: {formatTime(Number(chainPolicy?.lobbySeconds || LOBBY_COUNTDOWN_SECONDS))} → 2-minute match</span>
           </div>
-          {COMPETITION_PREVIEW && <section className="wh-competition-banner wh-competition-banner-lobby" aria-label="Competition preview rules">
-            <div className="wh-competition-kicker"><span className="wh-live-dot" /> SPECIAL COMPETITION PREVIEW</div>
-            <div className="wh-competition-prize"><strong>{COMPETITION_PRIZE_POOL_ASE.toLocaleString()} ASE</strong><span>PRIZE POOL · TOP 2 FINISHERS</span></div>
-            <div className="wh-competition-facts"><span><b>{COMPETITION_ENTRY_ASE} ASE</b> planned entry</span><span><b>2 AI rivals</b> planned</span><span><b>DATE &amp; TIME</b> TBA</span></div>
-            <p>Multiplayer visibility test first. AI rivals come after real-player sync is confirmed.</p>
-            <small>Current V12 contract entry: {chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE. No 1 ASE charge is being represented as active.</small>
-          </section>}
+          
           <div className="wh-player-slots" aria-label="Arena players">
             <div className="wh-player-slots-head"><strong>PLAYERS IN LOBBY</strong><span>{chainPlayers.length} / {Number(chainPolicy?.maximumPlayers || 16)} joined · {Number(chainMatch?.minP || chainPolicy?.minimumPlayers || MIN_LOBBY_PLAYERS)} minimum</span></div>
             <div className="wh-player-slot-list">
@@ -4014,6 +4002,37 @@ export default function WormholeCity({
 
         {screen === 'menu' && <div className="wh-menu-shell">
           <section className="wh-menu-card" aria-label="Wormhole City main menu">
+            {COMPETITION_PREVIEW ? (
+              <div className="wh-competition-only">
+                <div className="wh-competition-only-kicker"><span className="wh-live-dot" /> ASE-PLAY · SPECIAL EVENT PREVIEW</div>
+                <h1 className="wh-competition-only-title">WORMHOLE <span>CITY</span></h1>
+                <p className="wh-competition-only-copy">A special arena built for the $PLAY community. First, prove that real players can see each other and compete in the same live match.</p>
+                <div className="wh-competition-only-prize">
+                  <small>PREVIEW PRIZE POOL TARGET · TOP TWO FINISHERS</small>
+                  <strong>4,000 <span>ASE</span></strong>
+                </div>
+                <div className="wh-competition-only-facts">
+                  <div><small>EVENT ENTRY</small><strong>1 ASE <em>planned</em></strong></div>
+                  <div><small>AI RIVALS</small><strong>2 <em>phase 2</em></strong></div>
+                  <div><small>EVENT DATE</small><strong>TBA</strong></div>
+                </div>
+                <label className="wh-player-label" htmlFor="wh-player-name">YOUR COMPETITION NAME</label>
+                <input id="wh-player-name" className="wh-player-input" maxLength={18} value={playerName} onChange={(event) => setPlayerName(event.target.value)} placeholder="Enter a name" />
+                <button type="button" className="wh-competition-only-join" disabled={!chainReady || chainBusy || currentMatchNeedsResolution || Boolean(pendingPracticePayment) || LOBBY_MAINTENANCE} onClick={joinLobby}>
+                  {LOBBY_MAINTENANCE ? 'ARENA ON MAINTENANCE' : !walletConnected ? 'CONNECT WALLET & TEST LIVE LOBBY' : chainBusy ? 'CONNECTING TO ARENA…' : `JOIN LIVE TEST · ${chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE`}
+                </button>
+                {activeChainMatchId && ['lobby', 'playing', 'submitting', 'refunding', 'settled'].includes(chainPhase) && (
+                  <button type="button" className="wh-competition-only-resume" onClick={resumeActiveChainMatch}>RESUME YOUR ACTIVE MATCH #{activeChainMatchId}</button>
+                )}
+                <div className="wh-competition-only-note">
+                  <span>TEST MODE</span>
+                  <p>V12 still charges its configured <strong>{chainPolicy?.entryFeeASE || LOBBY_ENTRY_ASE} ASE</strong> entry. The planned 1 ASE event fee is not active yet. The two AI rivals will only be added after live multiplayer sync passes. Event date and time will be announced.</p>
+                </div>
+                <button type="button" className="wh-competition-only-back" onClick={onExit}>← Back to ASE-PLAY</button>
+              </div>
+            ) : (
+              <>
+
             <div className="wh-eyebrow"><span className="wh-live-dot" /> ASENTUM TESTNET · CARTOON TOWN</div>
             <h1 className="wh-menu-title">WORMHOLE<br /><span>CITY</span></h1>
             <p className="wh-menu-copy">Become the hole. Swallow the city. Grow bigger with every clean catch. Explore Cartoon Town: a planned square coastal town with tree-lined boulevards, landscaped residential blocks, pocket parks, and a landmark plaza. Forested streets and the ocean-and-mountain boundary make this first map feel like its own little world.</p>
@@ -4071,7 +4090,9 @@ export default function WormholeCity({
               <div><label>YOUR INVENTORY</label><div className="wh-inventory"><span>Speed boosts</span><strong>{customization.boosts}</strong></div></div>
             </div>
             <nav className="wh-menu-links" aria-label="Information"><button type="button" onClick={() => setInfoPanel('about')}>About</button><button type="button" onClick={() => setInfoPanel('privacy')}>Privacy</button><button type="button" onClick={() => setInfoPanel('contact')}>Contact</button><button type="button" onClick={onExit}>Back to ASE-PLAY lobby</button></nav>
-          </section>
+          
+              </>
+            )}</section>
         </div>}
 
         {screen === 'game' && !playing && <div className="wh-end-screen">
