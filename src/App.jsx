@@ -319,7 +319,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
       </aside>
 
       <main className="asecasino-content">
-        <div className="asecasino-page-heading">
+        <div className={`asecasino-page-heading ${page === 'presale' ? 'play-presale-heading-hidden' : ''}`}>
           <div>
             <div className="asecasino-eyebrow">THE HOME OF GAMING ON ASENTUM</div>
             <h2>{page === 'presale' ? '$PLAY Token Presale' : page === 'names' ? 'Asentum Names Marketplace' : page === 'casino' ? 'Explore the Ase-play gaming Ecosystem' : 'Welcome to ASE-PLAY'}</h2>
