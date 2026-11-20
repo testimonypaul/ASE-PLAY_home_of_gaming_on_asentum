@@ -127,10 +127,10 @@ function formatAsePerPlay(numerator, denominator) {
     const n = BigInt(String(numerator));
     const d = BigInt(String(denominator));
     if (n <= 0n || d <= 0n) return 'TBA';
-    const scale = 1_000_000n;
+    const scale = 1_000_000_000_000n;
     const scaled = (n * scale) / d;
     const whole = scaled / scale;
-    const fraction = String(scaled % scale).padStart(6, '0').replace(/0+$/, '');
+    const fraction = String(scaled % scale).padStart(12, '0').replace(/0+$/, '');
     return whole.toLocaleString() + (fraction ? '.' + fraction : '') + ' ASE / PLAY';
   } catch {
     return 'TBA';
@@ -223,7 +223,7 @@ export default function PlayPresale({
   const saleEnd = saleState?.saleEndsAtMs || PRESALE_END;
   const countdown = useMemo(() => countdownTo(saleStart, now), [saleStart, now]);
   const endCountdown = useMemo(() => countdownTo(saleEnd, now), [saleEnd, now]);
-  const tokenDecimals = Number(saleState?.tokenDecimals || 18);
+  const tokenDecimals = Number(saleState?.tokenDecimals ?? 18);
   const estimatedTokenUnits = useMemo(() => {
     try {
       return quotePlayUnits(parseAseWei(aseAmount), saleState);
