@@ -231,10 +231,6 @@ export default function PlayPresale({
     }
   }, [aseAmount, saleState]);
   const estimatedTokens = saleState ? formatUnits(estimatedTokenUnits, tokenDecimals, 6) : '—';
-  const parsedAseWei = useMemo(() => {
-    try { return BigInt(parseAseWei(aseAmount)); } catch { return 0n; }
-  }, [aseAmount]);
-
   const stateReady = readStatus === 'ready' && Boolean(saleState);
   const saleStatus = stateReady ? String(saleState.status || 'uninitialized') : 'uninitialized';
   const canBuy = stateReady && saleStatus === 'active' && connected && !purchaseBusy;
