@@ -222,3 +222,13 @@
 @media(max-width:620px){
   .play-presale-token-mark{width:210px!important;height:132px!important}
 }
+
+
+/* Live contract purchase feedback */
+.play-presale-purchase-limits{display:grid;gap:5px;margin-top:9px;color:#799eaf;font-size:9px;line-height:1.5}
+.play-presale-purchase-message{margin-top:10px;padding:10px 11px;border-radius:9px;font-size:10px;line-height:1.55}
+.play-presale-purchase-message.is-success{border:1px solid rgba(41,211,164,.28);background:rgba(17,135,99,.1);color:#8df2cd}
+.play-presale-purchase-message.is-error{border:1px solid rgba(248,113,113,.28);background:rgba(155,35,49,.12);color:#ffb2b8}
+.play-presale-tx-link{display:inline-flex;margin-top:9px;color:#71e3ff;font-size:10px;font-weight:900;text-decoration:underline;text-underline-offset:3px}
+.play-presale-buy-disabled{cursor:not-allowed}
+@media(max-width:620px){.play-presale-purchase-limits{font-size:8px}.play-presale-purchase-message{font-size:9px}}
