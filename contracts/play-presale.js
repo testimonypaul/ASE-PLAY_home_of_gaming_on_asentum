@@ -179,10 +179,20 @@ function status() {
 
     const tokenAmount = quoteTokenUnits(paid);
     assert(tokenAmount > 0n, 'purchase is too small to receive a token unit');
-    assert(tokenBalance() >= tokenAmount, 'not enough $PLAY inventory for this purchase');
+    const token = tokenContract();
+    const saleBalanceBefore = BigInt(token.balanceOf(msg.contractAddress));
+    const buyerBalanceBefore = BigInt(token.balanceOf(msg.sender));
+    assert(saleBalanceBefore >= tokenAmount, 'not enough $PLAY inventory for this purchase');
 
-    const delivered = tokenContract().transfer(msg.sender, tokenAmount.toString());
+    const delivered = token.transfer(msg.sender, tokenAmount.toString());
     assert(delivered === true, 'token transfer failed');
+    const saleBalanceAfter = BigInt(token.balanceOf(msg.contractAddress));
+    const buyerBalanceAfter = BigInt(token.balanceOf(msg.sender));
+    assert(
+      saleBalanceBefore - saleBalanceAfter === tokenAmount &&
+      buyerBalanceAfter - buyerBalanceBefore === tokenAmount,
+      'token must deliver the exact quoted amount without transfer tax'
+    );
 
     // ASE forwarding is part of the same atomic transaction as token delivery.
     transfer(get('treasury'), paid);
@@ -279,8 +289,13 @@ function status() {
     );
     const amount = tokenBalance();
     if (amount > 0n) {
-      const ok = tokenContract().transfer(get('owner'), amount.toString());
-      assert(ok === true, 'unsold token withdrawal failed');
+      const token = tokenContract();
+      const owner = get('owner');
+      const ownerBefore = BigInt(token.balanceOf(owner));
+      const ok = token.transfer(owner, amount.toString());
+      const ownerAfter = BigInt(token.balanceOf(owner));
+      assert(ok === true && ownerAfter - ownerBefore === amount, 'unsold token withdrawal failed or delivered an unexpected amount');
+      assert(tokenBalance() === 0n, 'unsold inventory was not fully withdrawn');
     }
     emit('UnsoldTokensWithdrawn', { owner: msg.sender, amount: amount.toString() });
     return amount.toString();
