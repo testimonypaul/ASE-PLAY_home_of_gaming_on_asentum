@@ -153,6 +153,7 @@ function statusText(status) {
     paused: 'PAUSED',
     ended: 'SALE ENDED',
     'sold-out': 'SOLD OUT',
+    'awaiting-inventory': 'AWAITING INVENTORY',
     uninitialized: 'NOT INITIALIZED',
   })[String(status || '')] || 'AWAITING SETUP';
 }
