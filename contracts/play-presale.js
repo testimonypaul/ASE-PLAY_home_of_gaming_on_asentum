@@ -89,6 +89,8 @@ function status() {
 
     const token = asAddress(tokenAddress, 'token address');
     const treasury = asAddress(treasuryAddress, 'treasury address');
+    assert(token !== msg.contractAddress, 'token contract cannot be the presale contract');
+    assert(treasury !== msg.contractAddress, 'treasury cannot be the presale contract');
     const decimals = BigInt(String(tokenDecimals));
     const numerator = BigInt(String(priceAseNumerator));
     const denominator = BigInt(String(priceAseDenominator));
