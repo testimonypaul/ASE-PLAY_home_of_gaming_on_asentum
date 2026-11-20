@@ -77,12 +77,12 @@ Before deploying, validate `contracts/play-presale.js` with Asentum's official c
 3. `buy` before start, while paused, after end and after hard cap — all must fail without changing balances.
 4. A valid purchase with a plain Standard Token — exact token amount delivered, exact ASE amount forwarded to treasury, purchaser totals and aggregate totals updated.
 5. A tax or fee-on-transfer token — purchase must revert if the buyer's balance does not increase by exactly the quoted amount.
-5. Insufficient presale inventory — purchase must revert and must not forward ASE.
-6. Below-minimum, above-maximum, wallet-cap and hard-cap purchases — all must revert.
-7. A token with mismatched decimals or missing ARC-20 methods — initialization must fail.
-8. Owner pause/resume permissions and non-owner rejection.
-9. Unsold-token withdrawal before close (must fail) and after close (must return only the remaining inventory).
-10. Receipts and emitted `Purchased` / `PresaleInitialized` events; verify the source hash and deployed address on Explorer.
+6. Insufficient presale inventory — purchase must revert and must not forward ASE.
+7. Below-minimum, above-maximum, wallet-cap and hard-cap purchases — all must revert.
+8. A token with mismatched decimals or missing ARC-20 methods — initialization must fail.
+9. Owner pause/resume permissions and non-owner rejection.
+10. Unsold-token withdrawal before close (must fail) and after close (must return only the remaining inventory).
+11. Receipts and emitted `Purchased` / `PresaleInitialized` events; verify the source hash and deployed address on Explorer.
 
 The contract source is prepared, but these validation and simulation steps have **not** been run here. Do not deploy it or enable a live purchase until they pass.
 
