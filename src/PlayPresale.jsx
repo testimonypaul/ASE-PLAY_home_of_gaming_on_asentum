@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './PlayPresale.css';
 
 function PlayTokenGlyph({ className = '' }) {
