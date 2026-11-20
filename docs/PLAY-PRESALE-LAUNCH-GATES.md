@@ -8,7 +8,7 @@ The homepage flyer and `/play-presale` page are public announcement UI. The revi
 
 ## Token creation and verification
 
-Use AsePad's **Standard Token** option for a plain token allocated to the creator's wallet. Do not choose an AsePad bonding-curve launch unless the intended product is a public curve launch rather than a fixed-price ASE-PLAY presale.
+Use AsePad's **Standard Token** option for a plain token allocated to the creator's wallet. Do not choose **Tax Token**: the sale contract verifies that the buyer receives the exact quoted token amount, so transfer-tax behavior is deliberately rejected. Do not choose an AsePad bonding-curve launch unless the intended product is a public curve launch rather than a fixed-price ASE-PLAY presale.
 
 AsePad documents that its Standard and Tax Token modes use its verified ARC20 factory template. The factory address currently published in AsePad's platform-contract reference is:
 
@@ -75,7 +75,8 @@ Before deploying, validate `contracts/play-presale.js` with Asentum's official c
 1. `init` with a verified ARC-20 token address, correct decimals and valid sale parameters.
 2. A second `init` attempt — it must fail.
 3. `buy` before start, while paused, after end and after hard cap — all must fail without changing balances.
-4. A valid purchase — exact token amount delivered, exact ASE amount forwarded to treasury, purchaser totals and aggregate totals updated.
+4. A valid purchase with a plain Standard Token — exact token amount delivered, exact ASE amount forwarded to treasury, purchaser totals and aggregate totals updated.
+5. A tax or fee-on-transfer token — purchase must revert if the buyer's balance does not increase by exactly the quoted amount.
 5. Insufficient presale inventory — purchase must revert and must not forward ASE.
 6. Below-minimum, above-maximum, wallet-cap and hard-cap purchases — all must revert.
 7. A token with mismatched decimals or missing ARC-20 methods — initialization must fail.
