@@ -64,7 +64,9 @@ function status() {
   if (chain.blockTimestamp < BigInt(get('saleStartsAtMs'))) return 'upcoming';
   if (BigInt(get('totalRaisedAseWei')) >= BigInt(get('hardCapAseWei'))) return 'sold-out';
   if (chain.blockTimestamp >= BigInt(get('saleEndsAtMs'))) return 'ended';
-  if (tokenBalance() === 0n) return 'sold-out';
+  if (tokenBalance() === 0n) {
+    return BigInt(storage.get('totalSoldTokenUnits') || '0') > 0n ? 'sold-out' : 'awaiting-inventory';
+  }
   return 'active';
 }
 
