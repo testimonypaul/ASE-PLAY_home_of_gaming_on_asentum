@@ -29,7 +29,7 @@ Useful official references:
 
 `contracts/play-presale.js` is a dedicated fixed-price sale contract for the Asentum JavaScript VM.
 
-1. The owner deploys the contract and calls its one-time `init` with the verified token, treasury, token decimals, fixed price ratio, start/end timestamps, per-transaction limits, per-wallet ASE cap and total ASE hard cap.
+1. Deploy the contract **with its one-time `init` call bundled immediately behind deployment in the same deployment flow**. Asentum documents that anyone can call an uninitialized contract's `init`; do not deploy first and leave it uninitialized while preparing a later manual call. Use the official deploy-and-init flow (which sends init immediately after deployment) and verify both receipts. `init` sets `owner` to the caller, so the bundled initializer must be sent from the intended presale owner wallet. Pass the verified token, treasury, token decimals, fixed price ratio, start/end timestamps, per-transaction limits, per-wallet ASE cap and total ASE hard cap.
 2. The owner transfers the chosen $PLAY sale allocation from the token wallet to the deployed presale contract using the token's `transfer` method.
 3. A buyer calls `buy()` with native ASE attached as `msg.value`.
 4. The sale contract calculates the token base units, transfers $PLAY from its own inventory to the buyer, and forwards the ASE to the treasury in the same atomic transaction.
@@ -70,7 +70,7 @@ The price, sale status, per-wallet limits, total raised, token amounts and remai
 
 ## Required Asentum validation and simulation
 
-Before deploying, validate `contracts/play-presale.js` with Asentum's official contract validator / IDE against the same VM used by the network. Then simulate at least:
+Before deploying, validate `contracts/play-presale.js` with Asentum's official contract validator / IDE against the same VM used by the network. Confirm the deployment tool can bundle the `init` arguments with deployment and that the resulting `owner` is the intended sale-owner wallet. Do not use a separate delayed `init` call. Then simulate at least:
 
 1. `init` with a verified ARC-20 token address, correct decimals and valid sale parameters.
 2. A second `init` attempt — it must fail.
