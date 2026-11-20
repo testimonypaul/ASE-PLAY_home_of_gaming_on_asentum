@@ -332,7 +332,7 @@ export default function PlayPresale({
       <div className="play-presale-metrics">
         <article><small>PRICE</small><strong>{priceLabel}</strong><span>Read from the presale contract</span></article>
         <article><small>SALE INVENTORY LEFT</small><strong>{remainingTokens}</strong><span>{stateReady ? saleState.tokenSymbol + ' available in the sale contract' : 'Live inventory read pending'}</span></article>
-        <article><small>SALE ALLOCATION</small><strong>{totalAllocation}</strong><span>{stateReady ? saleState.tokenSymbol + ' funded plus sold' : 'Published after contract setup'}</span></article>
+        <article><small>SOLD + AVAILABLE</small><strong>{totalAllocation}</strong><span>{stateReady ? saleState.tokenSymbol + ' sold plus held in the sale contract' : 'Published after contract setup'}</span></article>
       </div>
 
       <div className="play-presale-main-grid">
