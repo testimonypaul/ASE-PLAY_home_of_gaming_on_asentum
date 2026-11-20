@@ -141,7 +141,7 @@ function quotePlayUnits(aseWei, state) {
   if (!state) return 0n;
   const numerator = BigInt(String(state.priceAseNumerator || '0'));
   const denominator = BigInt(String(state.priceAseDenominator || '0'));
-  const decimals = BigInt(String(state.tokenDecimals || '18'));
+  const decimals = BigInt(String(state.tokenDecimals ?? '18'));
   if (numerator <= 0n || denominator <= 0n || decimals < 0n || decimals > 38n) return 0n;
   return (BigInt(aseWei) * denominator * (10n ** decimals)) / (numerator * (10n ** 18n));
 }
@@ -246,7 +246,7 @@ export default function PlayPresale({
   const minPurchaseLabel = stateReady ? formatAseWei(saleState.minPurchaseAseWei) : '—';
   const maxPurchaseLabel = stateReady ? formatAseWei(saleState.maxPurchaseAseWei) : '—';
   const walletRemainingWei = stateReady
-    ? BigInt(String(saleState.walletCapAseWei || '0')) - BigInt(String(walletSpent || '0'))
+    ? (() => { const remaining = BigInt(String(saleState.walletCapAseWei || '0')) - BigInt(String(walletSpent || '0')); return remaining > 0n ? remaining : 0n; })()
     : 0n;
 
   async function handleBuy() {
