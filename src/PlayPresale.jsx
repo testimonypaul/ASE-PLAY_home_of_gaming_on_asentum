@@ -160,6 +160,7 @@ function statusText(status) {
 export default function PlayPresale({
   connected = false,
   walletAddress = '',
+  walletContractAddress = '',
   openConnect = () => {},
   onBack = () => {},
   contract = null,
@@ -193,9 +194,9 @@ export default function PlayPresale({
       setSaleState(next);
       setReadStatus('ready');
       setReadError('');
-      if (walletAddress) {
+      if (walletContractAddress) {
         try {
-          const spent = await contract.view('purchasedAseWeiOf', [walletAddress]);
+          const spent = await contract.view('purchasedAseWeiOf', [walletContractAddress]);
           setWalletSpent(String(spent ?? '0'));
         } catch {
           setWalletSpent('0');
@@ -209,7 +210,7 @@ export default function PlayPresale({
       setReadError(String(error?.message || error || 'Could not read the presale contract.'));
       return null;
     }
-  }, [contract, contractAddress, walletAddress]);
+  }, [contract, contractAddress, walletContractAddress]);
 
   useEffect(() => {
     loadSaleState();
