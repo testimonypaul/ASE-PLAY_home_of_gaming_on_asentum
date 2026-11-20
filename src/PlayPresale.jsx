@@ -40,7 +40,7 @@ function useClock() {
 
 function countdownTo(value, now) {
   const raw = String(value ?? '').trim();
-  const target = raw ? (/^\\d{10,}$/.test(raw) ? Number(raw) : new Date(raw).getTime()) : NaN;
+  const target = raw ? (/^[0-9]{10,}$/.test(raw) ? Number(raw) : new Date(raw).getTime()) : NaN;
   if (!Number.isFinite(target)) return null;
   const remaining = Math.max(0, target - now);
   const totalSeconds = Math.floor(remaining / 1000);
