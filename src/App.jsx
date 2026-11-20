@@ -200,7 +200,7 @@ function SupportLinks({ compact = false }) {
   );
 }
 
-function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = false, walletAddress = '', openConnect = () => {}, playPresaleContract = null, playPresaleContractAddress = '', waitForPresaleReceipt = null, refreshWalletBalance = () => {} }) {
+function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = false, walletAddress = '', openConnect = () => {}, playPresaleContract = null, playPresaleContractAddress = '', walletContractAddress = '', waitForPresaleReceipt = null, refreshWalletBalance = () => {} }) {
   const [search, setSearch] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('asecasino:sidebar-collapsed') === 'true'; } catch { return false; } });
   const [utilityPanel, setUtilityPanel] = useState('');
@@ -391,7 +391,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
         )}
 
         {page === 'presale' ? (
-          <PlayPresale connected={connected} walletAddress={walletAddress} openConnect={openConnect} onBack={() => onNavigate('lobby')} contract={playPresaleContract} contractAddress={playPresaleContractAddress} waitForReceipt={waitForPresaleReceipt} refreshWalletBalance={refreshWalletBalance} />
+          <PlayPresale connected={connected} walletAddress={walletAddress} openConnect={openConnect} onBack={() => onNavigate('lobby')} contract={playPresaleContract} contractAddress={playPresaleContractAddress} walletContractAddress={walletContractAddress} waitForReceipt={waitForPresaleReceipt} refreshWalletBalance={refreshWalletBalance} />
         ) : page === 'names' ? (
           <section className="ase-names-coming-soon" aria-labelledby="ase-names-coming-soon-title">
             <div className="ase-names-soon-orbit ase-names-soon-orbit-one" aria-hidden="true" />
@@ -1622,7 +1622,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           </div>
         </main>
       ) : (activePage === 'lobby' || activePage === 'casino' || activePage === 'names' || activePage === 'presale') ? (
-        <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} connected={connected} walletAddress={walletNativeAddress || address} openConnect={openConnect} playPresaleContract={playPresaleContract} playPresaleContractAddress={PLAY_PRESALE_CONTRACT_ADDRESS} waitForPresaleReceipt={waitForPresaleReceipt} refreshWalletBalance={refresh} />
+        <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} connected={connected} walletAddress={walletNativeAddress || address} walletContractAddress={marketplaceWalletAddress} openConnect={openConnect} playPresaleContract={playPresaleContract} playPresaleContractAddress={PLAY_PRESALE_CONTRACT_ADDRESS} waitForPresaleReceipt={waitForPresaleReceipt} refreshWalletBalance={refresh} />
       ) : (
       <>
       <nav className="relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
