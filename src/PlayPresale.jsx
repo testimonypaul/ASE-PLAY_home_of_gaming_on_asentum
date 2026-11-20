@@ -27,7 +27,7 @@ const PRESALE_END = String(import.meta.env.VITE_PLAY_PRESALE_ENDS_AT || '').trim
 const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || '').trim();
 const PRESALE_ADDRESS = String(import.meta.env.VITE_PLAY_PRESALE_CONTRACT_ADDRESS || '').trim();
 const TOKEN_PRICE_ASE = String(import.meta.env.VITE_PLAY_TOKEN_PRICE_ASE || '').trim();
-const SALE_ALLOCATION = String(import.meta.env.VITE_PLAY_PRESALE_ALLOCATION || '').trim();
+const EXPLORER_BASE = 'https://explorer.asentum.com';
 
 function useClock() {
   const [now, setNow] = useState(() => Date.now());
@@ -39,7 +39,8 @@ function useClock() {
 }
 
 function countdownTo(value, now) {
-  const target = value ? new Date(value).getTime() : NaN;
+  const raw = String(value ?? '').trim();
+  const target = raw ? (/^\\d{10,}$/.test(raw) ? Number(raw) : new Date(raw).getTime()) : NaN;
   if (!Number.isFinite(target)) return null;
   const remaining = Math.max(0, target - now);
   const totalSeconds = Math.floor(remaining / 1000);
@@ -96,18 +97,218 @@ export function PlayPresalePromo({ onOpen = () => {} }) {
   );
 }
 
-export default function PlayPresale({ connected = false, walletAddress = '', openConnect = () => {}, onBack = () => {} }) {
+function parseAseWei(input) {
+  const value = String(input ?? '').trim();
+  if (!/^\d+(?:\.\d{1,18})?$/.test(value)) throw new Error('Enter a valid ASE amount with up to 18 decimal places.');
+  const [whole, fraction = ''] = value.split('.');
+  return (BigInt(whole) * (10n ** 18n) + BigInt((fraction + '0'.repeat(18)).slice(0, 18))).toString();
+}
+
+function formatUnits(rawValue, decimals = 18, maxFraction = 6) {
+  try {
+    const amount = BigInt(String(rawValue ?? '0'));
+    const places = Math.max(0, Math.min(38, Number(decimals) || 0));
+    const unit = 10n ** BigInt(places);
+    const whole = amount / unit;
+    if (places === 0) return whole.toLocaleString();
+    const fraction = String(amount % unit).padStart(places, '0').slice(0, maxFraction).replace(/0+$/, '');
+    return whole.toLocaleString() + (fraction ? '.' + fraction : '');
+  } catch {
+    return '—';
+  }
+}
+
+function formatAseWei(rawValue) {
+  return formatUnits(rawValue, 18, 6);
+}
+
+function formatAsePerPlay(numerator, denominator) {
+  try {
+    const n = BigInt(String(numerator));
+    const d = BigInt(String(denominator));
+    if (n <= 0n || d <= 0n) return 'TBA';
+    const scale = 1_000_000n;
+    const scaled = (n * scale) / d;
+    const whole = scaled / scale;
+    const fraction = String(scaled % scale).padStart(6, '0').replace(/0+$/, '');
+    return whole.toLocaleString() + (fraction ? '.' + fraction : '') + ' ASE / PLAY';
+  } catch {
+    return 'TBA';
+  }
+}
+
+function quotePlayUnits(aseWei, state) {
+  if (!state) return 0n;
+  const numerator = BigInt(String(state.priceAseNumerator || '0'));
+  const denominator = BigInt(String(state.priceAseDenominator || '0'));
+  const decimals = BigInt(String(state.tokenDecimals || '18'));
+  if (numerator <= 0n || denominator <= 0n || decimals < 0n || decimals > 38n) return 0n;
+  return (BigInt(aseWei) * denominator * (10n ** decimals)) / (numerator * (10n ** 18n));
+}
+
+function statusText(status) {
+  return ({
+    active: 'SALE LIVE',
+    upcoming: 'COMING SOON',
+    paused: 'PAUSED',
+    ended: 'SALE ENDED',
+    'sold-out': 'SOLD OUT',
+    uninitialized: 'NOT INITIALIZED',
+  })[String(status || '')] || 'AWAITING SETUP';
+}
+
+export default function PlayPresale({
+  connected = false,
+  walletAddress = '',
+  openConnect = () => {},
+  onBack = () => {},
+  contract = null,
+  contractAddress = '',
+  waitForReceipt = null,
+  refreshWalletBalance = () => {},
+}) {
   const now = useClock();
-  const countdown = useMemo(() => countdownTo(PRESALE_START, now), [now]);
-  const endCountdown = useMemo(() => countdownTo(PRESALE_END, now), [now]);
+  const [saleState, setSaleState] = useState(null);
+  const [readStatus, setReadStatus] = useState(contractAddress ? 'loading' : 'unconfigured');
+  const [readError, setReadError] = useState('');
   const [aseAmount, setAseAmount] = useState('10');
-  const numericPrice = Number(TOKEN_PRICE_ASE);
-  const numericAmount = Number(aseAmount);
-  const estimatedTokens = Number.isFinite(numericPrice) && numericPrice > 0 && Number.isFinite(numericAmount) && numericAmount > 0
-    ? (numericAmount / numericPrice).toLocaleString(undefined, { maximumFractionDigits: 4 })
+  const [walletSpent, setWalletSpent] = useState('0');
+  const [purchaseBusy, setPurchaseBusy] = useState(false);
+  const [purchaseMessage, setPurchaseMessage] = useState('');
+  const [purchaseError, setPurchaseError] = useState('');
+  const [purchaseTx, setPurchaseTx] = useState('');
+
+  const loadSaleState = useCallback(async () => {
+    if (!contractAddress || !contract?.view) {
+      setReadStatus('unconfigured');
+      setSaleState(null);
+      return null;
+    }
+    setReadStatus((current) => current === 'ready' ? 'refreshing' : 'loading');
+    try {
+      const next = await contract.view('getState', []);
+      if (!next || typeof next !== 'object' || Array.isArray(next)) {
+        throw new Error('The presale contract returned an invalid state response.');
+      }
+      setSaleState(next);
+      setReadStatus('ready');
+      setReadError('');
+      if (walletAddress) {
+        try {
+          const spent = await contract.view('purchasedAseWeiOf', [walletAddress]);
+          setWalletSpent(String(spent ?? '0'));
+        } catch {
+          setWalletSpent('0');
+        }
+      } else {
+        setWalletSpent('0');
+      }
+      return next;
+    } catch (error) {
+      setReadStatus('error');
+      setReadError(String(error?.message || error || 'Could not read the presale contract.'));
+      return null;
+    }
+  }, [contract, contractAddress, walletAddress]);
+
+  useEffect(() => {
+    loadSaleState();
+    if (!contractAddress) return undefined;
+    const timer = window.setInterval(loadSaleState, 15000);
+    return () => window.clearInterval(timer);
+  }, [loadSaleState, contractAddress]);
+
+  const saleStart = saleState?.saleStartsAtMs || PRESALE_START;
+  const saleEnd = saleState?.saleEndsAtMs || PRESALE_END;
+  const countdown = useMemo(() => countdownTo(saleStart, now), [saleStart, now]);
+  const endCountdown = useMemo(() => countdownTo(saleEnd, now), [saleEnd, now]);
+  const tokenDecimals = Number(saleState?.tokenDecimals || 18);
+  const estimatedTokenUnits = useMemo(() => {
+    try {
+      return quotePlayUnits(parseAseWei(aseAmount), saleState);
+    } catch {
+      return 0n;
+    }
+  }, [aseAmount, saleState]);
+  const estimatedTokens = saleState ? formatUnits(estimatedTokenUnits, tokenDecimals, 6) : '—';
+  const parsedAseWei = useMemo(() => {
+    try { return BigInt(parseAseWei(aseAmount)); } catch { return 0n; }
+  }, [aseAmount]);
+
+  const stateReady = readStatus === 'ready' && Boolean(saleState);
+  const saleStatus = stateReady ? String(saleState.status || 'uninitialized') : 'uninitialized';
+  const canBuy = stateReady && saleStatus === 'active' && connected && !purchaseBusy;
+  const remainingTokens = stateReady ? formatUnits(saleState.remainingTokenUnits, tokenDecimals, 6) : '—';
+  const totalAllocation = stateReady
+    ? formatUnits(BigInt(String(saleState.totalSoldTokenUnits || '0')) + BigInt(String(saleState.remainingTokenUnits || '0')), tokenDecimals, 6)
     : '—';
-  const hasToken = Boolean(TOKEN_ADDRESS);
-  const hasSale = Boolean(PRESALE_ADDRESS);
+  const tokenContractAddress = TOKEN_ADDRESS || '';
+  const priceLabel = stateReady
+    ? formatAsePerPlay(saleState.priceAseNumerator, saleState.priceAseDenominator)
+    : 'TBA';
+  const minPurchaseLabel = stateReady ? formatAseWei(saleState.minPurchaseAseWei) : '—';
+  const maxPurchaseLabel = stateReady ? formatAseWei(saleState.maxPurchaseAseWei) : '—';
+  const walletRemainingWei = stateReady
+    ? BigInt(String(saleState.walletCapAseWei || '0')) - BigInt(String(walletSpent || '0'))
+    : 0n;
+
+  async function handleBuy() {
+    setPurchaseError('');
+    setPurchaseMessage('');
+    setPurchaseTx('');
+    if (!connected) {
+      openConnect();
+      return;
+    }
+    if (!stateReady || saleStatus !== 'active') {
+      setPurchaseError('The on-chain presale is not currently open.');
+      return;
+    }
+    if (!contract?.call || !waitForReceipt) {
+      setPurchaseError('The purchase interface is not ready. Please refresh and try again.');
+      return;
+    }
+
+    let amountWei;
+    try { amountWei = BigInt(parseAseWei(aseAmount)); }
+    catch (error) {
+      setPurchaseError(error.message);
+      return;
+    }
+
+    const minBuy = BigInt(String(saleState.minPurchaseAseWei || '0'));
+    const maxBuy = BigInt(String(saleState.maxPurchaseAseWei || '0'));
+    const walletCap = BigInt(String(saleState.walletCapAseWei || '0'));
+    const hardCap = BigInt(String(saleState.hardCapAseWei || '0'));
+    const raised = BigInt(String(saleState.totalRaisedAseWei || '0'));
+    const spent = BigInt(String(walletSpent || '0'));
+    const tokenUnits = quotePlayUnits(amountWei.toString(), saleState);
+    const inventory = BigInt(String(saleState.remainingTokenUnits || '0'));
+
+    if (amountWei < minBuy) return setPurchaseError('Minimum purchase: ' + formatAseWei(minBuy) + ' ASE.');
+    if (amountWei > maxBuy) return setPurchaseError('Maximum per transaction: ' + formatAseWei(maxBuy) + ' ASE.');
+    if (spent + amountWei > walletCap) return setPurchaseError('This purchase exceeds your remaining wallet cap of ' + formatAseWei(walletRemainingWei) + ' ASE.');
+    if (raised + amountWei > hardCap) return setPurchaseError('This purchase exceeds the remaining presale hard cap.');
+    if (tokenUnits <= 0n || tokenUnits > inventory) return setPurchaseError('The presale contract does not have enough $PLAY inventory for this amount.');
+
+    setPurchaseBusy(true);
+    try {
+      const txHash = await contract.call('buy', [], amountWei.toString());
+      if (!txHash) throw new Error('The wallet did not return a transaction hash.');
+      setPurchaseTx(String(txHash));
+      setPurchaseMessage('Transaction submitted. Waiting for Asentum confirmation…');
+      const receipt = await waitForReceipt(String(txHash), 90000);
+      if (!receipt?.success) throw new Error(receipt?.error || 'The purchase transaction failed on-chain.');
+      setPurchaseMessage('Purchase confirmed. Your $PLAY tokens have been delivered to your wallet.');
+      await loadSaleState();
+      try { await refreshWalletBalance(); } catch { /* The presale receipt remains authoritative. */ }
+    } catch (error) {
+      setPurchaseError(String(error?.message || error || 'The purchase could not be completed.'));
+      setPurchaseMessage('');
+    } finally {
+      setPurchaseBusy(false);
+    }
+  }
 
   return (
     <div className="play-presale-page">
@@ -118,28 +319,28 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
           <h1>The next chapter<br /><span>has a token.</span></h1>
           <p>$PLAY is a proposed community utility token for ASE-PLAY games, NFT experiences and future programmes on Asentum. It is separate from ASE, the network's native asset.</p>
         </div>
-        <div className="play-presale-head-status"><span className="play-presale-status-dot" /> PRESALE SETUP PREVIEW</div>
+        <div className="play-presale-head-status"><span className="play-presale-status-dot" /> {statusText(stateReady ? saleStatus : (readStatus === 'error' ? 'read-error' : 'uninitialized'))}</div>
       </header>
 
       <section className="play-presale-countdown-panel" aria-label="Presale countdown">
         <div>
           <small>{countdown ? (countdown.reached ? 'SCHEDULED START' : 'COUNTDOWN TO PRESALE') : 'PRESALE SCHEDULE'}</small>
-          <strong>{countdown ? (countdown.reached ? 'Awaiting activation' : 'The launch window') : 'Date & time TBA'}</strong>
-          <span>We will publish the exact opening time and sale terms before purchases are enabled.</span>
+          <strong>{countdown ? (countdown.reached ? 'Awaiting on-chain sale state' : 'The launch window') : 'Date & time TBA'}</strong>
+          <span>The smart contract controls the actual opening and closing time.</span>
         </div>
         <TimeDigits countdown={countdown} />
       </section>
 
       <div className="play-presale-metrics">
-        <article><small>TOKEN PRICE</small><strong>{TOKEN_PRICE_ASE ? `${TOKEN_PRICE_ASE} ASE` : 'TBA'}</strong><span>Final sale price to be published</span></article>
-        <article><small>SALE INVENTORY LEFT</small><strong>—</strong><span>Will be read from the presale contract</span></article>
-        <article><small>NETWORK</small><strong>Asentum</strong><span>Current integration environment: testnet</span></article>
+        <article><small>PRICE</small><strong>{priceLabel}</strong><span>Read from the presale contract</span></article>
+        <article><small>SALE INVENTORY LEFT</small><strong>{remainingTokens}</strong><span>{stateReady ? saleState.tokenSymbol + ' available in the sale contract' : 'Live inventory read pending'}</span></article>
+        <article><small>SALE ALLOCATION</small><strong>{totalAllocation}</strong><span>{stateReady ? saleState.tokenSymbol + ' funded plus sold' : 'Published after contract setup'}</span></article>
       </div>
 
       <div className="play-presale-main-grid">
         <section className="play-presale-overview">
           <div className="play-presale-token-card">
-            <div className="play-presale-token-card-top"><span>ASE-PLAY NATIVE UTILITY</span><PlayTokenWordmark className="play-token-wordmark-card-top" /></div>
+            <div className="play-presale-token-card-top"><span>ASE-PLAY COMMUNITY UTILITY</span><PlayTokenWordmark className="play-token-wordmark-card-top" /></div>
             <div className="play-presale-token-mark" aria-hidden="true">
               <i className="play-presale-token-orbit play-presale-token-orbit-one" />
               <i className="play-presale-token-orbit play-presale-token-orbit-two" />
@@ -148,33 +349,45 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
             </div>
             <div className="play-presale-token-card-bottom"><div><small>ASSET</small><strong>$PLAY TOKEN</strong></div><span>BUILT ON ASENTUM</span></div>
           </div>
+
           <div className="play-presale-contract-grid">
-            <div><small>TOKEN CONTRACT</small><strong>{hasToken ? 'ADDRESS CONFIGURED' : 'NOT CONNECTED'}</strong><span>{hasToken ? <a href={`https://explorer.asentum.com/address/${TOKEN_ADDRESS}`} target="_blank" rel="noreferrer">View on explorer ↗</a> : 'Will appear after token creation'}</span></div>
-            <div><small>PRESALE CONTRACT</small><strong>{hasSale ? 'ADDRESS CONFIGURED' : 'NOT DEPLOYED'}</strong><span>{hasSale ? <a href={`https://explorer.asentum.com/address/${PRESALE_ADDRESS}`} target="_blank" rel="noreferrer">View on explorer ↗</a> : 'Purchase contract is not live'}</span></div>
-            <div><small>SALE ALLOCATION</small><strong>{SALE_ALLOCATION ? `${Number(SALE_ALLOCATION).toLocaleString()} PLAY` : 'TO BE SET'}</strong><span>Remaining supply requires a live on-chain inventory read</span></div>
-            <div><small>SALE CLOSES</small><strong>{PRESALE_END ? new Date(PRESALE_END).toLocaleString() : 'TBA'}</strong><span>{endCountdown?.reached ? 'Scheduled end time reached' : 'Final end time to be announced'}</span></div>
+            <div><small>TOKEN CONTRACT</small><strong>{tokenContractAddress ? 'ADDRESS CONFIGURED' : (stateReady ? 'CONNECTED IN SALE CONTRACT' : 'NOT CONNECTED')}</strong><span>{tokenContractAddress && tokenContractAddress.startsWith('ase1') ? <a href={EXPLORER_BASE + '/address/' + tokenContractAddress} target="_blank" rel="noreferrer">View on explorer ↗</a> : (stateReady ? 'Token address is set in the sale contract' : 'Will appear after token creation')}</span></div>
+            <div><small>PRESALE CONTRACT</small><strong>{contractAddress ? (stateReady ? 'CONNECTED' : 'ADDRESS SET · CHECKING') : 'NOT DEPLOYED'}</strong><span>{contractAddress ? <a href={EXPLORER_BASE + '/address/' + contractAddress} target="_blank" rel="noreferrer">View on explorer ↗</a> : 'Purchase contract is not live'}</span></div>
+            <div><small>SALE STATUS</small><strong>{stateReady ? statusText(saleStatus) : 'AWAITING SETUP'}</strong><span>{readStatus === 'loading' || readStatus === 'refreshing' ? 'Reading Asentum…' : readStatus === 'error' ? readError : 'On-chain status is authoritative'}</span></div>
+            <div><small>SALE CLOSES</small><strong>{stateReady ? new Date(Number(saleState.saleEndsAtMs)).toLocaleString() : 'TBA'}</strong><span>{endCountdown?.reached ? 'Scheduled end time reached' : 'Time checked by the sale contract'}</span></div>
           </div>
-          <div className="play-presale-note"><span>ON-CHAIN TRANSPARENCY</span><p>Once deployed, the presale page will read the token supply, sale inventory and completed purchases from Asentum. No remaining-supply figure will be estimated or manually typed into the live page.</p></div>
+          <div className="play-presale-note"><span>ON-CHAIN TRANSPARENCY</span><p>Remaining $PLAY is read from the presale contract's actual token balance. Each successful purchase delivers tokens and forwards ASE atomically. Failed purchases revert rather than leaving a separate manual delivery step.</p></div>
         </section>
 
         <aside className="play-presale-buy-card">
-          <div className="play-presale-buy-top"><small>EARLY ACCESS</small><span>ASE PAYMENT · PLANNED</span></div>
+          <div className="play-presale-buy-top"><small>EARLY ACCESS</small><span>PAY WITH NATIVE ASE</span></div>
           <h2>Get $PLAY</h2>
-          <p>The purchase panel is being prepared. No payment can be sent from this preview.</p>
+          <p>Enter the ASE amount. Your wallet will show the exact contract call before you approve it.</p>
           <label htmlFor="play-presale-ase">YOU PAY</label>
-          <div className="play-presale-amount-input"><input id="play-presale-ase" type="number" min="0" step="0.01" inputMode="decimal" value={aseAmount} onChange={(event) => setAseAmount(event.target.value)} /><strong>ASE</strong></div>
+          <div className="play-presale-amount-input"><input id="play-presale-ase" type="number" min="0" step="0.000000000000000001" inputMode="decimal" value={aseAmount} onChange={(event) => setAseAmount(event.target.value)} /><strong>ASE</strong></div>
           <div className="play-presale-estimate"><span>Estimated $PLAY</span><strong>{estimatedTokens}</strong></div>
+          <div className="play-presale-purchase-limits">
+            <small>Min {minPurchaseLabel} ASE · Max {maxPurchaseLabel} ASE per transaction</small>
+            {connected && stateReady && <small>Your remaining wallet cap: {formatAseWei(walletRemainingWei)} ASE</small>}
+          </div>
           <div className="play-presale-wallet-state">
             <span className={connected ? 'is-connected' : ''} />
-            <div><strong>{connected ? 'WALLET CONNECTED' : 'WALLET NOT CONNECTED'}</strong><small>{connected ? <WalletAddress address={walletAddress} /> : 'Connect your Asentum wallet to view your address'}</small></div>
+            <div><strong>{connected ? 'WALLET CONNECTED' : 'WALLET NOT CONNECTED'}</strong><small>{connected ? <WalletAddress address={walletAddress} /> : 'Connect your Asentum wallet to continue'}</small></div>
           </div>
           {!connected ? (
             <button type="button" className="play-presale-connect" onClick={openConnect}>CONNECT ASENTUM WALLET</button>
           ) : (
-            <button type="button" className="play-presale-buy-disabled" disabled title="Purchases are disabled until the sale contract is deployed and verified">PRESALE NOT OPEN</button>
+            <button type="button" className={canBuy ? 'play-presale-connect' : 'play-presale-buy-disabled'} disabled={!canBuy} onClick={handleBuy}>
+              {purchaseBusy ? 'CONFIRMING PURCHASE…' : stateReady && saleStatus === 'active' ? 'BUY $PLAY WITH ASE' : 'PRESALE NOT OPEN'}
+            </button>
           )}
-          <small className="play-presale-disabled-reason">Buy will activate only after the token, sale contract, inventory and published sale terms are verified on-chain.</small>
-          <div className="play-presale-secure"><span>◈</span> Native Asentum wallet signing · No seed phrase requested</div>
+          {purchaseMessage && <div className="play-presale-purchase-message is-success">{purchaseMessage}</div>}
+          {purchaseError && <div className="play-presale-purchase-message is-error">{purchaseError}</div>}
+          {purchaseTx && <a className="play-presale-tx-link" href={EXPLORER_BASE + '/tx/' + purchaseTx} target="_blank" rel="noreferrer">View purchase transaction ↗</a>}
+          {readError && <small className="play-presale-disabled-reason">Contract read error: {readError}</small>}
+          {!contractAddress && <small className="play-presale-disabled-reason">The sale contract has not been deployed or configured. Purchases remain disabled.</small>}
+          {stateReady && saleStatus !== 'active' && <small className="play-presale-disabled-reason">Purchases are only accepted while the on-chain sale status is active.</small>}
+          <div className="play-presale-secure"><span>◈</span> Wallet approval required · No seed phrase requested</div>
         </aside>
       </div>
 
@@ -191,7 +404,7 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
       <footer className="play-presale-footer">
         <span>ASE-PLAY · THE HOME OF GAMING ON ASENTUM</span>
         <button type="button" onClick={onBack}>← BACK TO ASE-PLAY</button>
-        <p>Preview only. $PLAY purchases are not enabled. Token details, sale terms and eligibility rules are subject to final publication. Digital assets carry risk; do not participate until you have reviewed the final terms.</p>
+        <p>Presale activity is testnet-only until Asentum mainnet and the final token and sale terms are confirmed. Do not send mainnet assets to this testnet preview. Digital assets carry risk; review the final terms before participating.</p>
       </footer>
     </div>
   );
