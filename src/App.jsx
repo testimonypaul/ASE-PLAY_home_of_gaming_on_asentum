@@ -251,7 +251,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
     {
       id: 'chickenroad',
       title: 'ASE Chicken Road',
-      preview: '/ase-chicken-road-card-final.webp',
+      preview: '/ase-chicken-road-card-final.webp?v=2',
       status: 'PARTNER',
       type: 'PARTNER GAME',
       description: 'Choose Demo, native ASE or ASEPAD mode, cross the road, and cash out before you crash.',
