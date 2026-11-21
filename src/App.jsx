@@ -248,6 +248,17 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
       action: 'Play multiplayer',
       tags: ['Multiplayer', '5 ASE entry'],
     },
+    {
+      id: 'chickenroad',
+      title: 'ASE Chicken Road',
+      preview: '/ase-chicken-road-banner.jpg',
+      status: 'PARTNER',
+      type: 'PARTNER GAME',
+      description: 'Choose Demo, native ASE or ASEPAD mode, cross the road, and cash out before you crash.',
+      action: 'Play now',
+      externalPath: '/games/asechickenroad',
+      tags: ['Demo · ASE · ASEPAD', 'External game'],
+    },
   ];
   const query = search.trim().toLowerCase();
   const filteredGames = games.filter((game) => `${game.title} ${game.type} ${game.description} ${game.tags.join(' ')}`.toLowerCase().includes(query));
@@ -382,7 +393,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           </section>
 
           <section className="asecasino-overview" aria-label="Platform overview">
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon">▦</span><div><small>AVAILABLE NOW</small><strong>03 <span>games</span></strong></div></div>
+            <div className="asecasino-overview-item"><span className="asecasino-overview-icon">▦</span><div><small>AVAILABLE NOW</small><strong>04 <span>games</span></strong></div></div>
             <div className="asecasino-overview-item"><span className="asecasino-overview-icon violet">✧</span><div><small>IN DEVELOPMENT</small><strong>00 <span>games</span></strong></div></div>
             <div className="asecasino-overview-item"><span className="asecasino-overview-icon green">⌁</span><div><small>NETWORK</small><strong>Asentum <span>Testnet</span></strong></div></div>
           </section>
@@ -416,16 +427,17 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           <div className="asecasino-section-heading"><div><div className="asecasino-eyebrow">{page === 'casino' ? 'GAME CATALOGUE' : 'PICK YOUR GAME'}</div><h3 id="asecasino-games-title">{page === 'casino' ? 'All Games' : 'ASE-PLAY Originals'}</h3></div><span>{filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}</span></div>
           <div className="asecasino-game-grid">
             {filteredGames.map((game) => (
-              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : game.id === 'minebet' ? 'minebet-card' : 'flip-card'}`} onClick={() => onNavigate(game.id)}>
-                <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : game.id === 'minebet' ? 'minebet-art' : 'flip-art'}`}>
+              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : game.id === 'minebet' ? 'minebet-card' : game.id === 'chickenroad' ? 'chickenroad-card' : 'flip-card'}`} onClick={() => game.externalPath ? window.location.assign(game.externalPath) : onNavigate(game.id)}>
+                <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : game.id === 'minebet' ? 'minebet-art' : game.id === 'chickenroad' ? 'chickenroad-art' : 'flip-art'}`}>
                   <img
                     className="asecasino-game-preview"
                     src={game.preview}
                     alt={`${game.title} gameplay preview`}
-                    loading="lazy"
+                    loading={game.id === 'chickenroad' ? 'eager' : 'lazy'}
+                    fetchPriority={game.id === 'chickenroad' ? 'high' : 'auto'}
                     decoding="async"
                   />
-                  <span className={`asecasino-status-badge ${game.status === 'AVAILABLE' ? 'badge-live' : 'badge-soon'}`}>{game.status}</span>
+                  <span className={`asecasino-status-badge ${game.status === 'AVAILABLE' ? 'badge-live' : game.status === 'PARTNER' ? 'badge-partner' : 'badge-soon'}`}>{game.status}</span>
                 </div>
                 <div className="asecasino-game-info">
                   <div className="asecasino-game-title-row"><div><small>{game.type}</small><h4>{game.title}</h4></div><span className="asecasino-card-arrow">↗</span></div>
