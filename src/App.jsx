@@ -433,7 +433,8 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
                     className="asecasino-game-preview"
                     src={game.preview}
                     alt={`${game.title} gameplay preview`}
-                    loading="lazy"
+                    loading={game.id === 'chickenroad' ? 'eager' : 'lazy'}
+                    fetchPriority={game.id === 'chickenroad' ? 'high' : 'auto'}
                     decoding="async"
                   />
                   <span className={`asecasino-status-badge ${game.status === 'AVAILABLE' ? 'badge-live' : game.status === 'PARTNER' ? 'badge-partner' : 'badge-soon'}`}>{game.status}</span>
