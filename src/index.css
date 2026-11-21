@@ -180,7 +180,7 @@
 .badge-partner { border: 1px solid rgba(56,189,248,.34); color: #bae6fd; background: rgba(8,47,73,.82); }
 .chickenroad-card:hover { border-color: rgba(34,211,238,.58); box-shadow: 0 16px 40px rgba(0,0,0,.24), 0 0 22px rgba(34,211,238,.12); }
 .chickenroad-art { background: linear-gradient(135deg, #05091a, #101a39); }
-.chickenroad-art .asecasino-game-preview { object-fit: cover; object-position: center; }
+.chickenroad-art .asecasino-game-preview { object-fit: contain; object-position: center; background: #05091a; }
 .asecasino-game-info { padding: 15px 15px 14px; }
 .asecasino-game-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .asecasino-game-title-row small { color: #62cce9; font-size: 8px; font-weight: 950; letter-spacing: .14em; }
