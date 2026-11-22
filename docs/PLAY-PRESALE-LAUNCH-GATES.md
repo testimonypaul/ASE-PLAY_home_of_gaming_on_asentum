@@ -69,7 +69,7 @@ The token standard's public ARC-20 interface does not itself promise an explicit
 
 Each purchase allocates half the PLAY immediately and records the other half as a locked buyer liability in the presale contract. Five tranches each represent 20% of that locked half (10% of the original purchase allocation). The weekly time gates start after the presale end date.
 
-The owner records verified game eligibility through `setGameplayEligibility(walletAddress, trancheNumber, eligible)`. The player then calls `claimVested()` to receive matured tranches that are both time-unlocked and marked eligible. This first version relies on trusted owner review for the gameplay decision; it is not a fully autonomous game oracle. An off-chain scoring/oracle design can replace this after its rules are specified and tested.
+The owner records verified game eligibility through `setGameplayEligibility(walletAddress, trancheNumber, eligible)` in the admin panel. The public presale page reads each connected wallet's remaining locked PLAY through `lockedOutstandingTokenUnitsOf(address)` and exposes a **Claim eligible weekly PLAY** action. The player calls `claimVested()` to receive matured tranches that are both time-unlocked and marked eligible; the page refreshes the locked balance and wallet balance after the confirmed receipt. This first version relies on trusted owner review for the gameplay decision; it is not a fully autonomous game oracle. An off-chain scoring/oracle design can replace this after its rules are specified and tested.
 
 ## Required contract and frontend validation
 
@@ -85,9 +85,10 @@ Before any deployment or purchase enablement, validate the JavaScript contract s
 8. Non-owner rejection for all administrative methods.
 9. Gameplay eligibility false/true, each weekly maturity gate, double-claim rejection and multiple matured tranche claims.
 10. ASE withdrawal to a selected wallet, insufficient escrow balance rejection, and proof that amounts remain dynamic.
-11. Unsold finalization after expiry and at hard cap; ensure outstanding locked buyer claims remain inside escrow.
-12. Zero-address transfer behavior for the actual Standard Token; verify exact 50/50 split and recipient balance deltas.
-13. Event payloads, contract balance deltas and transaction receipts.
+11. Per-wallet locked-claim getter before and after a weekly claim; verify the public page disables an empty claim and refreshes the balance after a successful receipt.
+12. Unsold finalization after expiry and at hard cap; ensure outstanding locked buyer claims remain inside escrow.
+13. Zero-address transfer behavior for the actual Standard Token; verify exact 50/50 split and recipient balance deltas.
+14. Event payloads, contract balance deltas and transaction receipts.
 
 The UI must also be tested for fee math, exact gross wallet cap, no purchase button while unconfigured, stale RPC errors and transaction failure messaging.
 
