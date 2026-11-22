@@ -11,11 +11,18 @@ function constant(source, name) {
   const match = source.match(new RegExp('const ' + name + ' = ([^;]+);'));
   assert.ok(match, 'Missing contract constant: ' + name);
   const expression = match[1].trim();
-  const literal = expression.match(/^([0-9_]+)n$/);
-  if (literal) return BigInt(literal[1].replaceAll('_', ''));
-  const aseUnits = expression.match(/^([0-9_]+)n\s*\*\s*ASE_UNIT$/);
-  if (aseUnits) return BigInt(aseUnits[1].replaceAll('_', '')) * ASE;
-  throw new Error('Unsupported BigInt expression for ' + name + ': ' + expression);
+  const factors = expression.split(/\\s*\\*\\s*/);
+  let value = 1n;
+  for (const factor of factors) {
+    if (factor === 'ASE_UNIT') {
+      value *= ASE;
+      continue;
+    }
+    const literal = factor.match(/^([0-9_]+)n$/);
+    assert.ok(literal, 'Unsupported BigInt factor for ' + name + ': ' + factor);
+    value *= BigInt(literal[1].replaceAll('_', ''));
+  }
+  return value;
 }
 const total = constant(presale, 'TOTAL_SUPPLY_PLAY');
 const team = constant(presale, 'TEAM_RESERVE_PLAY');
