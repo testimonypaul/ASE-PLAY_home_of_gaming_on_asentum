@@ -1,119 +1,178 @@
-# $PLAY Presale — economics, operations and testnet launch gates
+# $PLAY Presale — deployment, operations and testnet launch gates
 
 ## Network and status
 
-All current development and validation is on **Asentum testnet** (chain ID 1423). Testnet ASE and testnet $PLAY are not real-value assets. This branch has not been deployed or validated on the Asentum VM. No token creation, allocation transfer, presale collection, liquidity addition or lock creation has been performed by these source changes.
+All current work is for **Asentum testnet, chain ID 1423**. Testnet ASE and testnet $PLAY are test assets, not real-value assets. This branch is a review/preview branch only. It has not been deployed to Asentum testnet and no token creation, token transfer, presale purchase, ASE collection, liquidity addition or lock has been performed by these source changes.
 
-The homepage flyer and `/play-presale` page are announcement and preview UI. Purchases must remain disabled until the deployed source, token, owner, inventory and test transactions are verified on testnet.
+The public /play-presale page must keep purchases disabled until both deployed contracts, their initializer owner, token supply, escrow inventory, and end-to-end transactions are checked.
 
-## Hardcoded tokenomics
+## Fixed tokenomics
 
-These are the fixed terms compiled into the proposed sale contract:
-
-| Item | Rule |
+| Item | Fixed term |
 | --- | ---: |
-| Total PLAY supply | 100,000,000 |
+| Total $PLAY supply | 100,000,000 |
 | Team reserve | 20,000,000 (20%), initially unlocked |
-| Initial liquidity token allocation | 2,000,000 PLAY from the team reserve |
-| Future activities reserve | 15,000,000 (15%), locked for six months from public market launch |
+| Initial liquidity token amount | 2,000,000 PLAY, from the 20M team allocation |
+| Future activities reserve | 15,000,000 (15%); planned six-month lock from public market launch |
 | Presale allocation | 65,000,000 (65%) |
 | Presale price | 0.005 ASE per PLAY |
-| Purchase fee | 8% added on top of the buyer's chosen base purchase |
+| Purchase fee | 8%, added on top of the buyer's selected base amount |
 | Minimum base purchase | 5 ASE |
-| Maximum single base purchase | 50,000 ASE |
-| Maximum lifetime gross wallet outlay | 50,000 ASE, including all 8% fees |
-| Presale duration | Exactly seven days from the configured start |
-| Sale hard cap | 325,000 ASE of base purchase proceeds |
-| Immediate token delivery | 50% of the buyer's allocation |
-| Deferred token allocation | 50%, split into five equal weekly tranches |
-| Gameplay gate | Owner records eligibility for each wallet/tranche; holder claims only after the weekly time gate |
+| Maximum base purchase per transaction | 50,000 ASE |
+| Lifetime wallet gross cap | 50,000 ASE, including purchase fees |
+| Presale duration | Exactly seven days from configured start time |
+| Base-proceeds hard cap | 325,000 ASE |
+| Immediate delivery | 50% of each buyer's PLAY allocation |
+| Deferred allocation | 50%, divided into five equal weekly tranches |
+| Gameplay requirement | Owner records each wallet/tranche eligibility; buyer claims only after that tranche's time gate |
 
-The base purchase amount determines the PLAY quote. The 8% fee is calculated separately and added to the attached ASE. Each buyer's cumulative **base + fees** must remain at or below 50,000 ASE. The UI and contract both enforce this rule.
+The 8% fee is calculated separately and added to the base purchase. A buyer's cumulative wallet cap counts **base amount plus fees**. The sale hard cap counts base proceeds only. The contract uses round-up fee calculation, so the fee is never rounded below 8%.
 
-At the maximum 50,000 ASE lifetime gross cap, the corresponding base spend is less than 50,000 ASE because the 8% fee is included in the cap. The sale contract also caps base proceeds at 325,000 ASE, corresponding to 65M PLAY at the fixed price.
+A 5 ASE base purchase quotes 1,000 PLAY, charges a 0.4 ASE fee (5.4 ASE gross), sends 500 PLAY immediately, and reserves 500 PLAY for five 100-PLAY weekly tranches, subject to eligibility and maturity.
 
-The intended initial pool ratio is approximately 0.0075 ASE per PLAY (1.5× the 0.005 presale price). The initial liquidity planning target is **2,000,000 PLAY plus approximately 15,000 ASE**. This is a target pool deposit ratio, not a guaranteed market price, floor, profit, or return. Market trades can change the pool price immediately.
+The target initial AseDex pool ratio is about 0.0075 ASE/PLAY (1.5× the 0.005 presale price), with a planning amount of **2,000,000 PLAY plus approximately 15,000 ASE**. This is a liquidity target, not a guaranteed market price, floor, profit or return. Pool trades can move the price.
 
-## Manual custody and operations policy
+## Contract architecture
 
-The presale contract deliberately retains native ASE collected from purchases, including the purchase fees. It does not automatically forward fees or principal to a fixed treasury or liquidity wallet.
+### 1. Fixed-supply PLAY token
 
-The owner can call `withdrawAse(destination, amountAseWei)` to manually move any available amount of native ASE to a destination wallet or liquidity funding wallet. Amount and destination are transaction inputs, not fixed source-code allocations. A transfer only succeeds if the contract has enough native ASE. The owner must account for outstanding operational needs and obligations before withdrawing.
+Deploy contracts/play-token.js as the $PLAY ARC-20 token. It implements the ARC-20 interface and adds an explicit burn(amount) method plus supportsPlayPresaleBurn() for the presale integration.
 
-This design also allows the operator to top up a liquidity venue manually from an owner wallet using native testnet ASE. The admin interface must never hardcode transfer amounts or destination wallets. Every movement requires a fresh wallet approval, visible transaction preview and successful receipt.
+The token has:
+- Fixed metadata: ASE-PLAY Community Token, symbol PLAY, 18 decimals.
+- Fixed supply: exactly 100,000,000 PLAY.
+- No public mint method and no owner minting function.
+- Standard transfer, approve, transferFrom, balanceOf, allowance, name, symbol, decimals, and totalSupply methods.
+- burn(amount) burns only the caller's own balance, reduces total supply by exactly that amount and emits the standard Transfer event to zero. The presale contract can therefore burn only the unsold PLAY it actually holds.
 
-The panel's intended controls are:
-- live presale and token balances, sale totals, buyer vesting liabilities and owner status;
-- manual native ASE transfer from the connected owner wallet;
-- manual ASE withdrawal from the presale escrow, with editable destination and amount;
-- manual PLAY token transfer from the connected token-holding wallet, with editable amount and recipient;
-- owner activation, pause/resume and unsold-token finalization;
-- owner recording of each wallet's five gameplay-eligibility flags;
-- direct links to AseDex for liquidity pool management and AseLock v2 for token/LP locks.
+ARC-20 requires normal transfer(0x0, amount) to revert and does not define a standard burn() function. Do not substitute a zero-address transfer for a burn. The accompanying token contract is intentionally used so the unsold-token finalizer has a known burn extension to call.
 
-AseDex and AseLock actions must use their verified current contracts and official UI until the exact deployed write method signatures and approval flow have been tested. Do not guess contract method names or simulate a completed liquidity removal/lock action in the panel. AseLock locks are deliberate custody restrictions: locked assets may be irretrievable before their release date.
+### 2. Presale contract
 
-## Token allocation and liquidity
+Deploy contracts/play-presale.js. It:
+- Verifies exact PLAY total supply, 18 decimals, symbol PLAY, and the burn-extension support method.
+- Requires exactly 65,000,000 PLAY to be funded before the owner activates the sale.
+- Charges exactly 8% on top of the buyer's base amount, capped by a lifetime gross wallet limit.
+- Sends 50% immediately and records the other 50% as five weekly gameplay-gated buyer liabilities.
+- Keeps native ASE proceeds and fees in the presale contract for manual owner withdrawals.
+- Closes at the earlier of the 325,000 ASE base hard cap or the scheduled seven-day end. If the hard cap is hit early, that block timestamp starts all five vesting clocks.
+- Finalizes only the unsold portion of the 65M presale allocation. It burns half through the PLAY token's burn() extension and sends the other half to the owner-selected liquidity recipient. Outstanding buyer claims remain reserved. Any extra PLAY mistakenly sent to the sale contract is not swept into the unsold split.
 
-1. Create a plain Standard ARC-20 token using the official AsePad factory. Do not use a tax-token template; the sale expects exact token delivery.
-2. Verify token metadata, decimals, total supply and deployed source on the Asentum testnet explorer.
-3. Keep the team reserve's 20M PLAY separate and transparent. The first 2M PLAY liquidity allocation is drawn from this 20M team reserve.
-4. Keep 15M PLAY for future activities. At public market launch, create a six-month AseLock v2 token lock for this allocation. The current plan is a six-month lock/cliff, then full release; verify the UI's exact lock type and unlock semantics before creating it.
-5. Transfer only the 65M PLAY presale allocation to the presale contract.
-6. After the pool and liquidity amounts are available, create/manage the pool on AseDex. The initial planning target is 2M PLAY plus ~15K ASE, which approximates 0.0075 ASE per PLAY. This is not a price guarantee.
-7. At presale finalization, the contract calculates unsold presale tokens after reserving every outstanding buyer vesting claim. It sends 50% of the genuinely unsold amount to the zero address and 50% to the owner-selected liquidity recipient. If the sale sells out, there will be no unsold balance to split.
+## Critical: configure the initializer before deployment
 
-The token standard's public ARC-20 interface does not itself promise an explicit burn method. The current contract models a burn as a transfer to the zero address; this must be simulated with the actual AsePad Standard Token on testnet before relying on it. If the token implementation rejects zero-address transfers, replace this burn path with a verified supported burn mechanism before deployment.
+Asentum deployment and initialization are separate steps. An uninitialized contract can be initialized later, so **do not deploy with an open initializer**.
 
-## Gameplay release mechanics
+1. Convert the intended owner wallet to its lowercase 0x hex address.
+2. In both contracts/play-token.js and contracts/play-presale.js, replace REPLACE_WITH_DEPLOYER_HEX_ADDRESS with that exact owner hex address.
+3. Confirm both source files contain the exact same 0x address. Do not use an ase1 address in the source constant.
+4. Deploy the PLAY token from that owner wallet, then call its no-argument init() from the same wallet.
+5. Read back name(), symbol(), decimals(), totalSupply(), and balanceOf(owner). Confirm the supply and owner balance are exactly 100M PLAY at 18 decimals.
+6. Deploy the presale contract from that same owner wallet and immediately call init(tokenAddress, "18", saleStartsAtMs) from that same wallet. Use the PLAY token's 0x contract address and a future sale-start Unix timestamp in **milliseconds**.
+7. Read getState() and confirm owner, token, tokenBurnSupported, supply, seven-day start/end and the initial sale status before funding inventory.
 
-Each purchase allocates half the PLAY immediately and records the other half as a locked buyer liability in the presale contract. Five tranches each represent 20% of that locked half (10% of the original purchase allocation). The weekly time gates start after the presale end date.
+The initializer constant is a deliberate source-level deployment setting, not a runtime admin field. If the wrong wallet is configured, initialization will fail; correct the source and redeploy rather than trying to bypass the guard.
 
-The owner records verified game eligibility through `setGameplayEligibility(walletAddress, trancheNumber, eligible)` in the admin panel. The public presale page reads each connected wallet's remaining locked PLAY through `lockedOutstandingTokenUnitsOf(address)` and exposes a **Claim eligible weekly PLAY** action. The player calls `claimVested()` to receive matured tranches that are both time-unlocked and marked eligible; the page refreshes the locked balance and wallet balance after the confirmed receipt. This first version relies on trusted owner review for the gameplay decision; it is not a fully autonomous game oracle. An off-chain scoring/oracle design can replace this after its rules are specified and tested.
+## Token distribution and sale setup
 
-## Required contract and frontend validation
+After the fixed-supply token is initialized, its full 100M supply is in the designated initializer wallet. Make the allocations as separate, manually verified transfers:
+1. Transfer exactly 65M PLAY to the presale contract.
+2. Keep the 20M team reserve separate. The planned 2M liquidity allocation is taken from this team reserve, not added on top of supply.
+3. Keep 15M PLAY for future activities. At public market launch, the plan is to create a six-month AseLock v2 token lock. Verify the exact lock type, beneficiary and release semantics before confirming it.
+4. Keep transfer receipts and check balances after every allocation.
+5. In the admin panel, confirm the presale contract holds exactly 65M PLAY and activate the sale before the scheduled seven-day window ends. Activation can occur after the start time if the scheduled end has not passed, but purchases remain unavailable until the contract is activated.
 
-Before any deployment or purchase enablement, validate the JavaScript contract syntax and all method signatures in the exact Asentum VM version. Simulate at least:
+## Manual ASE custody
 
-1. Initialization by the intended owner, with verified token metadata and 100M supply; second initialization must fail.
-2. Full 65M presale inventory funding and owner activation; activation with insufficient inventory must fail.
-3. Sale start/end exactly seven days apart; purchases before start, after end, while paused and after hard cap must fail.
-4. For a 5 ASE base purchase, buyer attaches 5.4 ASE; the token allocation is 1,000 PLAY, 500 delivered, and 500 locked.
-5. Check ceil fee rounding, underpayment and overpayment reverts, and multiple purchases at the 50,000 ASE gross lifetime wallet boundary.
-6. Confirm wallet cap counts base plus fees, while sale hard cap counts base proceeds only.
-7. Exact token delivery and ARC-20 transfer semantics, including decimals and no transfer tax.
-8. Non-owner rejection for all administrative methods.
-9. Gameplay eligibility false/true, each weekly maturity gate, double-claim rejection and multiple matured tranche claims.
-10. ASE withdrawal to a selected wallet, insufficient escrow balance rejection, and proof that amounts remain dynamic.
-11. Per-wallet locked-claim getter before and after a weekly claim; verify the public page disables an empty claim and refreshes the balance after a successful receipt.
-12. Unsold finalization after expiry and at hard cap; ensure outstanding locked buyer claims remain inside escrow.
-13. Zero-address transfer behavior for the actual Standard Token; verify exact 50/50 split and recipient balance deltas.
-14. Event payloads, contract balance deltas and transaction receipts.
+The presale contract deliberately does not forward any principal or fee automatically. All native ASE paid by buyers remains in the contract until the recorded owner calls:
 
-The UI must also be tested for fee math, exact gross wallet cap, no purchase button while unconfigured, stale RPC errors and transaction failure messaging.
+withdrawAse(destination, amountAseWei)
 
-## Asentum deployment and initialization safety
+The destination and amount are transaction inputs each time. The owner can use this to move the desired amount to a treasury wallet or a wallet used to fund liquidity. The transfer must not exceed the current native ASE balance. Never assume that a direct transfer to a pool contract is equivalent to adding liquidity; use the official AseDex interface and verify reserves and LP receipts.
 
-Asentum documents that an uninitialized contract may be initialized by another caller. Deploy and initialize through the official atomic/bundled deployment flow, from the intended owner wallet. Do not deploy first and leave the contract uninitialized while preparing a later manual initializer call. Verify owner and both receipts immediately.
+The admin page also supports manual native ASE transfers from the connected wallet and manual PLAY token transfers. Each action needs a fresh wallet approval and confirmed transaction receipt. No amount or recipient is silently prefilled.
 
-## Useful official references
+## Gameplay vesting and buyer claims
 
-- Asentum ARC-20: https://www.asentum.com/standards/arc-20
-- AsePad token creation: https://docs.asepad.fun/create-token
-- AsePad platform contracts: https://docs.asepad.fun/contracts
-- AsePad AseLock: https://docs.asepad.fun/token-lock
+Each buyer receives 50% immediately. The other 50% is divided into five equal tranches, each equal to 10% of the buyer's original total allocation.
+
+The first weekly clock starts seven days after the actual sale close:
+- if the presale sells out early, the close is recorded in the hard-cap purchase block;
+- otherwise, the close is the scheduled end of the seven-day sale.
+
+The owner records eligibility for each buyer and week with setGameplayEligibility(walletAddress, trancheNumber, eligible). The public page reads:
+- total PLAY allocated to the wallet;
+- its remaining locked PLAY;
+- each week's amount and unlock date;
+- whether a week is approved, matured, claimed or claimable.
+
+The buyer calls claimVested() to receive any matured and approved unclaimed tranches. A tranche cannot be claimed twice. This initial design uses trusted owner review for gameplay eligibility; it does not claim to be an automated game oracle.
+
+## Admin panel controls
+
+The PLAY operations tab is in the separate testimonypaul/aseflip-control-center repository on branch feature/play-liquidity-admin, with its own draft PR. It is intended for testnet only and includes:
+- configured token/presale addresses, owner verification and live balances/accounting;
+- manual wallet ASE send, manual presale ASE withdrawal and manual PLAY transfer;
+- owner-only sale activation, pause/resume and unsold finalization;
+- per-wallet, per-week gameplay eligibility;
+- external official AseDex and AseLock links for pool and lock operations.
+
+The panel must not claim that an AseDex pool or AseLock position exists until its own official UI shows the confirmed position and the corresponding transaction receipt. LP add/remove and token/LP lock calls are not fabricated in the admin interface.
+
+## Required testnet acceptance checks
+
+Run these tests on Asentum testnet using the exact deployed source and keep the transaction hashes and receipts.
+
+### Token tests
+1. Only the configured initializer can call init(); a different wallet must fail.
+2. A second init() must fail.
+3. Confirm the exact supply is 100000000000000000000000000 raw units, decimals are 18, symbol is PLAY, and all supply starts at the intended owner.
+4. Test normal transfer, self-transfer, zero transfer to a non-zero wallet, approve, transferFrom and allowance decrement.
+5. Confirm transfer to the zero address reverts.
+6. Test burn(amount): only caller's own balance is reduced; totalSupply reduces exactly; Transfer-to-zero burn event is emitted; insufficient balance reverts.
+
+### Presale tests
+1. A non-configured wallet cannot initialize. The configured owner can initialize once; a second initialization fails.
+2. Try wrong token, wrong decimals, wrong symbol, wrong total supply, and a token without the burn extension; initialization must fail.
+3. Activation fails unless the contract holds exactly 65M PLAY. It succeeds once the exact allocation is funded.
+4. Test scheduled sale start/end, activation after start but before end, purchases before start, after end, while paused and after the hard cap.
+5. For 5 ASE base purchase, attach exactly 5.4 ASE; expect 1,000 PLAY allocated, 500 delivered immediately and 500 locked.
+6. Test fee rounding, underpayment, overpayment, minimum base amount, transaction maximum and gross wallet cap including fees.
+7. Confirm hard cap counts base proceeds only and a purchase cannot take proceeds above 325,000 ASE.
+8. Confirm immediate delivery is exact and token balance/total supply are unchanged by ordinary transfers.
+9. Test each tranche's weekly maturity, owner eligibility true/false, double-claim rejection and claiming multiple matured tranches together.
+10. Verify the vesting start date uses the actual hard-cap close if the hard cap is reached early; otherwise it uses the scheduled end.
+11. Withdraw selected ASE amounts to selected wallets; check unauthorized owner reverts and insufficient balance reverts.
+12. Finalize unsold after expiry and after hard-cap completion. Check outstanding buyer claims remain escrowed, exactly half of unsold supply is burned using burn(), half goes to the selected recipient, totalSupply falls by the burn amount, and extra tokens sent to the presale contract are not swept.
+13. Test finalization is one-shot and owner-only.
+14. Check all emitted events, contract balances, native ASE amounts and receipts.
+
+### UI and admin tests
+1. Test fee-on-top calculation with multiple values, including 5 ASE and high precision values; compare the exact gross total with the transaction attached value.
+2. Confirm wallet cap uses lifetime gross spend, including fees, across multiple purchases.
+3. Confirm no purchase button is active until the contract is configured, initialized, activated and on-chain status is active.
+4. Confirm the public page reads the correct wallet address, total purchase, remaining locked allocation and five-week schedule.
+5. Claim one matured approved tranche; confirm the page refreshes balance and marks that week claimed.
+6. Test stale RPC, read errors, rejected wallet approvals, reverted transactions, and slow receipts.
+7. In admin, test owner/non-owner controls, cancel transaction confirmation without clearing entered forms, receipt success flags, manual destinations/amounts, and refresh after success.
+8. Verify the admin UI reports failed token reads or missing burn support instead of enabling finalization.
+
+## Official references
+
+- ARC-20 standard: https://www.asentum.com/standards/arc-20
+- Asentum IDE and contract deployment/init behaviour: https://www.asentum.com/docs/guides/ide
+- Asentum wallet connect contract calls and receipt flow: https://www.asentum.com/docs/guides/wallet-connect
 - AseDex pools: https://asedex.asepad.fun/pools
 - AseLock v2: https://aselock.asepad.fun/
-- Asentum smart contract model: https://www.asentum.com/docs/concepts/contracts
-- Asentum contract writing guide: https://www.asentum.com/docs/guides/writing-contracts
 
-## Current uncompleted gates
+## Remaining gates — do not launch until every applicable item passes
 
-- [ ] Create and verify the Standard PLAY token on Asentum testnet.
-- [ ] Verify the deployed token's exact transfer-to-zero behavior.
-- [ ] Validate the rewritten presale source on the matching Asentum VM.
-- [ ] Complete all simulations above and inspect receipts/events.
-- [ ] Implement and build the separate admin liquidity/locks tab.
-- [ ] Verify AseDex pool create/add/remove flow and AseLock v2 lock flow on testnet.
-- [ ] Confirm final team/future-reserve custody wallets and token transfer path.
-- [ ] Only then configure the testnet deployment and run end-to-end test purchases.
+- [ ] Replace the initializer address in both contract source files with the intended owner's 0x address.
+- [ ] Validate and deploy the PLAY token on Asentum testnet; run all token tests.
+- [ ] Validate and deploy the presale on Asentum testnet; run all presale tests.
+- [ ] Confirm both contract owners and token burn support on chain.
+- [ ] Fund exactly 65M PLAY and verify the presale escrow balance.
+- [ ] Build and test the public app and separate admin app against those testnet addresses.
+- [ ] Complete end-to-end purchase, fee, wallet-cap, claim, withdrawal and unsold-finalization tests.
+- [ ] Verify the actual AseDex pool and AseLock position in their official interfaces.
+- [ ] Confirm final team/future-reserve custody and lock destinations.
+- [ ] Keep all changes off main until the complete test matrix passes.
