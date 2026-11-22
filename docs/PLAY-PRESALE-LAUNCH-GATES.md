@@ -99,7 +99,7 @@ The first weekly clock starts seven days after the actual sale close:
 - if the presale sells out early, the close is recorded in the hard-cap purchase block;
 - otherwise, the close is the scheduled end of the seven-day sale.
 
-The owner records eligibility for each buyer and week with setGameplayEligibility(walletAddress, trancheNumber, eligible). The public page reads:
+Each purchase accrues its own five tranche amounts to the buyer's wallet. The contract aggregates those fixed amounts per wallet and week, rather than recalculating old tranches from the buyer's later cumulative purchases. This prevents repeated buys during the seven-day sale from changing the size of a previously accrued weekly release. The owner records eligibility for each buyer and week with setGameplayEligibility(walletAddress, trancheNumber, eligible). The public page reads:
 - total PLAY allocated to the wallet;
 - its remaining locked PLAY;
 - each week's amount and unlock date;
