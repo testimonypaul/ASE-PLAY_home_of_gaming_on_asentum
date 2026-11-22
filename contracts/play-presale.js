@@ -13,8 +13,9 @@
 //   50% delivered at purchase; 50% held in this contract.
 //   Locked half releases as 5 weekly 20%-of-locked-half tranches.
 //   Each weekly tranche also needs owner-recorded gameplay eligibility.
-//   Unsold presale inventory at finalization: 50% burned using the PLAY
-//   token burn extension, 50% sent to the owner-selected liquidity recipient.
+//   Unsold presale inventory at finalization: 50% sent to a manually
+//   supplied non-zero dead address, 50% sent to the selected liquidity recipient.
+//   This standard ARC-20 transfer does not reduce totalSupply.
 //   Buyer vesting liabilities remain reserved and extra stray tokens are untouched.
 //
 // Team reserve (20M) and future activities reserve (15M) are separate token
@@ -429,7 +430,6 @@ function trancheAmount(lockedUnits, trancheNumber) {
       saleEndsAtMs: get('saleEndsAtMs'),
       saleClosedAtMs: storage.get('saleClosedAtMs') || '0',
       effectiveSaleCloseAtMs: effectiveSaleCloseAtMs().toString(),
-      tokenBurnSupported: storage.get('tokenBurnSupported') === 'true',
       minPurchaseAseWei: get('minPurchaseAseWei'),
       maxPurchaseAseWei: get('maxPurchaseAseWei'),
       walletCapAseWei: get('walletCapAseWei'),
