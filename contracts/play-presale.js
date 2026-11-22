@@ -21,6 +21,8 @@
 // The 2M initial liquidity allocation comes from the 20M team reserve.
 
 const ZERO = '0x' + '0'.repeat(40);
+// Replace with the intended owner's lowercase 0x wallet before deployment.
+const INITIALIZER_ADDRESS = 'REPLACE_WITH_DEPLOYER_HEX_ADDRESS';
 const ASE_UNIT = 10n ** 18n;
 const TOTAL_SUPPLY_PLAY = 100_000_000n;
 const TEAM_RESERVE_PLAY = 20_000_000n;
@@ -39,6 +41,18 @@ const WEEK_MS = 7n * 24n * 60n * 60n * 1000n;
 
 function requireInitialized() {
   assert(storage.get('initialized') === 'true', 'presale is not initialized');
+}
+
+function requireConfiguredInitializer() {
+  const initializer = String(INITIALIZER_ADDRESS || '').toLowerCase();
+  assert(/^0x[0-9a-f]{40}$/.test(initializer) && initializer !== ZERO, 'replace INITIALIZER_ADDRESS with the intended owner hex address before deployment');
+  assert(String(msg.sender).toLowerCase() === initializer, 'only the configured initializer wallet may initialize this presale');
+  return initializer;
+}
+
+function effectiveSaleCloseAtMs() {
+  const recorded = BigInt(storage.get('saleClosedAtMs') || '0');
+  return recorded > 0n ? recorded : BigInt(get('saleEndsAtMs'));
 }
 
 function noValue() {
@@ -90,11 +104,14 @@ function lockedOutstandingUnits() {
 
 function status() {
   if (storage.get('initialized') !== 'true') return 'uninitialized';
-  if (storage.get('paused') === 'true') return 'paused';
+  const starts = BigInt(get('saleStartsAtMs'));
+  const ends = BigInt(get('saleEndsAtMs'));
+  const raised = BigInt(get('totalRaisedAseWei'));
+  if (raised >= SALE_HARD_CAP_ASE) return 'sold-out';
+  if (chain.blockTimestamp >= ends) return 'ended';
   if (storage.get('saleActivated') !== 'true') return 'awaiting-inventory';
-  if (chain.blockTimestamp < BigInt(get('saleStartsAtMs'))) return 'upcoming';
-  if (BigInt(get('totalRaisedAseWei')) >= SALE_HARD_CAP_ASE) return 'sold-out';
-  if (chain.blockTimestamp >= BigInt(get('saleEndsAtMs'))) return 'ended';
+  if (storage.get('paused') === 'true') return 'paused';
+  if (chain.blockTimestamp < starts) return 'upcoming';
   return 'active';
 }
 
@@ -108,6 +125,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
   init(tokenAddress, tokenDecimals, saleStartsAtMs) {
     noValue();
     assert(!storage.has('initialized'), 'already initialized');
+    const initializer = requireConfiguredInitializer();
 
     const token = asAddress(tokenAddress, 'token address');
     assert(token !== msg.contractAddress, 'token contract cannot be the presale contract');
@@ -120,6 +138,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
     const actualSupply = BigInt(String(E(token).totalSupply()));
     const tokenName = String(E(token).name() || '');
     const tokenSymbol = String(E(token).symbol() || '');
+    const supportsBurn = E(token).supportsPlayPresaleBurn();
     assert(actualDecimals === decimals, 'configured decimals do not match token');
     assert(
       actualSupply === TOTAL_SUPPLY_PLAY * (10n ** decimals),
@@ -129,10 +148,12 @@ function trancheAmount(lockedUnits, trancheNumber) {
       TEAM_RESERVE_PLAY + FUTURE_ACTIVITIES_RESERVE_PLAY + SALE_ALLOCATION_PLAY === TOTAL_SUPPLY_PLAY,
       'compiled token allocations do not balance to the fixed supply'
     );
-    assert(tokenName.length > 0 && tokenSymbol.length > 0, 'token metadata is unavailable');
+    assert(tokenName.length > 0 && tokenSymbol === 'PLAY', 'token metadata must identify the PLAY token');
+    assert(supportsBurn === true, 'PLAY token must expose supportsPlayPresaleBurn() and burn(amount)');
 
     storage.set('initialized', 'true');
-    storage.set('owner', msg.sender);
+    storage.set('owner', initializer);
+    storage.set('tokenBurnSupported', 'true');
     storage.set('token', token);
     storage.set('tokenName', tokenName);
     storage.set('tokenSymbol', tokenSymbol);
@@ -151,6 +172,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
     storage.set('totalFeesCollectedAseWei', '0');
     storage.set('totalGrossCollectedAseWei', '0');
     storage.set('totalAseWithdrawnWei', '0');
+    storage.set('saleClosedAtMs', '0');
     storage.set('totalSoldTokenUnits', '0');
     storage.set('totalImmediateDeliveredTokenUnits', '0');
     storage.set('totalLockedAllocatedTokenUnits', '0');
@@ -160,7 +182,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
     storage.set('unsoldFinalized', 'false');
 
     emit('PresaleInitialized', {
-      owner: msg.sender,
+      owner: initializer,
       token,
       tokenName,
       tokenSymbol,
@@ -182,8 +204,8 @@ function trancheAmount(lockedUnits, trancheNumber) {
     requireInitialized();
     assert(msg.sender === get('owner'), 'owner only');
     assert(storage.get('saleActivated') !== 'true', 'sale already activated');
-    assert(chain.blockTimestamp < BigInt(get('saleStartsAtMs')), 'sale start time has passed');
-    assert(tokenBalance() >= saleAllocationUnits(), 'fund the full 65,000,000 PLAY sale allocation first');
+    assert(chain.blockTimestamp < BigInt(get('saleEndsAtMs')), 'scheduled sale window has already ended');
+    assert(tokenBalance() === saleAllocationUnits(), 'fund exactly 65,000,000 PLAY into the sale contract first');
     storage.set('saleActivated', 'true');
     emit('PresaleActivated', { owner: msg.sender, tokenInventory: tokenBalance().toString() });
     return true;
@@ -232,6 +254,9 @@ function trancheAmount(lockedUnits, trancheNumber) {
     const nextFees = BigInt(get('totalFeesCollectedAseWei')) + fee;
     const nextGross = BigInt(get('totalGrossCollectedAseWei')) + gross;
     storage.set('totalRaisedAseWei', nextRaised.toString());
+    if (nextRaised >= SALE_HARD_CAP_ASE && BigInt(storage.get('saleClosedAtMs') || '0') === 0n) {
+      storage.set('saleClosedAtMs', String(chain.blockTimestamp));
+    }
     storage.set('totalFeesCollectedAseWei', nextFees.toString());
     storage.set('totalGrossCollectedAseWei', nextGross.toString());
     storage.set(buyerPaidKey, (buyerPaid + gross).toString());
@@ -281,7 +306,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
     const claimedKey = 'claimedTranches:' + wallet;
     let claimedMask = BigInt(storage.get(claimedKey) || '0');
     let amount = 0n;
-    const ends = BigInt(get('saleEndsAtMs'));
+    const ends = effectiveSaleCloseAtMs();
     for (let week = 1n; week <= 5n; week += 1n) {
       const mask = 1n << (week - 1n);
       const alreadyClaimed = (claimedMask & mask) !== 0n;
@@ -349,6 +374,31 @@ function trancheAmount(lockedUnits, trancheNumber) {
     return storage.get('eligible:' + wallet + ':' + tranche.toString()) === 'true';
   },
 
+  getVestingSchedule(walletAddress) {
+    noValue();
+    requireInitialized();
+    const wallet = asAddress(walletAddress, 'wallet address');
+    const allocated = BigInt(storage.get('buyerLockedUnits:' + wallet) || '0');
+    const claimedMask = BigInt(storage.get('claimedTranches:' + wallet) || '0');
+    const closeAt = effectiveSaleCloseAtMs();
+    const result = [];
+    for (let week = 1n; week <= 5n; week += 1n) {
+      const mask = 1n << (week - 1n);
+      const claimed = (claimedMask & mask) !== 0n;
+      const eligible = storage.get('eligible:' + wallet + ':' + week.toString()) === 'true';
+      const unlockAt = closeAt + (week * WEEK_MS);
+      result.push({
+        trancheNumber: week.toString(),
+        amountTokenUnits: trancheAmount(allocated, Number(week)).toString(),
+        unlockAtMs: unlockAt.toString(),
+        eligible,
+        claimed,
+        claimable: !claimed && eligible && chain.blockTimestamp >= unlockAt,
+      });
+    }
+    return result;
+  },
+
   getState() {
     noValue();
     requireInitialized();
@@ -368,6 +418,9 @@ function trancheAmount(lockedUnits, trancheNumber) {
       purchaseFeeBps: get('purchaseFeeBps'),
       saleStartsAtMs: get('saleStartsAtMs'),
       saleEndsAtMs: get('saleEndsAtMs'),
+      saleClosedAtMs: storage.get('saleClosedAtMs') || '0',
+      effectiveSaleCloseAtMs: effectiveSaleCloseAtMs().toString(),
+      tokenBurnSupported: storage.get('tokenBurnSupported') === 'true',
       minPurchaseAseWei: get('minPurchaseAseWei'),
       maxPurchaseAseWei: get('maxPurchaseAseWei'),
       walletCapAseWei: get('walletCapAseWei'),
@@ -455,17 +508,22 @@ function trancheAmount(lockedUnits, trancheNumber) {
     const recipient = asAddress(liquidityRecipient, 'liquidity recipient');
     const balance = tokenBalance();
     const reserved = lockedOutstandingUnits();
-    assert(balance >= reserved, 'PLAY balance is below outstanding buyer claims');
-    const unsold = balance - reserved;
+    const sold = BigInt(get('totalSoldTokenUnits'));
+    const unsold = saleAllocationUnits() - sold;
+    assert(balance >= reserved + unsold, 'PLAY balance is below unsold inventory plus outstanding buyer claims');
     const burnAmount = unsold / 2n;
     const liquidityAmount = unsold - burnAmount;
     const token = tokenContract();
 
     if (burnAmount > 0n) {
-      const before = BigInt(token.balanceOf(msg.contractAddress));
-      const ok = token.transfer(ZERO, burnAmount.toString());
-      const after = BigInt(token.balanceOf(msg.contractAddress));
-      assert(ok === true && before - after === burnAmount, 'zero-address burn transfer failed');
+      const beforeBalance = BigInt(token.balanceOf(msg.contractAddress));
+      const beforeSupply = BigInt(token.totalSupply());
+      const ok = token.burn(burnAmount.toString());
+      const afterBalance = BigInt(token.balanceOf(msg.contractAddress));
+      const afterSupply = BigInt(token.totalSupply());
+      assert(ok === true, 'PLAY token burn extension returned failure');
+      assert(beforeBalance - afterBalance === burnAmount, 'PLAY burn did not reduce the presale escrow balance by the exact amount');
+      assert(beforeSupply - afterSupply === burnAmount, 'PLAY burn did not reduce total supply by the exact amount');
     }
     if (liquidityAmount > 0n) {
       const before = BigInt(token.balanceOf(msg.contractAddress));
@@ -479,7 +537,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
     emit('UnsoldTokensFinalized', {
       owner: msg.sender,
       unsoldTokenUnits: unsold.toString(),
-      burnedToZeroAddress: burnAmount.toString(),
+      burnedWithTokenBurnExtension: burnAmount.toString(),
       sentToLiquidityRecipient: liquidityAmount.toString(),
       liquidityRecipient: recipient,
       lockedBuyerClaimsReserved: reserved.toString(),
