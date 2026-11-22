@@ -146,6 +146,11 @@ function quotePlayUnits(aseWei, state) {
   return (BigInt(aseWei) * denominator * (10n ** decimals)) / (numerator * (10n ** 18n));
 }
 
+function quoteFeeWei(baseAseWei, state) {
+  const bps = BigInt(String(state?.purchaseFeeBps || '800'));
+  return (BigInt(baseAseWei) * bps + 9_999n) / 10_000n;
+}
+
 function statusText(status) {
   return ({
     active: 'SALE LIVE',
@@ -233,6 +238,9 @@ export default function PlayPresale({
     }
   }, [aseAmount, saleState]);
   const estimatedTokens = saleState ? formatUnits(estimatedTokenUnits, tokenDecimals, 6) : '—';
+  const estimatedBaseWei = (() => { try { return BigInt(parseAseWei(aseAmount)); } catch { return 0n; } })();
+  const estimatedFeeWei = saleState ? quoteFeeWei(estimatedBaseWei, saleState) : 0n;
+  const estimatedGrossWei = estimatedBaseWei + estimatedFeeWei;
   const stateReady = readStatus === 'ready' && Boolean(saleState);
   const saleStatus = stateReady ? String(saleState.status || 'uninitialized') : 'uninitialized';
   const canBuy = stateReady && saleStatus === 'active' && connected && !purchaseBusy;
@@ -280,24 +288,26 @@ export default function PlayPresale({
     const hardCap = BigInt(String(saleState.hardCapAseWei || '0'));
     const raised = BigInt(String(saleState.totalRaisedAseWei || '0'));
     const spent = BigInt(String(walletSpent || '0'));
+    const feeWei = quoteFeeWei(amountWei, saleState);
+    const grossWei = amountWei + feeWei;
     const tokenUnits = quotePlayUnits(amountWei.toString(), saleState);
     const inventory = BigInt(String(saleState.remainingTokenUnits || '0'));
 
-    if (amountWei < minBuy) return setPurchaseError('Minimum purchase: ' + formatAseWei(minBuy) + ' ASE.');
-    if (amountWei > maxBuy) return setPurchaseError('Maximum per transaction: ' + formatAseWei(maxBuy) + ' ASE.');
-    if (spent + amountWei > walletCap) return setPurchaseError('This purchase exceeds your remaining wallet cap of ' + formatAseWei(walletRemainingWei) + ' ASE.');
+    if (amountWei < minBuy) return setPurchaseError('Minimum base purchase: ' + formatAseWei(minBuy) + ' ASE.');
+    if (amountWei > maxBuy) return setPurchaseError('Base purchase exceeds the per-transaction maximum.');
+    if (spent + grossWei > walletCap) return setPurchaseError('This purchase plus fee exceeds your remaining wallet cap of ' + formatAseWei(walletRemainingWei) + ' ASE.');
     if (raised + amountWei > hardCap) return setPurchaseError('This purchase exceeds the remaining presale hard cap.');
     if (tokenUnits <= 0n || tokenUnits > inventory) return setPurchaseError('The presale contract does not have enough $PLAY inventory for this amount.');
 
     setPurchaseBusy(true);
     try {
-      const txHash = await contract.call('buy', [], amountWei.toString());
+      const txHash = await contract.call('buy', [amountWei.toString()], grossWei.toString());
       if (!txHash) throw new Error('The wallet did not return a transaction hash.');
       setPurchaseTx(String(txHash));
       setPurchaseMessage('Transaction submitted. Waiting for Asentum confirmation…');
       const receipt = await waitForReceipt(String(txHash), 90000);
       if (!receipt?.success) throw new Error(receipt?.error || 'The purchase transaction failed on-chain.');
-      setPurchaseMessage('Purchase confirmed. Your $PLAY tokens have been delivered to your wallet.');
+      setPurchaseMessage('Purchase confirmed. 50% of your $PLAY allocation was delivered immediately; the remaining 50% is reserved for five weekly gameplay-approved claims.');
       await loadSaleState();
       try { await refreshWalletBalance(); } catch { /* The presale receipt remains authoritative. */ }
     } catch (error) {
@@ -354,19 +364,26 @@ export default function PlayPresale({
             <div><small>SALE STATUS</small><strong>{stateReady ? statusText(saleStatus) : 'AWAITING SETUP'}</strong><span>{readStatus === 'loading' || readStatus === 'refreshing' ? 'Reading Asentum…' : readStatus === 'error' ? readError : 'On-chain status is authoritative'}</span></div>
             <div><small>SALE CLOSES</small><strong>{stateReady ? new Date(Number(saleState.saleEndsAtMs)).toLocaleString() : 'TBA'}</strong><span>{endCountdown?.reached ? 'Scheduled end time reached' : 'Time checked by the sale contract'}</span></div>
           </div>
-          <div className="play-presale-note"><span>ON-CHAIN TRANSPARENCY</span><p>Remaining $PLAY is read from the presale contract's actual token balance. Each successful purchase delivers tokens and forwards ASE atomically. Failed purchases revert rather than leaving a separate manual delivery step.</p></div>
+          <div className="play-presale-note"><span>ON-CHAIN TRANSPARENCY</span><p>50% of each purchased allocation is delivered immediately. The other 50% stays in the presale contract and releases in five weekly tranches, each subject to gameplay eligibility recorded by the owner. Purchase ASE and the 8% fee remain in the presale contract until the owner manually routes funds for liquidity or operations.</p></div>
         </section>
 
         <aside className="play-presale-buy-card">
           <div className="play-presale-buy-top"><small>EARLY ACCESS</small><span>PAY WITH NATIVE ASE</span></div>
           <h2>Get $PLAY</h2>
-          <p>Enter the ASE amount. Your wallet will show the exact contract call before you approve it.</p>
-          <label htmlFor="play-presale-ase">YOU PAY</label>
+          <p>Enter the amount you want to spend on $PLAY. The 8% fee is added on top and included in your 50,000 ASE lifetime wallet cap.</p>
+          <label htmlFor="play-presale-ase">BASE PURCHASE AMOUNT</label>
           <div className="play-presale-amount-input"><input id="play-presale-ase" type="number" min="0" step="0.000000000000000001" inputMode="decimal" value={aseAmount} onChange={(event) => setAseAmount(event.target.value)} /><strong>ASE</strong></div>
-          <div className="play-presale-estimate"><span>Estimated $PLAY</span><strong>{estimatedTokens}</strong></div>
+          <div className="play-presale-estimate"><span>Estimated total $PLAY allocation</span><strong>{estimatedTokens}</strong></div>
+          <div className="play-presale-fee-breakdown">
+            <div><span>Base purchase</span><b>{formatAseWei(estimatedBaseWei)} ASE</b></div>
+            <div><span>8% fee (added on top)</span><b>{formatAseWei(estimatedFeeWei)} ASE</b></div>
+            <div className="play-presale-fee-total"><span>Total wallet payment</span><b>{formatAseWei(estimatedGrossWei)} ASE</b></div>
+            <small>50% delivered immediately · 50% locked for five weekly gameplay-approved releases.</small>
+          </div>
           <div className="play-presale-purchase-limits">
-            <small>Min {minPurchaseLabel} ASE · Max {maxPurchaseLabel} ASE per transaction</small>
-            {connected && stateReady && <small>Your remaining wallet cap: {formatAseWei(walletRemainingWei)} ASE</small>}
+            <small>Minimum base purchase: {minPurchaseLabel} ASE</small>
+            {connected && stateReady && <small>Remaining wallet cap (including fees): {formatAseWei(walletRemainingWei)} ASE</small>}
+            {stateReady && <small>Lifetime wallet limit: {formatAseWei(saleState.walletCapAseWei)} ASE total</small>}
           </div>
           <div className="play-presale-wallet-state">
             <span className={connected ? 'is-connected' : ''} />
