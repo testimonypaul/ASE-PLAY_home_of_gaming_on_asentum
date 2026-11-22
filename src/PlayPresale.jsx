@@ -181,6 +181,7 @@ export default function PlayPresale({
   const [readError, setReadError] = useState('');
   const [aseAmount, setAseAmount] = useState('10');
   const [walletReadStatus, setWalletReadStatus] = useState('loading');
+  const [walletReadAddress, setWalletReadAddress] = useState('');
   const [walletReadError, setWalletReadError] = useState('');
   const [walletSpent, setWalletSpent] = useState('0');
   const [walletPurchasedUnits, setWalletPurchasedUnits] = useState('0');
@@ -199,6 +200,8 @@ export default function PlayPresale({
     if (!contractAddress || !contract?.view) {
       setReadStatus('unconfigured');
       setSaleState(null);
+      setWalletReadStatus('idle');
+      setWalletReadAddress('');
       return null;
     }
     setReadStatus((current) => current === 'ready' ? 'refreshing' : 'loading');
@@ -211,7 +214,7 @@ export default function PlayPresale({
       setReadStatus('ready');
       setReadError('');
       if (walletContractAddress) {
-        setWalletReadStatus((current) => current === 'ready' ? 'refreshing' : 'loading');
+        setWalletReadStatus((current) => walletReadAddress === walletContractAddress && (current === 'ready' || current === 'refreshing') ? 'refreshing' : 'loading');
         setWalletReadError('');
         try {
           const [spent, purchased, locked, schedule] = await Promise.all([
@@ -224,9 +227,11 @@ export default function PlayPresale({
           setWalletPurchasedUnits(String(purchased ?? '0'));
           setWalletLockedUnits(String(locked ?? '0'));
           setWalletVestingSchedule(Array.isArray(schedule) ? schedule : []);
+          setWalletReadAddress(walletContractAddress);
           setWalletReadStatus('ready');
         } catch (walletError) {
           setWalletReadStatus('error');
+          setWalletReadAddress('');
           setWalletReadError(String(walletError?.message || walletError || 'Could not read this wallet’s presale history.'));
           setWalletSpent('0');
           setWalletPurchasedUnits('0');
@@ -235,6 +240,7 @@ export default function PlayPresale({
         }
       } else {
         setWalletReadStatus('idle');
+        setWalletReadAddress('');
         setWalletReadError('');
         setWalletSpent('0');
         setWalletPurchasedUnits('0');
@@ -247,7 +253,7 @@ export default function PlayPresale({
       setReadError(String(error?.message || error || 'Could not read the presale contract.'));
       return null;
     }
-  }, [contract, contractAddress, walletContractAddress]);
+  }, [contract, contractAddress, walletContractAddress, walletReadAddress]);
 
   useEffect(() => {
     loadSaleState();
@@ -274,7 +280,7 @@ export default function PlayPresale({
   const estimatedGrossWei = estimatedBaseWei + estimatedFeeWei;
   const stateReady = (readStatus === 'ready' || readStatus === 'refreshing') && Boolean(saleState);
   const saleStatus = stateReady ? String(saleState.status || 'uninitialized') : 'uninitialized';
-  const walletHistoryReady = walletReadStatus === 'ready' || walletReadStatus === 'refreshing';
+  const walletHistoryReady = walletReadAddress === walletContractAddress && (walletReadStatus === 'ready' || walletReadStatus === 'refreshing');
   const canBuy = stateReady && saleStatus === 'active' && connected && walletHistoryReady && !purchaseBusy;
   const saleInventoryLeft = stateReady
     ? (() => {
