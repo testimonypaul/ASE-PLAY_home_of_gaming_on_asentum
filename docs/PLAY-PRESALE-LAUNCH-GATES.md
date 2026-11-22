@@ -66,8 +66,8 @@ Asentum deployment and initialization are separate steps. An uninitialized contr
 2. In both contracts/play-token.js and contracts/play-presale.js, replace REPLACE_WITH_DEPLOYER_HEX_ADDRESS with that exact owner hex address.
 3. Confirm both source files contain the exact same 0x address. Do not use an ase1 address in the source constant.
 4. Deploy the PLAY token from that owner wallet, then call its no-argument init() from the same wallet.
-5. Read back name(), symbol(), decimals(), totalSupply(), and balanceOf(owner). Confirm the supply and owner balance are exactly 100M PLAY at 18 decimals.
-6. Deploy the presale contract from that same owner wallet and immediately call init(tokenAddress, "18", saleStartsAtMs) from that same wallet. Use the PLAY token's 0x contract address and a future sale-start Unix timestamp in **milliseconds**.
+5. Read back owner(), name(), symbol(), decimals(), totalSupply(), and balanceOf(owner). Confirm owner() equals the configured owner, and the supply and owner balance are exactly 100M PLAY at 18 decimals.
+6. Deploy the presale contract from that same owner wallet and immediately call init(tokenAddress, "18", saleStartsAtMs) from that same wallet. Use the PLAY token's 0x contract address and a future sale-start Unix timestamp in **milliseconds**. The presale independently reads PLAY owner() and reverts unless it matches the configured presale owner.
 7. Read getState() and confirm owner, token, tokenBurnSupported, supply, seven-day start/end and the initial sale status before funding inventory.
 
 The initializer constant is a deliberate source-level deployment setting, not a runtime admin field. If the wrong wallet is configured, initialization will fail; correct the source and redeploy rather than trying to bypass the guard.
@@ -123,7 +123,7 @@ The panel must not claim that an AseDex pool or AseLock position exists until it
 Run these tests on Asentum testnet using the exact deployed source and keep the transaction hashes and receipts.
 
 ### Token tests
-1. Only the configured initializer can call init(); a different wallet must fail.
+1. Only the configured initializer can call init(); a different wallet must fail. Confirm owner() returns that exact wallet.
 2. A second init() must fail.
 3. Confirm the exact supply is 100000000000000000000000000 raw units, decimals are 18, symbol is PLAY, and all supply starts at the intended owner.
 4. Test normal transfer, self-transfer, zero transfer to a non-zero wallet, approve, transferFrom and allowance decrement.
