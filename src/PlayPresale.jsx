@@ -272,7 +272,7 @@ export default function PlayPresale({
   const estimatedBaseWei = (() => { try { return BigInt(parseAseWei(aseAmount)); } catch { return 0n; } })();
   const estimatedFeeWei = saleState ? quoteFeeWei(estimatedBaseWei, saleState) : 0n;
   const estimatedGrossWei = estimatedBaseWei + estimatedFeeWei;
-  const stateReady = readStatus === 'ready' && Boolean(saleState);
+  const stateReady = (readStatus === 'ready' || readStatus === 'refreshing') && Boolean(saleState);
   const saleStatus = stateReady ? String(saleState.status || 'uninitialized') : 'uninitialized';
   const walletHistoryReady = walletReadStatus === 'ready' || walletReadStatus === 'refreshing';
   const canBuy = stateReady && saleStatus === 'active' && connected && walletHistoryReady && !purchaseBusy;
@@ -343,6 +343,10 @@ export default function PlayPresale({
     }
     if (!stateReady || saleStatus !== 'active') {
       setPurchaseError('The on-chain presale is not currently open.');
+      return;
+    }
+    if (!walletHistoryReady) {
+      setPurchaseError('Your wallet purchase history is not ready. Refresh the presale data before buying.');
       return;
     }
     if (!contract?.call || !waitForReceipt) {
@@ -458,6 +462,7 @@ export default function PlayPresale({
           </div>
           <div className="play-presale-purchase-limits">
             <small>Minimum base purchase: {minPurchaseLabel} ASE</small>
+            <small>Maximum base purchase per transaction: {maxPurchaseLabel} ASE</small>
             {connected && stateReady && <small>Remaining wallet cap (including fees): {walletHistoryReady ? formatAseWei(walletRemainingWei) + ' ASE' : 'Reading wallet purchase history…'}</small>}
             {stateReady && <small>Lifetime wallet limit: {formatAseWei(saleState.walletCapAseWei)} ASE total</small>}
           </div>
