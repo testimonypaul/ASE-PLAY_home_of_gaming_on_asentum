@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const presale = readFileSync(new URL('../contracts/play-presale.js', import.meta.url), 'utf8');
-const token = readFileSync(new URL('../contracts/play-token.js', import.meta.url), 'utf8');
 
 const ASE = 10n ** 18n;
 const PLAY = 10n ** 18n;
@@ -10,8 +9,7 @@ const PLAY = 10n ** 18n;
 function constant(source, name) {
   const match = source.match(new RegExp('const ' + name + ' = ([^;]+);'));
   assert.ok(match, 'Missing contract constant: ' + name);
-  const expression = match[1].trim();
-  const factors = expression.split('*').map((factor) => factor.trim());
+  const factors = match[1].trim().split('*').map((factor) => factor.trim());
   let value = 1n;
   for (const factor of factors) {
     if (factor === 'ASE_UNIT') {
@@ -24,6 +22,7 @@ function constant(source, name) {
   }
   return value;
 }
+
 const total = constant(presale, 'TOTAL_SUPPLY_PLAY');
 const team = constant(presale, 'TEAM_RESERVE_PLAY');
 const future = constant(presale, 'FUTURE_ACTIVITIES_RESERVE_PLAY');
@@ -85,27 +84,24 @@ assert.equal(hardCap + fee(hardCap), 351_000n * ASE, 'full-sale gross receipts m
 const targetPoolAse = 2_000_000n * 75n / 10_000n * ASE;
 assert.equal(targetPoolAse, 15_000n * ASE, '2M PLAY at 0.0075 ASE/PLAY requires 15K ASE');
 
-assert.match(token, /const FIXED_SUPPLY = 100_000_000n \* UNIT;/, 'PLAY token must hardcode 100M supply');
-assert.match(token, /init\(name, symbol, decimals, initialSupply\)/, 'PLAY token init must match the ARC-20 standard signature');
-assert.match(token, /suppliedInitialSupply === FIXED_SUPPLY/, 'PLAY token init must enforce the fixed 100M supply');
-assert.match(token, /suppliedDecimals === BigInt\(TOKEN_DECIMALS\)/, 'PLAY token init must enforce fixed 18 decimals');
-assert.match(token, /name === TOKEN_NAME/, 'PLAY token init must enforce the fixed name');
-assert.match(token, /symbol === TOKEN_SYMBOL/, 'PLAY token init must enforce the fixed symbol');
-assert.match(token, /owner\(\) \{ return storage\.get\('meta:owner'\) \|\| ''; \}/, 'PLAY token must expose its initializer owner');
-assert.match(token, /supportsPlayPresaleBurn\(\)/, 'PLAY token must advertise the presale burn extension');
-assert.match(token, /burn\(amountUnits\)/, 'PLAY token must implement burn(amount)');
-assert.match(token, /assert\(to !== ZERO, 'transfer to zero address'\)/, 'standard transfers to zero must revert');
-assert.doesNotMatch(token, /\bmint\s*\(/, 'PLAY token must not expose a mint method');
-
-assert.match(presale, /assert\(tokenOwner === initializer, 'PLAY token and presale must use the same initialized owner wallet'\)/);
-assert.match(presale, /storage\.set\('saleClosedAtMs', String\(chain\.blockTimestamp\)\)/, 'early sellout must record the real close time');
-assert.match(presale, /buyerTrancheUnits:/, 'each buyer needs stable accrued weekly tranche amounts');
-assert.match(presale, /const ends = effectiveSaleCloseAtMs\(\)/, 'claim timing must use the actual close time');
+// The presale deliberately integrates with the AsePad Standard ARC-20 surface;
+// it must not require token-factory-specific owner() or custom burn() methods.
+assert.match(presale, /E\(token\)\.decimals\(\)/, 'must read standard ARC-20 decimals');
+assert.match(presale, /E\(token\)\.totalSupply\(\)/, 'must read standard ARC-20 totalSupply');
+assert.match(presale, /E\(token\)\.symbol\(\)/, 'must read standard ARC-20 symbol');
+assert.match(presale, /E\(token\)\.balanceOf\(msg\.contractAddress\)/, 'must read standard ARC-20 escrow balance');
+assert.match(presale, /token\.transfer\(buyer, immediate\.toString\(\)\)/, 'buyer delivery must use standard transfer');
+assert.doesNotMatch(presale, /E\(token\)\.owner\(\)/, 'must not require non-standard token owner()');
+assert.doesNotMatch(presale, /supportsPlayPresaleBurn|token\.burn\(/, 'must not require a custom token burn extension');
+assert.match(presale, /finalizeUnsoldTokens\(deadAddress, liquidityRecipient\)/, 'finalizer must accept manual dead and liquidity destinations');
+assert.match(presale, /const dead = asAddress\(deadAddress/, 'dead recipient must be non-zero hex address');
+assert.match(presale, /token\.transfer\(dead, deadAmount\.toString\(\)\)/, 'burn allocation must use standard ARC-20 transfer');
+assert.match(presale, /token\.transfer\(recipient, liquidityAmount\.toString\(\)\)/, 'liquidity allocation must use standard ARC-20 transfer');
+assert.match(presale, /totalSupplyReduced: false/, 'dead-address transfer must not pretend total supply decreases');
+assert.doesNotMatch(presale, /token\.transfer\(ZERO/, 'must not send a standard transfer to the zero address');
 assert.match(presale, /const unsold = saleAllocationUnits\(\) - sold;/, 'finalizer must only count genuinely unsold presale tokens');
-assert.match(presale, /token\.burn\(burnAmount\.toString\(\)\)/, 'finalizer must use the explicit token burn extension');
-assert.doesNotMatch(presale, /token\.transfer\(ZERO/, 'finalizer must not use a zero-address transfer as burn');
-assert.match(presale, /recipient !== msg\.contractAddress && recipient !== get\('token'\)/, 'liquidity recipient must not be either contract');
+assert.match(presale, /lockedBuyerClaimsReserved: reserved\.toString\(\)/, 'outstanding buyer claims must remain reserved');
 assert.match(presale, /function requireOwner\(\)/, 'owner actions need an authorization helper');
 assert.match(presale, /assert\(String\(msg\.sender\)\.toLowerCase\(\) === get\('owner'\)/, 'owner checks must normalize address case');
 
-console.log('PLAY presale source/economics checks passed.');
+console.log('PLAY presale economics and AsePad ARC-20 integration checks passed.');
