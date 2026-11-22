@@ -11,7 +11,7 @@ function constant(source, name) {
   const match = source.match(new RegExp('const ' + name + ' = ([^;]+);'));
   assert.ok(match, 'Missing contract constant: ' + name);
   const expression = match[1].trim();
-  const factors = expression.split(/\s*\*\s*/);
+  const factors = expression.split('*').map((factor) => factor.trim());
   let value = 1n;
   for (const factor of factors) {
     if (factor === 'ASE_UNIT') {
