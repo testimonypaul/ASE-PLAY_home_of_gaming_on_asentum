@@ -180,6 +180,11 @@ export default function PlayPresale({
   const [readError, setReadError] = useState('');
   const [aseAmount, setAseAmount] = useState('10');
   const [walletSpent, setWalletSpent] = useState('0');
+  const [walletLockedUnits, setWalletLockedUnits] = useState('0');
+  const [claimBusy, setClaimBusy] = useState(false);
+  const [claimMessage, setClaimMessage] = useState('');
+  const [claimError, setClaimError] = useState('');
+  const [claimTx, setClaimTx] = useState('');
   const [purchaseBusy, setPurchaseBusy] = useState(false);
   const [purchaseMessage, setPurchaseMessage] = useState('');
   const [purchaseError, setPurchaseError] = useState('');
@@ -202,13 +207,19 @@ export default function PlayPresale({
       setReadError('');
       if (walletContractAddress) {
         try {
-          const spent = await contract.view('purchasedAseWeiOf', [walletContractAddress]);
+          const [spent, locked] = await Promise.all([
+            contract.view('purchasedAseWeiOf', [walletContractAddress]),
+            contract.view('lockedOutstandingTokenUnitsOf', [walletContractAddress]),
+          ]);
           setWalletSpent(String(spent ?? '0'));
+          setWalletLockedUnits(String(locked ?? '0'));
         } catch {
           setWalletSpent('0');
+          setWalletLockedUnits('0');
         }
       } else {
         setWalletSpent('0');
+        setWalletLockedUnits('0');
       }
       return next;
     } catch (error) {
@@ -257,6 +268,41 @@ export default function PlayPresale({
   const walletRemainingWei = stateReady
     ? (() => { const remaining = BigInt(String(saleState.walletCapAseWei || '0')) - BigInt(String(walletSpent || '0')); return remaining > 0n ? remaining : 0n; })()
     : 0n;
+
+  async function handleClaimVested() {
+    setClaimError('');
+    setClaimMessage('');
+    setClaimTx('');
+    if (!connected) {
+      openConnect();
+      return;
+    }
+    if (!stateReady || !contract?.call || !waitForReceipt) {
+      setClaimError('The on-chain claim interface is not ready.');
+      return;
+    }
+    if (BigInt(String(walletLockedUnits || '0')) <= 0n) {
+      setClaimError('This wallet has no outstanding locked PLAY allocation.');
+      return;
+    }
+    setClaimBusy(true);
+    try {
+      const txHash = await contract.call('claimVested', []);
+      if (!txHash) throw new Error('The wallet did not return a transaction hash.');
+      setClaimTx(String(txHash));
+      setClaimMessage('Claim submitted. Waiting for Asentum confirmation…');
+      const receipt = await waitForReceipt(String(txHash), 90000);
+      if (!receipt?.success) throw new Error(receipt?.error || 'The weekly claim failed on-chain.');
+      setClaimMessage('Claim confirmed. Any weekly tranches that have matured and were approved for gameplay eligibility have been delivered.');
+      await loadSaleState();
+      try { await refreshWalletBalance(); } catch { /* The claim receipt remains authoritative. */ }
+    } catch (error) {
+      setClaimError(String(error?.message || error || 'The weekly claim could not be completed.'));
+      setClaimMessage('');
+    } finally {
+      setClaimBusy(false);
+    }
+  }
 
   async function handleBuy() {
     setPurchaseError('');
@@ -399,6 +445,18 @@ export default function PlayPresale({
           {purchaseMessage && <div className="play-presale-purchase-message is-success">{purchaseMessage}</div>}
           {purchaseError && <div className="play-presale-purchase-message is-error">{purchaseError}</div>}
           {purchaseTx && <a className="play-presale-tx-link" href={EXPLORER_BASE + '/tx/' + purchaseTx} target="_blank" rel="noreferrer">View purchase transaction ↗</a>}
+          {connected && stateReady && (
+            <div className="play-presale-claim-panel">
+              <div><span>YOUR REMAINING LOCKED $PLAY</span><strong>{formatUnits(walletLockedUnits, tokenDecimals, 6)} PLAY</strong></div>
+              <p>Claim any weekly tranches that have both matured and been approved for gameplay eligibility. Unapproved or future weeks stay locked.</p>
+              <button type="button" className="play-presale-claim-button" disabled={claimBusy || BigInt(String(walletLockedUnits || '0')) <= 0n} onClick={handleClaimVested}>
+                {claimBusy ? 'CLAIMING…' : 'CLAIM ELIGIBLE WEEKLY $PLAY'}
+              </button>
+              {claimMessage && <div className="play-presale-purchase-message is-success">{claimMessage}</div>}
+              {claimError && <div className="play-presale-purchase-message is-error">{claimError}</div>}
+              {claimTx && <a className="play-presale-tx-link" href={EXPLORER_BASE + '/tx/' + claimTx} target="_blank" rel="noreferrer">View claim transaction ↗</a>}
+            </div>
+          )}
           {readError && <small className="play-presale-disabled-reason">Contract read error: {readError}</small>}
           {!contractAddress && <small className="play-presale-disabled-reason">The sale contract has not been deployed or configured. Purchases remain disabled.</small>}
           {stateReady && saleStatus !== 'active' && <small className="play-presale-disabled-reason">Purchases are only accepted while the on-chain sale status is active.</small>}
