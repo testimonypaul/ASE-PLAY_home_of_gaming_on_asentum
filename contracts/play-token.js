@@ -37,6 +37,7 @@ function readAllowance(owner, spender) {
     assert(/^0x[0-9a-f]{40}$/.test(initializer) && initializer !== ZERO, 'replace INITIALIZER_ADDRESS with the intended owner hex address before deployment');
     assert(String(msg.sender).toLowerCase() === initializer, 'only the configured initializer wallet may initialize PLAY');
     storage.set('meta:name', TOKEN_NAME);
+    storage.set('meta:owner', initializer);
     storage.set('meta:symbol', TOKEN_SYMBOL);
     storage.set('meta:decimals', String(TOKEN_DECIMALS));
     storage.set('meta:totalSupply', FIXED_SUPPLY.toString());
@@ -46,6 +47,7 @@ function readAllowance(owner, spender) {
     return true;
   },
   name() { return storage.get('meta:name') || ''; },
+  owner() { return storage.get('meta:owner') || ''; },
   symbol() { return storage.get('meta:symbol') || ''; },
   decimals() { return storage.get('meta:decimals') || '0'; },
   totalSupply() { return storage.get('meta:totalSupply') || '0'; },
