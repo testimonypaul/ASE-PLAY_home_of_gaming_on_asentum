@@ -303,6 +303,8 @@ function trancheAmount(lockedUnits, trancheNumber) {
     const afterBuyer = BigInt(token.balanceOf(wallet));
     assert(beforeSale - afterSale === amount && afterBuyer - beforeBuyer === amount, 'claim did not deliver the exact PLAY amount');
     storage.set(claimedKey, claimedMask.toString());
+    const buyerClaimedKey = 'buyerVestedClaimedUnits:' + wallet;
+    storage.set(buyerClaimedKey, (BigInt(storage.get(buyerClaimedKey) || '0') + amount).toString());
     storage.set('totalVestedClaimedTokenUnits', (BigInt(get('totalVestedClaimedTokenUnits')) + amount).toString());
     emit('VestedTokensClaimed', { beneficiary: wallet, amount: amount.toString(), claimedTranchesMask: claimedMask.toString() });
     return amount.toString();
@@ -327,6 +329,24 @@ function trancheAmount(lockedUnits, trancheNumber) {
     requireInitialized();
     const wallet = asAddress(walletAddress, 'wallet address');
     return storage.get('buyerTokenUnits:' + wallet) || '0';
+  },
+
+  lockedOutstandingTokenUnitsOf(walletAddress) {
+    noValue();
+    requireInitialized();
+    const wallet = asAddress(walletAddress, 'wallet address');
+    const allocated = BigInt(storage.get('buyerLockedUnits:' + wallet) || '0');
+    const claimed = BigInt(storage.get('buyerVestedClaimedUnits:' + wallet) || '0');
+    return (allocated - claimed).toString();
+  },
+
+  gameplayEligibilityOf(walletAddress, trancheNumber) {
+    noValue();
+    requireInitialized();
+    const wallet = asAddress(walletAddress, 'wallet address');
+    const tranche = BigInt(String(trancheNumber));
+    assert(tranche >= 1n && tranche <= 5n, 'tranche number must be 1 through 5');
+    return storage.get('eligible:' + wallet + ':' + tranche.toString()) === 'true';
   },
 
   getState() {
