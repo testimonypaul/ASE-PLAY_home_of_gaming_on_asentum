@@ -13,7 +13,7 @@ function constant(source, name) {
   const expression = match[1].trim();
   const literal = expression.match(/^([0-9_]+)n$/);
   if (literal) return BigInt(literal[1].replaceAll('_', ''));
-  const aseUnits = expression.match(/^([0-9_]+)n\\s*\\*\\s*ASE_UNIT$/);
+  const aseUnits = expression.match(/^([0-9_]+)n\s*\*\s*ASE_UNIT$/);
   if (aseUnits) return BigInt(aseUnits[1].replaceAll('_', '')) * ASE;
   throw new Error('Unsupported BigInt expression for ' + name + ': ' + expression);
 }
@@ -79,6 +79,11 @@ const targetPoolAse = 2_000_000n * 75n / 10_000n * ASE;
 assert.equal(targetPoolAse, 15_000n * ASE, '2M PLAY at 0.0075 ASE/PLAY requires 15K ASE');
 
 assert.match(token, /const FIXED_SUPPLY = 100_000_000n \* UNIT;/, 'PLAY token must hardcode 100M supply');
+assert.match(token, /init\(name, symbol, decimals, initialSupply\)/, 'PLAY token init must match the ARC-20 standard signature');
+assert.match(token, /suppliedInitialSupply === FIXED_SUPPLY/, 'PLAY token init must enforce the fixed 100M supply');
+assert.match(token, /suppliedDecimals === BigInt\(TOKEN_DECIMALS\)/, 'PLAY token init must enforce fixed 18 decimals');
+assert.match(token, /name === TOKEN_NAME/, 'PLAY token init must enforce the fixed name');
+assert.match(token, /symbol === TOKEN_SYMBOL/, 'PLAY token init must enforce the fixed symbol');
 assert.match(token, /owner\(\) \{ return storage\.get\('meta:owner'\) \|\| ''; \}/, 'PLAY token must expose its initializer owner');
 assert.match(token, /supportsPlayPresaleBurn\(\)/, 'PLAY token must advertise the presale burn extension');
 assert.match(token, /burn\(amountUnits\)/, 'PLAY token must implement burn(amount)');
