@@ -89,7 +89,7 @@ assert.equal(targetPoolAse, 15_000n * ASE, '2M PLAY at 0.0075 ASE/PLAY requires 
 assert.match(presale, /E\(token\)\.decimals\(\)/, 'must read standard ARC-20 decimals');
 assert.match(presale, /E\(token\)\.totalSupply\(\)/, 'must read standard ARC-20 totalSupply');
 assert.match(presale, /E\(token\)\.symbol\(\)/, 'must read standard ARC-20 symbol');
-assert.match(presale, /E\(token\)\.balanceOf\(msg\.contractAddress\)/, 'must read standard ARC-20 escrow balance');
+assert.match(presale, /tokenContract\(\)\.balanceOf\(msg\.contractAddress\)/, 'must read standard ARC-20 escrow balance through the token helper');
 assert.match(presale, /token\.transfer\(buyer, immediate\.toString\(\)\)/, 'buyer delivery must use standard transfer');
 assert.doesNotMatch(presale, /E\(token\)\.owner\(\)/, 'must not require non-standard token owner()');
 assert.doesNotMatch(presale, /supportsPlayPresaleBurn|token\.burn\(/, 'must not require a custom token burn extension');
