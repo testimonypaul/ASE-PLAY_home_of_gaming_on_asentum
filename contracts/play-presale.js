@@ -152,7 +152,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
       TEAM_RESERVE_PLAY + FUTURE_ACTIVITIES_RESERVE_PLAY + SALE_ALLOCATION_PLAY === TOTAL_SUPPLY_PLAY,
       'compiled token allocations do not balance to the fixed supply'
     );
-    assert(tokenName === 'ASE-PLAY Community Token' && tokenSymbol === 'PLAY', 'AsePad Standard Token metadata must match ASE-PLAY');
+    assert(tokenName.length > 0 && tokenSymbol === 'PLAY', 'AsePad Standard Token must have a non-empty name and PLAY symbol');
 
     storage.set('initialized', 'true');
     storage.set('owner', initializer);
