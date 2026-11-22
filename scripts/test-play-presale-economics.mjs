@@ -4,14 +4,19 @@ import { readFileSync } from 'node:fs';
 const presale = readFileSync(new URL('../contracts/play-presale.js', import.meta.url), 'utf8');
 const token = readFileSync(new URL('../contracts/play-token.js', import.meta.url), 'utf8');
 
-function constant(source, name) {
-  const match = source.match(new RegExp('const ' + name + ' = ([0-9_]+)n;'));
-  assert.ok(match, 'Missing BigInt constant: ' + name);
-  return BigInt(match[1].replaceAll('_', ''));
-}
-
 const ASE = 10n ** 18n;
 const PLAY = 10n ** 18n;
+
+function constant(source, name) {
+  const match = source.match(new RegExp('const ' + name + ' = ([^;]+);'));
+  assert.ok(match, 'Missing contract constant: ' + name);
+  const expression = match[1].trim();
+  const literal = expression.match(/^([0-9_]+)n$/);
+  if (literal) return BigInt(literal[1].replaceAll('_', ''));
+  const aseUnits = expression.match(/^([0-9_]+)n\\s*\\*\\s*ASE_UNIT$/);
+  if (aseUnits) return BigInt(aseUnits[1].replaceAll('_', '')) * ASE;
+  throw new Error('Unsupported BigInt expression for ' + name + ': ' + expression);
+}
 const total = constant(presale, 'TOTAL_SUPPLY_PLAY');
 const team = constant(presale, 'TEAM_RESERVE_PLAY');
 const future = constant(presale, 'FUTURE_ACTIVITIES_RESERVE_PLAY');
