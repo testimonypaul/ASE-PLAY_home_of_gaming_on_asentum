@@ -251,3 +251,30 @@
 .play-presale-claim-button{min-height:38px;border:1px solid rgba(70,217,248,.48);border-radius:7px;background:linear-gradient(100deg,#0c839e,#164b70);color:#e8fbff;font-size:10px;font-weight:800;letter-spacing:.04em}
 .play-presale-claim-button:hover:not(:disabled){filter:brightness(1.12)}
 .play-presale-claim-button:disabled{opacity:.42;cursor:not-allowed}
+
+
+/* Buyer-facing weekly vesting ledger */
+.play-presale-input-help{margin:-7px 0 0;color:#6f93a5;font-size:8px;line-height:1.45}
+.play-presale-wallet-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.play-presale-wallet-summary>div{display:grid;gap:4px;min-width:0;padding:9px 10px;border:1px solid rgba(64,194,224,.14);border-radius:8px;background:rgba(1,12,20,.48)}
+.play-presale-wallet-summary small{color:#7199aa;font-size:7px;font-weight:900;letter-spacing:.1em}
+.play-presale-wallet-summary b{overflow-wrap:anywhere;color:#dff8ff;font:600 10px var(--mono,monospace)}
+.play-presale-vesting-schedule{display:grid;gap:7px;margin-top:5px}
+.play-presale-vesting-title{display:grid;gap:4px;padding:0 1px 5px}
+.play-presale-vesting-title b{color:#a6d8e5;font-size:8px;font-weight:950;letter-spacing:.1em}
+.play-presale-vesting-title span{color:#6d91a1;font-size:8px}
+.play-presale-vesting-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid rgba(72,171,199,.13);border-radius:8px;background:rgba(2,14,23,.58)}
+.play-presale-vesting-row>div{display:grid;gap:4px;min-width:0}
+.play-presale-vesting-row>div:last-child{text-align:right;justify-items:end}
+.play-presale-vesting-row b{color:#d8f4fb;font-size:8px;font-weight:950;letter-spacing:.07em}
+.play-presale-vesting-row span{color:#85c4d6;font:600 9px var(--mono,monospace)}
+.play-presale-vesting-row small{color:#6d91a1;font-size:8px}
+.play-presale-vesting-row em{color:#d7b77b;font-size:7px;font-style:normal;font-weight:900;letter-spacing:.06em}
+.play-presale-vesting-row em.is-ready{color:#76edc7}
+.play-presale-vesting-row em.is-claimed{color:#75b9d0}
+@media(max-width:420px){
+  .play-presale-wallet-summary{grid-template-columns:1fr}
+  .play-presale-vesting-row{align-items:flex-start}
+  .play-presale-vesting-row>div:last-child{max-width:58%}
+  .play-presale-vesting-row em{font-size:6px}
+}
