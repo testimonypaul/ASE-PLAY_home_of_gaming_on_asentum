@@ -266,9 +266,17 @@ export default function PlayPresale({
   const stateReady = readStatus === 'ready' && Boolean(saleState);
   const saleStatus = stateReady ? String(saleState.status || 'uninitialized') : 'uninitialized';
   const canBuy = stateReady && saleStatus === 'active' && connected && !purchaseBusy;
-  const remainingTokens = stateReady ? formatUnits(saleState.remainingTokenUnits, tokenDecimals, 6) : '—';
-  const totalAllocation = stateReady
-    ? formatUnits(BigInt(String(saleState.totalSoldTokenUnits || '0')) + BigInt(String(saleState.remainingTokenUnits || '0')), tokenDecimals, 6)
+  const saleInventoryLeft = stateReady
+    ? (() => {
+        const remaining = BigInt(String(saleState.saleAllocationTokenUnits || '0')) - BigInt(String(saleState.totalSoldTokenUnits || '0'));
+        return formatUnits(remaining > 0n ? remaining : 0n, tokenDecimals, 6);
+      })()
+    : '—';
+  const buyerClaimsReserved = stateReady
+    ? (() => {
+        const remaining = BigInt(String(saleState.totalLockedAllocatedTokenUnits || '0')) - BigInt(String(saleState.totalVestedClaimedTokenUnits || '0'));
+        return formatUnits(remaining > 0n ? remaining : 0n, tokenDecimals, 6);
+      })()
     : '—';
   const tokenContractAddress = TOKEN_ADDRESS || '';
   const priceLabel = stateReady
@@ -398,8 +406,8 @@ export default function PlayPresale({
 
       <div className="play-presale-metrics">
         <article><small>PRICE</small><strong>{priceLabel}</strong><span>Read from the presale contract</span></article>
-        <article><small>SALE INVENTORY LEFT</small><strong>{remainingTokens}</strong><span>{stateReady ? saleState.tokenSymbol + ' available in the sale contract' : 'Live inventory read pending'}</span></article>
-        <article><small>SOLD + AVAILABLE</small><strong>{totalAllocation}</strong><span>{stateReady ? saleState.tokenSymbol + ' sold plus held in the sale contract' : 'Published after contract setup'}</span></article>
+        <article><small>UNSOLD PRESALE ALLOCATION</small><strong>{saleInventoryLeft}</strong><span>{stateReady ? saleState.tokenSymbol + ' still available for purchase' : 'Live allocation read pending'}</span></article>
+        <article><small>BUYER CLAIMS RESERVED</small><strong>{buyerClaimsReserved}</strong><span>{stateReady ? 'PLAY held for eligible weekly claims' : 'Published after contract setup'}</span></article>
       </div>
 
       <div className="play-presale-main-grid">
@@ -419,7 +427,7 @@ export default function PlayPresale({
             <div><small>TOKEN CONTRACT</small><strong>{tokenContractAddress ? 'ADDRESS CONFIGURED' : (stateReady ? 'CONNECTED IN SALE CONTRACT' : 'NOT CONNECTED')}</strong><span>{tokenContractAddress && tokenContractAddress.startsWith('ase1') ? <a href={EXPLORER_BASE + '/address/' + tokenContractAddress} target="_blank" rel="noreferrer">View on explorer ↗</a> : (stateReady ? 'Token address is set in the sale contract' : 'Will appear after token creation')}</span></div>
             <div><small>PRESALE CONTRACT</small><strong>{contractAddress ? (stateReady ? 'CONNECTED' : 'ADDRESS SET · CHECKING') : 'NOT DEPLOYED'}</strong><span>{contractAddress ? <a href={EXPLORER_BASE + '/address/' + contractAddress} target="_blank" rel="noreferrer">View on explorer ↗</a> : 'Purchase contract is not live'}</span></div>
             <div><small>SALE STATUS</small><strong>{stateReady ? statusText(saleStatus) : 'AWAITING SETUP'}</strong><span>{readStatus === 'loading' || readStatus === 'refreshing' ? 'Reading Asentum…' : readStatus === 'error' ? readError : 'On-chain status is authoritative'}</span></div>
-            <div><small>SALE CLOSES</small><strong>{stateReady ? new Date(Number(saleState.saleEndsAtMs)).toLocaleString() : 'TBA'}</strong><span>{endCountdown?.reached ? 'Scheduled end time reached' : 'Time checked by the sale contract'}</span></div>
+            <div><small>SALE CLOSES</small><strong>{stateReady ? new Date(Number(saleState.effectiveSaleCloseAtMs || saleState.saleEndsAtMs)).toLocaleString() : 'TBA'}</strong><span>{saleState?.saleClosedAtMs && BigInt(String(saleState.saleClosedAtMs)) > 0n ? 'Sale closed early at the on-chain hard cap' : (endCountdown?.reached ? 'Scheduled end time reached' : 'Time checked by the sale contract')}</span></div>
           </div>
           <div className="play-presale-note"><span>ON-CHAIN TRANSPARENCY</span><p>50% of each purchased allocation is delivered immediately. The other 50% stays in the presale contract and releases in five weekly tranches, each subject to gameplay eligibility recorded by the owner. Purchase ASE and the 8% fee remain in the presale contract until the owner manually routes funds for liquidity or operations.</p></div>
         </section>
