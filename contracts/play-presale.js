@@ -22,6 +22,10 @@
 
 const ZERO = '0x' + '0'.repeat(40);
 const ASE_UNIT = 10n ** 18n;
+const TOTAL_SUPPLY_PLAY = 100_000_000n;
+const TEAM_RESERVE_PLAY = 20_000_000n;
+const FUTURE_ACTIVITIES_RESERVE_PLAY = 15_000_000n;
+const INITIAL_LIQUIDITY_PLAY = 2_000_000n;
 const SALE_ALLOCATION_PLAY = 65_000_000n;
 const SALE_PRICE_NUMERATOR = 1n;
 const SALE_PRICE_DENOMINATOR = 200n;
@@ -117,7 +121,14 @@ function trancheAmount(lockedUnits, trancheNumber) {
     const tokenName = String(E(token).name() || '');
     const tokenSymbol = String(E(token).symbol() || '');
     assert(actualDecimals === decimals, 'configured decimals do not match token');
-    assert(actualSupply >= 100_000_000n * (10n ** decimals), 'token supply must be at least 100,000,000');
+    assert(
+      actualSupply === TOTAL_SUPPLY_PLAY * (10n ** decimals),
+      'token total supply must be exactly 100,000,000 PLAY'
+    );
+    assert(
+      TEAM_RESERVE_PLAY + FUTURE_ACTIVITIES_RESERVE_PLAY + SALE_ALLOCATION_PLAY === TOTAL_SUPPLY_PLAY,
+      'compiled token allocations do not balance to the fixed supply'
+    );
     assert(tokenName.length > 0 && tokenSymbol.length > 0, 'token metadata is unavailable');
 
     storage.set('initialized', 'true');
@@ -327,6 +338,11 @@ function trancheAmount(lockedUnits, trancheNumber) {
       tokenName: get('tokenName'),
       tokenSymbol: get('tokenSymbol'),
       tokenDecimals: get('tokenDecimals'),
+      totalSupplyPlay: TOTAL_SUPPLY_PLAY.toString(),
+      teamReservePlay: TEAM_RESERVE_PLAY.toString(),
+      initialLiquidityPlay: INITIAL_LIQUIDITY_PLAY.toString(),
+      futureActivitiesReservePlay: FUTURE_ACTIVITIES_RESERVE_PLAY.toString(),
+      presaleAllocationPlay: SALE_ALLOCATION_PLAY.toString(),
       priceAseNumerator: get('priceAseNumerator'),
       priceAseDenominator: get('priceAseDenominator'),
       purchaseFeeBps: get('purchaseFeeBps'),
