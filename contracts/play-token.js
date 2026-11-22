@@ -31,11 +31,17 @@ function readAllowance(owner, spender) {
 }
 
 ({
-  init() {
+  init(name, symbol, decimals, initialSupply) {
     assert(!storage.get('meta:name'), 'already initialized');
     const initializer = String(INITIALIZER_ADDRESS || '').toLowerCase();
     assert(/^0x[0-9a-f]{40}$/.test(initializer) && initializer !== ZERO, 'replace INITIALIZER_ADDRESS with the intended owner hex address before deployment');
     assert(String(msg.sender).toLowerCase() === initializer, 'only the configured initializer wallet may initialize PLAY');
+    assert(typeof name === 'string' && name === TOKEN_NAME, 'token name must match the fixed PLAY metadata');
+    assert(typeof symbol === 'string' && symbol === TOKEN_SYMBOL, 'token symbol must be PLAY');
+    const suppliedDecimals = BigInt(String(decimals));
+    const suppliedInitialSupply = BigInt(String(initialSupply));
+    assert(suppliedDecimals === BigInt(TOKEN_DECIMALS), 'PLAY decimals are fixed at 18');
+    assert(suppliedInitialSupply === FIXED_SUPPLY, 'PLAY initial supply is fixed at 100,000,000 tokens');
     storage.set('meta:name', TOKEN_NAME);
     storage.set('meta:owner', initializer);
     storage.set('meta:symbol', TOKEN_SYMBOL);
