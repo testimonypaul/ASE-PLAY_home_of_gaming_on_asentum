@@ -180,6 +180,8 @@ export default function PlayPresale({
   const [readStatus, setReadStatus] = useState(contractAddress ? 'loading' : 'unconfigured');
   const [readError, setReadError] = useState('');
   const [aseAmount, setAseAmount] = useState('10');
+  const [walletReadStatus, setWalletReadStatus] = useState('loading');
+  const [walletReadError, setWalletReadError] = useState('');
   const [walletSpent, setWalletSpent] = useState('0');
   const [walletPurchasedUnits, setWalletPurchasedUnits] = useState('0');
   const [walletLockedUnits, setWalletLockedUnits] = useState('0');
@@ -209,6 +211,8 @@ export default function PlayPresale({
       setReadStatus('ready');
       setReadError('');
       if (walletContractAddress) {
+        setWalletReadStatus((current) => current === 'ready' ? 'refreshing' : 'loading');
+        setWalletReadError('');
         try {
           const [spent, purchased, locked, schedule] = await Promise.all([
             contract.view('purchasedAseWeiOf', [walletContractAddress]),
@@ -220,13 +224,18 @@ export default function PlayPresale({
           setWalletPurchasedUnits(String(purchased ?? '0'));
           setWalletLockedUnits(String(locked ?? '0'));
           setWalletVestingSchedule(Array.isArray(schedule) ? schedule : []);
-        } catch {
+          setWalletReadStatus('ready');
+        } catch (walletError) {
+          setWalletReadStatus('error');
+          setWalletReadError(String(walletError?.message || walletError || 'Could not read this wallet’s presale history.'));
           setWalletSpent('0');
           setWalletPurchasedUnits('0');
           setWalletLockedUnits('0');
           setWalletVestingSchedule([]);
         }
       } else {
+        setWalletReadStatus('idle');
+        setWalletReadError('');
         setWalletSpent('0');
         setWalletPurchasedUnits('0');
         setWalletLockedUnits('0');
@@ -265,7 +274,8 @@ export default function PlayPresale({
   const estimatedGrossWei = estimatedBaseWei + estimatedFeeWei;
   const stateReady = readStatus === 'ready' && Boolean(saleState);
   const saleStatus = stateReady ? String(saleState.status || 'uninitialized') : 'uninitialized';
-  const canBuy = stateReady && saleStatus === 'active' && connected && !purchaseBusy;
+  const walletHistoryReady = walletReadStatus === 'ready' || walletReadStatus === 'refreshing';
+  const canBuy = stateReady && saleStatus === 'active' && connected && walletHistoryReady && !purchaseBusy;
   const saleInventoryLeft = stateReady
     ? (() => {
         const remaining = BigInt(String(saleState.saleAllocationTokenUnits || '0')) - BigInt(String(saleState.totalSoldTokenUnits || '0'));
@@ -356,7 +366,7 @@ export default function PlayPresale({
     const feeWei = quoteFeeWei(amountWei, saleState);
     const grossWei = amountWei + feeWei;
     const tokenUnits = quotePlayUnits(amountWei.toString(), saleState);
-    const inventory = BigInt(String(saleState.remainingTokenUnits || '0'));
+    const inventory = BigInt(String(saleState.saleAllocationTokenUnits || '0')) - BigInt(String(saleState.totalSoldTokenUnits || '0'));
 
     if (amountWei < minBuy) return setPurchaseError('Minimum base purchase: ' + formatAseWei(minBuy) + ' ASE.');
     if (amountWei > maxBuy) return setPurchaseError('Base purchase exceeds the per-transaction maximum.');
@@ -448,7 +458,7 @@ export default function PlayPresale({
           </div>
           <div className="play-presale-purchase-limits">
             <small>Minimum base purchase: {minPurchaseLabel} ASE</small>
-            {connected && stateReady && <small>Remaining wallet cap (including fees): {formatAseWei(walletRemainingWei)} ASE</small>}
+            {connected && stateReady && <small>Remaining wallet cap (including fees): {walletHistoryReady ? formatAseWei(walletRemainingWei) + ' ASE' : 'Reading wallet purchase history…'}</small>}
             {stateReady && <small>Lifetime wallet limit: {formatAseWei(saleState.walletCapAseWei)} ASE total</small>}
           </div>
           <div className="play-presale-wallet-state">
@@ -493,6 +503,8 @@ export default function PlayPresale({
               {claimTx && <a className="play-presale-tx-link" href={EXPLORER_BASE + '/tx/' + claimTx} target="_blank" rel="noreferrer">View claim transaction ↗</a>}
             </div>
           )}
+          {connected && stateReady && walletReadStatus === 'error' && <small className="play-presale-disabled-reason">Wallet history could not be loaded: {walletReadError}. Purchases are disabled until this read succeeds.</small>}
+          {connected && stateReady && !walletContractAddress && <small className="play-presale-disabled-reason">Your wallet address could not be normalized for the presale read. Reconnect before purchasing.</small>}
           {readError && <small className="play-presale-disabled-reason">Contract read error: {readError}</small>}
           {!contractAddress && <small className="play-presale-disabled-reason">The sale contract has not been deployed or configured. Purchases remain disabled.</small>}
           {stateReady && saleStatus !== 'active' && <small className="play-presale-disabled-reason">Purchases are only accepted while the on-chain sale status is active.</small>}
