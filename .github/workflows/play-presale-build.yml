@@ -34,5 +34,7 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Verify $PLAY contract economics and safety invariants
+        run: npm run test:play-presale
       - name: Build public app
         run: npm run build
