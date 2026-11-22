@@ -72,6 +72,10 @@ function get(key) {
   return value;
 }
 
+function requireOwner() {
+  assert(String(msg.sender).toLowerCase() === get('owner'), 'owner only');
+}
+
 function tokenContract() {
   return E(get('token'));
 }
@@ -207,7 +211,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
   activateSale() {
     noValue();
     requireInitialized();
-    assert(msg.sender === get('owner'), 'owner only');
+    requireOwner();
     assert(storage.get('saleActivated') !== 'true', 'sale already activated');
     assert(chain.blockTimestamp < BigInt(get('saleEndsAtMs')), 'scheduled sale window has already ended');
     assert(tokenBalance() === saleAllocationUnits(), 'fund exactly 65,000,000 PLAY into the sale contract first');
@@ -298,7 +302,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
   setGameplayEligibility(walletAddress, trancheNumber, eligible) {
     noValue();
     requireInitialized();
-    assert(msg.sender === get('owner'), 'owner only');
+    requireOwner();
     const wallet = asAddress(walletAddress, 'wallet address');
     const tranche = BigInt(String(trancheNumber));
     assert(tranche >= 1n && tranche <= 5n, 'tranche number must be 1 through 5');
@@ -471,7 +475,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
   pause() {
     noValue();
     requireInitialized();
-    assert(msg.sender === get('owner'), 'owner only');
+    requireOwner();
     assert(status() !== 'ended' && status() !== 'sold-out', 'presale has already ended');
     storage.set('paused', 'true');
     emit('PresalePaused', { owner: msg.sender });
@@ -481,7 +485,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
   resume() {
     noValue();
     requireInitialized();
-    assert(msg.sender === get('owner'), 'owner only');
+    requireOwner();
     assert(chain.blockTimestamp < BigInt(get('saleEndsAtMs')), 'presale has ended');
     assert(BigInt(get('totalRaisedAseWei')) < SALE_HARD_CAP_ASE, 'presale hard cap reached');
     assert(storage.get('saleActivated') === 'true', 'sale inventory is not activated');
@@ -495,7 +499,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
   withdrawAse(destination, amountAseWei) {
     noValue();
     requireInitialized();
-    assert(msg.sender === get('owner'), 'owner only');
+    requireOwner();
     const to = asAddress(destination, 'ASE destination');
     assert(to !== msg.contractAddress, 'destination cannot be this presale contract');
     const amount = BigInt(String(amountAseWei));
@@ -512,7 +516,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
   finalizeUnsoldTokens(liquidityRecipient) {
     noValue();
     requireInitialized();
-    assert(msg.sender === get('owner'), 'owner only');
+    requireOwner();
     assert(storage.get('unsoldFinalized') !== 'true', 'unsold inventory already finalized');
     assert(
       chain.blockTimestamp >= BigInt(get('saleEndsAtMs')) || BigInt(get('totalRaisedAseWei')) >= SALE_HARD_CAP_ASE,
