@@ -514,6 +514,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
       'presale has not ended'
     );
     const recipient = asAddress(liquidityRecipient, 'liquidity recipient');
+    assert(recipient !== msg.contractAddress && recipient !== get('token'), 'liquidity recipient cannot be the presale or PLAY token contract');
     const balance = tokenBalance();
     const reserved = lockedOutstandingUnits();
     const sold = BigInt(get('totalSoldTokenUnits'));
