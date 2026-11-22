@@ -139,13 +139,10 @@ function trancheAmount(lockedUnits, trancheNumber) {
     assert(decimals >= 0n && decimals <= 38n, 'token decimals out of range');
     assert(starts > chain.blockTimestamp, 'sale start must be in the future');
 
-    const tokenOwner = String(E(token).owner() || '').toLowerCase();
     const actualDecimals = BigInt(String(E(token).decimals()));
     const actualSupply = BigInt(String(E(token).totalSupply()));
     const tokenName = String(E(token).name() || '');
     const tokenSymbol = String(E(token).symbol() || '');
-    const supportsBurn = E(token).supportsPlayPresaleBurn();
-    assert(tokenOwner === initializer, 'PLAY token and presale must use the same initialized owner wallet');
     assert(actualDecimals === decimals, 'configured decimals do not match token');
     assert(
       actualSupply === TOTAL_SUPPLY_PLAY * (10n ** decimals),
@@ -155,14 +152,11 @@ function trancheAmount(lockedUnits, trancheNumber) {
       TEAM_RESERVE_PLAY + FUTURE_ACTIVITIES_RESERVE_PLAY + SALE_ALLOCATION_PLAY === TOTAL_SUPPLY_PLAY,
       'compiled token allocations do not balance to the fixed supply'
     );
-    assert(tokenName.length > 0 && tokenSymbol === 'PLAY', 'token metadata must identify the PLAY token');
-    assert(supportsBurn === true, 'PLAY token must expose supportsPlayPresaleBurn() and burn(amount)');
+    assert(tokenName === 'ASE-PLAY Community Token' && tokenSymbol === 'PLAY', 'AsePad Standard Token metadata must match ASE-PLAY');
 
     storage.set('initialized', 'true');
     storage.set('owner', initializer);
-    storage.set('tokenBurnSupported', 'true');
     storage.set('token', token);
-    storage.set('tokenOwner', tokenOwner);
     storage.set('tokenName', tokenName);
     storage.set('tokenSymbol', tokenSymbol);
     storage.set('tokenDecimals', decimals.toString());
@@ -192,7 +186,6 @@ function trancheAmount(lockedUnits, trancheNumber) {
     emit('PresaleInitialized', {
       owner: initializer,
       token,
-      tokenOwner,
       tokenName,
       tokenSymbol,
       tokenDecimals: decimals.toString(),
@@ -421,7 +414,6 @@ function trancheAmount(lockedUnits, trancheNumber) {
     return {
       owner: get('owner'),
       token: get('token'),
-      tokenOwner: get('tokenOwner'),
       tokenName: get('tokenName'),
       tokenSymbol: get('tokenSymbol'),
       tokenDecimals: get('tokenDecimals'),
@@ -511,9 +503,13 @@ function trancheAmount(lockedUnits, trancheNumber) {
     return amount.toString();
   },
 
-  // After close, split only the genuinely unsold inventory. Outstanding buyer
-  // vesting claims remain reserved in this contract and cannot be swept.
-  finalizeUnsoldTokens(liquidityRecipient) {
+  // After close, split only genuinely unsold inventory. Outstanding buyer
+  // vesting claims remain reserved. ARC-20 has no standard burn() method and
+  // normal transfers to 0x0 must revert, so the designated half is sent to a
+  // caller-supplied NON-ZERO dead/burn address. This makes the balance
+  // inaccessible only if that address is truly unrecoverable; totalSupply
+  // does not decrease. The other half goes to the selected liquidity wallet.
+  finalizeUnsoldTokens(deadAddress, liquidityRecipient) {
     noValue();
     requireInitialized();
     requireOwner();
@@ -522,26 +518,28 @@ function trancheAmount(lockedUnits, trancheNumber) {
       chain.blockTimestamp >= BigInt(get('saleEndsAtMs')) || BigInt(get('totalRaisedAseWei')) >= SALE_HARD_CAP_ASE,
       'presale has not ended'
     );
+    const dead = asAddress(deadAddress, 'non-zero dead/burn address');
     const recipient = asAddress(liquidityRecipient, 'liquidity recipient');
+    assert(dead !== recipient, 'dead address and liquidity recipient must be different');
+    assert(dead !== msg.contractAddress && dead !== get('token'), 'dead address cannot be the presale or PLAY token contract');
     assert(recipient !== msg.contractAddress && recipient !== get('token'), 'liquidity recipient cannot be the presale or PLAY token contract');
+    assert(dead !== String(msg.sender).toLowerCase(), 'dead address cannot be the connected owner wallet');
     const balance = tokenBalance();
     const reserved = lockedOutstandingUnits();
     const sold = BigInt(get('totalSoldTokenUnits'));
     const unsold = saleAllocationUnits() - sold;
     assert(balance >= reserved + unsold, 'PLAY balance is below unsold inventory plus outstanding buyer claims');
-    const burnAmount = unsold / 2n;
-    const liquidityAmount = unsold - burnAmount;
+    const deadAmount = unsold / 2n;
+    const liquidityAmount = unsold - deadAmount;
     const token = tokenContract();
 
-    if (burnAmount > 0n) {
-      const beforeBalance = BigInt(token.balanceOf(msg.contractAddress));
-      const beforeSupply = BigInt(token.totalSupply());
-      const ok = token.burn(burnAmount.toString());
-      const afterBalance = BigInt(token.balanceOf(msg.contractAddress));
-      const afterSupply = BigInt(token.totalSupply());
-      assert(ok === true, 'PLAY token burn extension returned failure');
-      assert(beforeBalance - afterBalance === burnAmount, 'PLAY burn did not reduce the presale escrow balance by the exact amount');
-      assert(beforeSupply - afterSupply === burnAmount, 'PLAY burn did not reduce total supply by the exact amount');
+    if (deadAmount > 0n) {
+      const before = BigInt(token.balanceOf(msg.contractAddress));
+      const deadBefore = BigInt(token.balanceOf(dead));
+      const ok = token.transfer(dead, deadAmount.toString());
+      const after = BigInt(token.balanceOf(msg.contractAddress));
+      const deadAfter = BigInt(token.balanceOf(dead));
+      assert(ok === true && before - after === deadAmount && deadAfter - deadBefore === deadAmount, 'transfer to the selected dead address failed');
     }
     if (liquidityAmount > 0n) {
       const before = BigInt(token.balanceOf(msg.contractAddress));
@@ -555,12 +553,14 @@ function trancheAmount(lockedUnits, trancheNumber) {
     emit('UnsoldTokensFinalized', {
       owner: msg.sender,
       unsoldTokenUnits: unsold.toString(),
-      burnedWithTokenBurnExtension: burnAmount.toString(),
+      sentToDeadAddress: deadAmount.toString(),
+      deadAddress: dead,
       sentToLiquidityRecipient: liquidityAmount.toString(),
       liquidityRecipient: recipient,
       lockedBuyerClaimsReserved: reserved.toString(),
+      totalSupplyReduced: false,
     });
-    return { unsold: unsold.toString(), burn: burnAmount.toString(), liquidity: liquidityAmount.toString() };
+    return { unsold: unsold.toString(), sentToDeadAddress: deadAmount.toString(), deadAddress: dead, liquidity: liquidityAmount.toString() };
   },
 
   saleStatus() {
