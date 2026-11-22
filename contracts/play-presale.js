@@ -267,6 +267,13 @@ function trancheAmount(lockedUnits, trancheNumber) {
     storage.set('totalLockedAllocatedTokenUnits', (BigInt(get('totalLockedAllocatedTokenUnits')) + locked).toString());
     storage.set('buyerTokenUnits:' + buyer, (BigInt(storage.get('buyerTokenUnits:' + buyer) || '0') + tokenAmount).toString());
     storage.set('buyerLockedUnits:' + buyer, (BigInt(storage.get('buyerLockedUnits:' + buyer) || '0') + locked).toString());
+    // Accrue each purchase's own five tranches. This keeps earlier claims correct
+    // even when the same wallet makes later purchases after claiming one or more weeks.
+    for (let week = 1n; week <= 5n; week += 1n) {
+      const trancheKey = 'buyerTrancheUnits:' + buyer + ':' + week.toString();
+      const previous = BigInt(storage.get(trancheKey) || '0');
+      storage.set(trancheKey, (previous + trancheAmount(locked, Number(week))).toString());
+    }
 
     emit('Purchased', {
       buyer,
@@ -314,7 +321,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
       const eligible = storage.get('eligible:' + wallet + ':' + week.toString()) === 'true';
       const unlockedAt = ends + (week * WEEK_MS);
       if (!alreadyClaimed && eligible && chain.blockTimestamp >= unlockedAt) {
-        amount += trancheAmount(locked, Number(week));
+        amount += BigInt(storage.get('buyerTrancheUnits:' + wallet + ':' + week.toString()) || '0');
         claimedMask |= mask;
       }
     }
@@ -390,7 +397,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
       const unlockAt = closeAt + (week * WEEK_MS);
       result.push({
         trancheNumber: week.toString(),
-        amountTokenUnits: trancheAmount(allocated, Number(week)).toString(),
+        amountTokenUnits: (BigInt(storage.get('buyerTrancheUnits:' + wallet + ':' + week.toString()) || '0')).toString(),
         unlockAtMs: unlockAt.toString(),
         eligible,
         claimed,
