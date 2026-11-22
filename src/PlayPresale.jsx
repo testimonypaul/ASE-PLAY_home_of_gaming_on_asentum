@@ -406,16 +406,18 @@ export default function PlayPresale({
           <h1>The next chapter<br /><span>has a token.</span></h1>
           <p>$PLAY is a proposed community utility token for ASE-PLAY games, NFT experiences and future programmes on Asentum. It is separate from ASE, the network's native asset.</p>
         </div>
-        <div className="play-presale-head-status"><span className="play-presale-status-dot" /> {statusText(stateReady ? saleStatus : (readStatus === 'error' ? 'read-error' : 'uninitialized'))}</div>
+        <div className="play-presale-head-status"><span className={'play-presale-status-dot ' + (stateReady && saleStatus === 'active' ? 'is-active' : saleStatus === 'paused' ? 'is-paused' : readStatus === 'error' ? 'is-error' : '')} /> {statusText(stateReady ? saleStatus : (readStatus === 'error' ? 'read-error' : 'uninitialized'))}</div>
       </header>
 
       <section className="play-presale-countdown-panel" aria-label="Presale countdown">
         <div>
-          <small>{countdown ? (countdown.reached ? 'SCHEDULED START' : 'COUNTDOWN TO PRESALE') : 'PRESALE SCHEDULE'}</small>
-          <strong>{countdown ? (countdown.reached ? 'Awaiting on-chain sale state' : 'The launch window') : 'Date & time TBA'}</strong>
-          <span>The smart contract controls the actual opening and closing time.</span>
+          <small>{stateReady ? 'ON-CHAIN SALE STATUS' : (countdown ? (countdown.reached ? 'SCHEDULED START' : 'COUNTDOWN TO PRESALE') : 'PRESALE SCHEDULE')}</small>
+          <strong>{stateReady && saleStatus === 'active' ? 'The $PLAY presale is live' : stateReady && saleStatus === 'paused' ? 'Purchases are temporarily paused' : stateReady && saleStatus === 'sold-out' ? 'The presale allocation is sold out' : stateReady && saleStatus === 'ended' ? 'The presale has closed' : stateReady && saleStatus === 'awaiting-inventory' ? 'Sale is waiting for owner activation' : (countdown ? (countdown.reached ? 'Scheduled start reached' : 'The launch window') : 'Date & time TBA')}</strong>
+          <span>{stateReady && saleStatus === 'active' ? 'Purchases are accepted only while the contract reports the sale as active.' : 'The smart contract controls the actual opening, pause and closing time.'}</span>
         </div>
-        <TimeDigits countdown={countdown} />
+        {stateReady && saleStatus !== 'upcoming' ? (
+          <div className={'play-presale-live-state ' + (saleStatus === 'active' ? 'is-active' : saleStatus === 'paused' ? 'is-paused' : '')}>{saleStatus === 'active' ? 'PRESALE LIVE' : statusText(saleStatus)}</div>
+        ) : <TimeDigits countdown={countdown} />}
       </section>
 
       <div className="play-presale-metrics">
