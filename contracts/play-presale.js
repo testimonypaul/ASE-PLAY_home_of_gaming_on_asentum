@@ -13,8 +13,9 @@
 //   50% delivered at purchase; 50% held in this contract.
 //   Locked half releases as 5 weekly 20%-of-locked-half tranches.
 //   Each weekly tranche also needs owner-recorded gameplay eligibility.
-//   Unsold presale inventory at finalization: 50% sent to zero address,
-//   50% sent to the owner-selected liquidity recipient.
+//   Unsold presale inventory at finalization: 50% burned using the PLAY
+//   token burn extension, 50% sent to the owner-selected liquidity recipient.
+//   Buyer vesting liabilities remain reserved and extra stray tokens are untouched.
 //
 // Team reserve (20M) and future activities reserve (15M) are separate token
 // allocations. The latter is locked using AseLock v2 from market launch.
