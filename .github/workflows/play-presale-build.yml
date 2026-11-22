@@ -14,6 +14,7 @@ on:
       - "src/PlayPresale.css"
       - "package.json"
       - "package-lock.json"
+      - "scripts/test-play-presale-economics.mjs"
       - ".github/workflows/play-presale-build.yml"
   workflow_dispatch:
 
