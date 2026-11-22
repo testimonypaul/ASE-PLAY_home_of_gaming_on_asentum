@@ -1,0 +1,38 @@
+name: PLAY presale preview build
+
+on:
+  push:
+    branches:
+      - review/play-token-presale
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "contracts/play-token.js"
+      - "contracts/play-presale.js"
+      - "src/PlayPresale.jsx"
+      - "src/PlayPresale.css"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/play-presale-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build public presale preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout preview branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build public app
+        run: npm run build
