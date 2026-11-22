@@ -135,11 +135,13 @@ function trancheAmount(lockedUnits, trancheNumber) {
     assert(decimals >= 0n && decimals <= 38n, 'token decimals out of range');
     assert(starts > chain.blockTimestamp, 'sale start must be in the future');
 
+    const tokenOwner = String(E(token).owner() || '').toLowerCase();
     const actualDecimals = BigInt(String(E(token).decimals()));
     const actualSupply = BigInt(String(E(token).totalSupply()));
     const tokenName = String(E(token).name() || '');
     const tokenSymbol = String(E(token).symbol() || '');
     const supportsBurn = E(token).supportsPlayPresaleBurn();
+    assert(tokenOwner === initializer, 'PLAY token and presale must use the same initialized owner wallet');
     assert(actualDecimals === decimals, 'configured decimals do not match token');
     assert(
       actualSupply === TOTAL_SUPPLY_PLAY * (10n ** decimals),
@@ -156,6 +158,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
     storage.set('owner', initializer);
     storage.set('tokenBurnSupported', 'true');
     storage.set('token', token);
+    storage.set('tokenOwner', tokenOwner);
     storage.set('tokenName', tokenName);
     storage.set('tokenSymbol', tokenSymbol);
     storage.set('tokenDecimals', decimals.toString());
@@ -185,6 +188,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
     emit('PresaleInitialized', {
       owner: initializer,
       token,
+      tokenOwner,
       tokenName,
       tokenSymbol,
       tokenDecimals: decimals.toString(),
@@ -413,6 +417,7 @@ function trancheAmount(lockedUnits, trancheNumber) {
     return {
       owner: get('owner'),
       token: get('token'),
+      tokenOwner: get('tokenOwner'),
       tokenName: get('tokenName'),
       tokenSymbol: get('tokenSymbol'),
       tokenDecimals: get('tokenDecimals'),
