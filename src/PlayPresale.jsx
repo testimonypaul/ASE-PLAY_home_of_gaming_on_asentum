@@ -158,6 +158,7 @@ function statusText(status) {
     paused: 'PAUSED',
     ended: 'SALE ENDED',
     'sold-out': 'SOLD OUT',
+    'read-error': 'NETWORK ERROR',
     'awaiting-inventory': 'AWAITING INVENTORY',
     uninitialized: 'NOT INITIALIZED',
   })[String(status || '')] || 'AWAITING SETUP';
@@ -180,7 +181,9 @@ export default function PlayPresale({
   const [readError, setReadError] = useState('');
   const [aseAmount, setAseAmount] = useState('10');
   const [walletSpent, setWalletSpent] = useState('0');
+  const [walletPurchasedUnits, setWalletPurchasedUnits] = useState('0');
   const [walletLockedUnits, setWalletLockedUnits] = useState('0');
+  const [walletVestingSchedule, setWalletVestingSchedule] = useState([]);
   const [claimBusy, setClaimBusy] = useState(false);
   const [claimMessage, setClaimMessage] = useState('');
   const [claimError, setClaimError] = useState('');
@@ -207,19 +210,27 @@ export default function PlayPresale({
       setReadError('');
       if (walletContractAddress) {
         try {
-          const [spent, locked] = await Promise.all([
+          const [spent, purchased, locked, schedule] = await Promise.all([
             contract.view('purchasedAseWeiOf', [walletContractAddress]),
+            contract.view('purchasedTokenUnitsOf', [walletContractAddress]),
             contract.view('lockedOutstandingTokenUnitsOf', [walletContractAddress]),
+            contract.view('getVestingSchedule', [walletContractAddress]),
           ]);
           setWalletSpent(String(spent ?? '0'));
+          setWalletPurchasedUnits(String(purchased ?? '0'));
           setWalletLockedUnits(String(locked ?? '0'));
+          setWalletVestingSchedule(Array.isArray(schedule) ? schedule : []);
         } catch {
           setWalletSpent('0');
+          setWalletPurchasedUnits('0');
           setWalletLockedUnits('0');
+          setWalletVestingSchedule([]);
         }
       } else {
         setWalletSpent('0');
+        setWalletPurchasedUnits('0');
         setWalletLockedUnits('0');
+        setWalletVestingSchedule([]);
       }
       return next;
     } catch (error) {
@@ -237,7 +248,7 @@ export default function PlayPresale({
   }, [loadSaleState, contractAddress]);
 
   const saleStart = saleState?.saleStartsAtMs || PRESALE_START;
-  const saleEnd = saleState?.saleEndsAtMs || PRESALE_END;
+  const saleEnd = saleState?.effectiveSaleCloseAtMs || saleState?.saleEndsAtMs || PRESALE_END;
   const countdown = useMemo(() => countdownTo(saleStart, now), [saleStart, now]);
   const endCountdown = useMemo(() => countdownTo(saleEnd, now), [saleEnd, now]);
   const tokenDecimals = Number(saleState?.tokenDecimals ?? 18);
@@ -418,7 +429,8 @@ export default function PlayPresale({
           <h2>Get $PLAY</h2>
           <p>Enter the amount you want to spend on $PLAY. The 8% fee is added on top and included in your 50,000 ASE lifetime wallet cap.</p>
           <label htmlFor="play-presale-ase">BASE PURCHASE AMOUNT</label>
-          <div className="play-presale-amount-input"><input id="play-presale-ase" type="number" min="0" step="0.000000000000000001" inputMode="decimal" value={aseAmount} onChange={(event) => setAseAmount(event.target.value)} /><strong>ASE</strong></div>
+          <small id="play-presale-amount-help" className="play-presale-input-help">Enter the ASE amount before the 8% fee. Up to 18 decimal places.</small>
+          <div className="play-presale-amount-input"><input id="play-presale-ase" type="text" inputMode="decimal" autoComplete="off" spellCheck="false" maxLength={39} value={aseAmount} onChange={(event) => setAseAmount(event.target.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'))} aria-describedby="play-presale-amount-help" /><strong>ASE</strong></div>
           <div className="play-presale-estimate"><span>Estimated total $PLAY allocation</span><strong>{estimatedTokens}</strong></div>
           <div className="play-presale-fee-breakdown">
             <div><span>Base purchase</span><b>{formatAseWei(estimatedBaseWei)} ASE</b></div>
@@ -448,10 +460,26 @@ export default function PlayPresale({
           {connected && stateReady && (
             <div className="play-presale-claim-panel">
               <div><span>YOUR REMAINING LOCKED $PLAY</span><strong>{formatUnits(walletLockedUnits, tokenDecimals, 6)} PLAY</strong></div>
+              <div className="play-presale-wallet-summary">
+                <div><small>TOTAL ALLOCATION</small><b>{formatUnits(walletPurchasedUnits, tokenDecimals, 6)} PLAY</b></div>
+                <div><small>LIFETIME GROSS PAID</small><b>{formatAseWei(walletSpent)} ASE</b></div>
+              </div>
               <p>Claim any weekly tranches that have both matured and been approved for gameplay eligibility. Unapproved or future weeks stay locked.</p>
               <button type="button" className="play-presale-claim-button" disabled={claimBusy || BigInt(String(walletLockedUnits || '0')) <= 0n} onClick={handleClaimVested}>
                 {claimBusy ? 'CLAIMING…' : 'CLAIM ELIGIBLE WEEKLY $PLAY'}
               </button>
+              {BigInt(String(walletPurchasedUnits || '0')) > 0n && (
+                <div className="play-presale-vesting-schedule">
+                  <div className="play-presale-vesting-title"><b>YOUR FIVE WEEKLY RELEASES</b><span>10% of your total allocation each week</span></div>
+                  {walletVestingSchedule.map((item) => {
+                    const label = item.claimed ? 'CLAIMED' : item.claimable ? 'READY TO CLAIM' : item.eligible ? 'APPROVED · LOCKED' : 'AWAITING GAMEPLAY APPROVAL';
+                    return <div className="play-presale-vesting-row" key={item.trancheNumber}>
+                      <div><b>WEEK {item.trancheNumber}</b><span>{formatUnits(item.amountTokenUnits, tokenDecimals, 6)} PLAY</span></div>
+                      <div><small>{new Date(Number(item.unlockAtMs)).toLocaleDateString()}</small><em className={item.claimable ? 'is-ready' : item.claimed ? 'is-claimed' : ''}>{label}</em></div>
+                    </div>;
+                  })}
+                </div>
+              )}
               {claimMessage && <div className="play-presale-purchase-message is-success">{claimMessage}</div>}
               {claimError && <div className="play-presale-purchase-message is-error">{claimError}</div>}
               {claimTx && <a className="play-presale-tx-link" href={EXPLORER_BASE + '/tx/' + claimTx} target="_blank" rel="noreferrer">View claim transaction ↗</a>}
