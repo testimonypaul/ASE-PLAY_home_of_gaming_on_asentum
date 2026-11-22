@@ -1,17 +1,37 @@
-// ASE-PLAY $PLAY Presale — Asentum JavaScript contract
-// Testnet-first. Validate and simulate this source on the Asentum VM before deployment.
+// ASE-PLAY $PLAY fixed-price presale — Asentum JavaScript VM
+// TESTNET FIRST. The public tokenomics are compiled into this contract.
+// Native ASE proceeds and purchase fees stay in this contract until the owner
+// manually moves them with withdrawAse(). No automatic treasury/LP routing.
 //
-// Buyers attach native ASE to buy(). The contract transfers the matching $PLAY
-// from its own ARC-20 inventory to the buyer and forwards ASE to the treasury
-// in the SAME atomic transaction. If either transfer fails, the entire call reverts.
+// Fixed economics:
+//   Supply 100M PLAY; presale allocation 65M PLAY.
+//   Price: 0.005 ASE / PLAY (1 ASE buys 200 PLAY).
+//   Purchase fee: 8% ON TOP of the buyer's base purchase amount.
+//   Minimum base purchase: 5 ASE.
+//   Per-wallet total outlay cap: 50,000 ASE INCLUDING the 8% fee.
+//   Sale length: exactly 7 days; base-proceeds hard cap: 325,000 ASE.
+//   50% delivered at purchase; 50% held in this contract.
+//   Locked half releases as 5 weekly 20%-of-locked-half tranches.
+//   Each weekly tranche also needs owner-recorded gameplay eligibility.
+//   Unsold presale inventory at finalization: 50% sent to zero address,
+//   50% sent to the owner-selected liquidity recipient.
 //
-// Price is expressed as a rational number of whole ASE per whole PLAY:
-//   1 PLAY = priceAseNumerator / priceAseDenominator ASE
-// All payment limits are supplied in ASE wei (18 decimals). Sale times are Unix
-// milliseconds, matching chain.blockTimestamp. Token amounts use token decimals.
+// Team reserve (20M) and future activities reserve (15M) are separate token
+// allocations. The latter is locked using AseLock v2 from market launch.
+// The 2M initial liquidity allocation comes from the 20M team reserve.
 
 const ZERO = '0x' + '0'.repeat(40);
 const ASE_UNIT = 10n ** 18n;
+const SALE_ALLOCATION_PLAY = 65_000_000n;
+const SALE_PRICE_NUMERATOR = 1n;
+const SALE_PRICE_DENOMINATOR = 200n;
+const PURCHASE_FEE_BPS = 800n;
+const MIN_BASE_PURCHASE_ASE = 5n * ASE_UNIT;
+const MAX_BASE_PURCHASE_ASE = 50_000n * ASE_UNIT;
+const WALLET_GROSS_CAP_ASE = 50_000n * ASE_UNIT;
+const SALE_HARD_CAP_ASE = 325_000n * ASE_UNIT;
+const SALE_DURATION_MS = 7n * 24n * 60n * 60n * 1000n;
+const WEEK_MS = 7n * 24n * 60n * 60n * 1000n;
 
 function requireInitialized() {
   assert(storage.get('initialized') === 'true', 'presale is not initialized');
@@ -37,86 +57,68 @@ function tokenContract() {
   return E(get('token'));
 }
 
-function tokenBalance() {
-  return BigInt(tokenContract().balanceOf(msg.contractAddress));
-}
-
 function tokenUnit() {
   return 10n ** BigInt(get('tokenDecimals'));
 }
 
-function priceNumerator() {
-  return BigInt(get('priceAseNumerator'));
+function tokenBalance() {
+  return BigInt(tokenContract().balanceOf(msg.contractAddress));
 }
 
-function priceDenominator() {
-  return BigInt(get('priceAseDenominator'));
+function saleAllocationUnits() {
+  return SALE_ALLOCATION_PLAY * tokenUnit();
 }
 
-function quoteTokenUnits(aseWei) {
-  // Floor to the token's smallest unit. The frontend displays this same quote.
-  return (aseWei * priceDenominator() * tokenUnit()) / (priceNumerator() * ASE_UNIT);
+function quoteTokenUnits(baseAseWei) {
+  return (baseAseWei * SALE_PRICE_DENOMINATOR * tokenUnit()) / (SALE_PRICE_NUMERATOR * ASE_UNIT);
+}
+
+function purchaseFeeWei(baseAseWei) {
+  // Round up by one wei where required, never undercharge the published 8%.
+  return (baseAseWei * PURCHASE_FEE_BPS + 9_999n) / 10_000n;
+}
+
+function lockedOutstandingUnits() {
+  const allocated = BigInt(storage.get('totalLockedAllocatedTokenUnits') || '0');
+  const claimed = BigInt(storage.get('totalVestedClaimedTokenUnits') || '0');
+  return allocated - claimed;
 }
 
 function status() {
   if (storage.get('initialized') !== 'true') return 'uninitialized';
   if (storage.get('paused') === 'true') return 'paused';
+  if (storage.get('saleActivated') !== 'true') return 'awaiting-inventory';
   if (chain.blockTimestamp < BigInt(get('saleStartsAtMs'))) return 'upcoming';
-  if (BigInt(get('totalRaisedAseWei')) >= BigInt(get('hardCapAseWei'))) return 'sold-out';
+  if (BigInt(get('totalRaisedAseWei')) >= SALE_HARD_CAP_ASE) return 'sold-out';
   if (chain.blockTimestamp >= BigInt(get('saleEndsAtMs'))) return 'ended';
-  if (tokenBalance() === 0n) {
-    return BigInt(storage.get('totalSoldTokenUnits') || '0') > 0n ? 'sold-out' : 'awaiting-inventory';
-  }
   return 'active';
 }
 
+function trancheAmount(lockedUnits, trancheNumber) {
+  const base = lockedUnits / 5n;
+  if (trancheNumber < 5) return base;
+  return lockedUnits - (base * 4n);
+}
+
 ({
-  init(
-    tokenAddress,
-    treasuryAddress,
-    tokenDecimals,
-    priceAseNumerator,
-    priceAseDenominator,
-    saleStartsAtMs,
-    saleEndsAtMs,
-    minPurchaseAseWei,
-    maxPurchaseAseWei,
-    walletCapAseWei,
-    hardCapAseWei
-  ) {
+  init(tokenAddress, tokenDecimals, saleStartsAtMs) {
     noValue();
     assert(!storage.has('initialized'), 'already initialized');
 
     const token = asAddress(tokenAddress, 'token address');
-    const treasury = asAddress(treasuryAddress, 'treasury address');
     assert(token !== msg.contractAddress, 'token contract cannot be the presale contract');
-    assert(treasury !== msg.contractAddress, 'treasury cannot be the presale contract');
     const decimals = BigInt(String(tokenDecimals));
-    const numerator = BigInt(String(priceAseNumerator));
-    const denominator = BigInt(String(priceAseDenominator));
     const starts = BigInt(String(saleStartsAtMs));
-    const ends = BigInt(String(saleEndsAtMs));
-    const minBuy = BigInt(String(minPurchaseAseWei));
-    const maxBuy = BigInt(String(maxPurchaseAseWei));
-    const walletCap = BigInt(String(walletCapAseWei));
-    const hardCap = BigInt(String(hardCapAseWei));
-
     assert(decimals >= 0n && decimals <= 38n, 'token decimals out of range');
-    assert(numerator > 0n && denominator > 0n, 'price ratio must be positive');
     assert(starts > chain.blockTimestamp, 'sale start must be in the future');
-    assert(ends > starts, 'sale end must be after sale start');
-    assert(minBuy > 0n && maxBuy >= minBuy, 'invalid per-transaction purchase limits');
-    assert(walletCap >= maxBuy, 'wallet cap must be at least the max transaction');
-    assert(hardCap >= minBuy, 'hard cap must be at least the minimum purchase');
 
-    // Verify the selected token implements the required ARC-20 read surface now.
+    const actualDecimals = BigInt(String(E(token).decimals()));
+    const actualSupply = BigInt(String(E(token).totalSupply()));
     const tokenName = String(E(token).name() || '');
     const tokenSymbol = String(E(token).symbol() || '');
-    const actualDecimals = BigInt(String(E(token).decimals()));
-    const totalSupply = BigInt(String(E(token).totalSupply()));
+    assert(actualDecimals === decimals, 'configured decimals do not match token');
+    assert(actualSupply >= 100_000_000n * (10n ** decimals), 'token supply must be at least 100,000,000');
     assert(tokenName.length > 0 && tokenSymbol.length > 0, 'token metadata is unavailable');
-    assert(actualDecimals === decimals, 'configured token decimals do not match token contract');
-    assert(totalSupply > 0n, 'token total supply must be greater than zero');
 
     storage.set('initialized', 'true');
     storage.set('owner', msg.sender);
@@ -124,18 +126,27 @@ function status() {
     storage.set('tokenName', tokenName);
     storage.set('tokenSymbol', tokenSymbol);
     storage.set('tokenDecimals', decimals.toString());
-    storage.set('treasury', treasury);
-    storage.set('priceAseNumerator', numerator.toString());
-    storage.set('priceAseDenominator', denominator.toString());
     storage.set('saleStartsAtMs', starts.toString());
-    storage.set('saleEndsAtMs', ends.toString());
-    storage.set('minPurchaseAseWei', minBuy.toString());
-    storage.set('maxPurchaseAseWei', maxBuy.toString());
-    storage.set('walletCapAseWei', walletCap.toString());
-    storage.set('hardCapAseWei', hardCap.toString());
+    storage.set('saleEndsAtMs', (starts + SALE_DURATION_MS).toString());
+    storage.set('minPurchaseAseWei', MIN_BASE_PURCHASE_ASE.toString());
+    storage.set('maxPurchaseAseWei', MAX_BASE_PURCHASE_ASE.toString());
+    storage.set('walletCapAseWei', WALLET_GROSS_CAP_ASE.toString());
+    storage.set('hardCapAseWei', SALE_HARD_CAP_ASE.toString());
+    storage.set('priceAseNumerator', SALE_PRICE_NUMERATOR.toString());
+    storage.set('priceAseDenominator', SALE_PRICE_DENOMINATOR.toString());
+    storage.set('purchaseFeeBps', PURCHASE_FEE_BPS.toString());
+    storage.set('saleAllocationTokenUnits', saleAllocationUnits().toString());
     storage.set('totalRaisedAseWei', '0');
+    storage.set('totalFeesCollectedAseWei', '0');
+    storage.set('totalGrossCollectedAseWei', '0');
+    storage.set('totalAseWithdrawnWei', '0');
     storage.set('totalSoldTokenUnits', '0');
+    storage.set('totalImmediateDeliveredTokenUnits', '0');
+    storage.set('totalLockedAllocatedTokenUnits', '0');
+    storage.set('totalVestedClaimedTokenUnits', '0');
+    storage.set('saleActivated', 'false');
     storage.set('paused', 'false');
+    storage.set('unsoldFinalized', 'false');
 
     emit('PresaleInitialized', {
       owner: msg.sender,
@@ -143,76 +154,168 @@ function status() {
       tokenName,
       tokenSymbol,
       tokenDecimals: decimals.toString(),
-      treasury,
-      priceAseNumerator: numerator.toString(),
-      priceAseDenominator: denominator.toString(),
+      priceAseNumerator: SALE_PRICE_NUMERATOR.toString(),
+      priceAseDenominator: SALE_PRICE_DENOMINATOR.toString(),
+      purchaseFeeBps: PURCHASE_FEE_BPS.toString(),
       saleStartsAtMs: starts.toString(),
-      saleEndsAtMs: ends.toString(),
-      minPurchaseAseWei: minBuy.toString(),
-      maxPurchaseAseWei: maxBuy.toString(),
-      walletCapAseWei: walletCap.toString(),
-      hardCapAseWei: hardCap.toString(),
+      saleEndsAtMs: (starts + SALE_DURATION_MS).toString(),
+      saleAllocationTokenUnits: saleAllocationUnits().toString(),
+      walletGrossCapAseWei: WALLET_GROSS_CAP_ASE.toString(),
+      hardCapAseWei: SALE_HARD_CAP_ASE.toString(),
     });
     return true;
   },
 
-  // Purchase with native ASE. msg.value is forwarded to the treasury only after
-  // the token delivery succeeds. The chain rolls back both transfers on failure.
-  buy() {
+  activateSale() {
+    noValue();
     requireInitialized();
-    const paid = BigInt(msg.value || '0');
-    assert(paid > 0n, 'send ASE with the purchase');
+    assert(msg.sender === get('owner'), 'owner only');
+    assert(storage.get('saleActivated') !== 'true', 'sale already activated');
+    assert(chain.blockTimestamp < BigInt(get('saleStartsAtMs')), 'sale start time has passed');
+    assert(tokenBalance() >= saleAllocationUnits(), 'fund the full 65,000,000 PLAY sale allocation first');
+    storage.set('saleActivated', 'true');
+    emit('PresaleActivated', { owner: msg.sender, tokenInventory: tokenBalance().toString() });
+    return true;
+  },
+
+  // basePurchaseAseWei is the amount the buyer wants to spend on PLAY.
+  // The 8% fee is added on top and must be attached in msg.value.
+  buy(basePurchaseAseWei) {
+    requireInitialized();
+    const base = BigInt(String(basePurchaseAseWei));
+    const fee = purchaseFeeWei(base);
+    const gross = base + fee;
+    assert(BigInt(msg.value || '0') === gross, 'attached ASE must equal purchase amount plus the 8% fee');
     assert(status() === 'active', 'presale is not open');
+    assert(base >= MIN_BASE_PURCHASE_ASE, 'minimum base purchase is 5 ASE');
+    assert(base <= MAX_BASE_PURCHASE_ASE, 'base purchase exceeds the per-transaction maximum');
 
-    const minBuy = BigInt(get('minPurchaseAseWei'));
-    const maxBuy = BigInt(get('maxPurchaseAseWei'));
-    const walletCap = BigInt(get('walletCapAseWei'));
-    const hardCap = BigInt(get('hardCapAseWei'));
+    const buyer = asAddress(msg.sender, 'buyer wallet');
+    const buyerPaidKey = 'buyerAseWei:' + buyer;
+    const buyerBaseKey = 'buyerBaseAseWei:' + buyer;
+    const buyerPaid = BigInt(storage.get(buyerPaidKey) || '0');
+    const buyerBase = BigInt(storage.get(buyerBaseKey) || '0');
+    assert(buyerPaid + gross <= WALLET_GROSS_CAP_ASE, 'wallet cap is 50,000 ASE including fees');
+
     const raised = BigInt(get('totalRaisedAseWei'));
-    const buyerKey = 'buyerAseWei:' + msg.sender;
-    const buyerPaid = BigInt(storage.get(buyerKey) || '0');
+    assert(raised + base <= SALE_HARD_CAP_ASE, 'purchase exceeds the remaining presale hard cap');
 
-    assert(paid >= minBuy, 'purchase is below the minimum');
-    assert(paid <= maxBuy, 'purchase exceeds the per-transaction maximum');
-    assert(buyerPaid + paid <= walletCap, 'purchase exceeds this wallet cap');
-    assert(raised + paid <= hardCap, 'purchase exceeds the presale hard cap');
-
-    const tokenAmount = quoteTokenUnits(paid);
+    const tokenAmount = quoteTokenUnits(base);
+    const immediate = tokenAmount / 2n;
+    const locked = tokenAmount - immediate;
+    const sold = BigInt(get('totalSoldTokenUnits'));
     assert(tokenAmount > 0n, 'purchase is too small to receive a token unit');
+    assert(sold + tokenAmount <= saleAllocationUnits(), 'purchase exceeds the 65,000,000 PLAY presale allocation');
+
     const token = tokenContract();
-    const saleBalanceBefore = BigInt(token.balanceOf(msg.contractAddress));
-    const buyerBalanceBefore = BigInt(token.balanceOf(msg.sender));
-    assert(saleBalanceBefore >= tokenAmount, 'not enough $PLAY inventory for this purchase');
+    const beforeSale = BigInt(token.balanceOf(msg.contractAddress));
+    const beforeBuyer = BigInt(token.balanceOf(buyer));
+    assert(beforeSale >= lockedOutstandingUnits() + immediate, 'not enough PLAY inventory to cover delivery and locked claims');
+    const ok = token.transfer(buyer, immediate.toString());
+    assert(ok === true, 'immediate PLAY transfer failed');
+    const afterSale = BigInt(token.balanceOf(msg.contractAddress));
+    const afterBuyer = BigInt(token.balanceOf(buyer));
+    assert(beforeSale - afterSale === immediate && afterBuyer - beforeBuyer === immediate, 'token must deliver the exact immediate amount');
 
-    const delivered = token.transfer(msg.sender, tokenAmount.toString());
-    assert(delivered === true, 'token transfer failed');
-    const saleBalanceAfter = BigInt(token.balanceOf(msg.contractAddress));
-    const buyerBalanceAfter = BigInt(token.balanceOf(msg.sender));
-    assert(
-      saleBalanceBefore - saleBalanceAfter === tokenAmount &&
-      buyerBalanceAfter - buyerBalanceBefore === tokenAmount,
-      'token must deliver the exact quoted amount without transfer tax'
-    );
-
-    // ASE forwarding is part of the same atomic transaction as token delivery.
-    transfer(get('treasury'), paid);
-
-    const nextRaised = raised + paid;
-    const nextSold = BigInt(get('totalSoldTokenUnits')) + tokenAmount;
+    const nextRaised = raised + base;
+    const nextFees = BigInt(get('totalFeesCollectedAseWei')) + fee;
+    const nextGross = BigInt(get('totalGrossCollectedAseWei')) + gross;
     storage.set('totalRaisedAseWei', nextRaised.toString());
-    storage.set('totalSoldTokenUnits', nextSold.toString());
-    storage.set(buyerKey, (buyerPaid + paid).toString());
-    const buyerTokenKey = 'buyerTokenUnits:' + msg.sender;
-    storage.set(buyerTokenKey, (BigInt(storage.get(buyerTokenKey) || '0') + tokenAmount).toString());
+    storage.set('totalFeesCollectedAseWei', nextFees.toString());
+    storage.set('totalGrossCollectedAseWei', nextGross.toString());
+    storage.set(buyerPaidKey, (buyerPaid + gross).toString());
+    storage.set(buyerBaseKey, (buyerBase + base).toString());
+    storage.set('totalSoldTokenUnits', (sold + tokenAmount).toString());
+    storage.set('totalImmediateDeliveredTokenUnits', (BigInt(get('totalImmediateDeliveredTokenUnits')) + immediate).toString());
+    storage.set('totalLockedAllocatedTokenUnits', (BigInt(get('totalLockedAllocatedTokenUnits')) + locked).toString());
+    storage.set('buyerTokenUnits:' + buyer, (BigInt(storage.get('buyerTokenUnits:' + buyer) || '0') + tokenAmount).toString());
+    storage.set('buyerLockedUnits:' + buyer, (BigInt(storage.get('buyerLockedUnits:' + buyer) || '0') + locked).toString());
 
     emit('Purchased', {
-      buyer: msg.sender,
-      asePaidWei: paid.toString(),
-      tokenAmount: tokenAmount.toString(),
+      buyer,
+      basePurchaseAseWei: base.toString(),
+      feeAseWei: fee.toString(),
+      grossPaidAseWei: gross.toString(),
+      totalTokenAllocation: tokenAmount.toString(),
+      deliveredImmediately: immediate.toString(),
+      lockedForGameplayClaims: locked.toString(),
       totalRaisedAseWei: nextRaised.toString(),
-      totalSoldTokenUnits: nextSold.toString(),
+      totalFeesCollectedAseWei: nextFees.toString(),
     });
-    return tokenAmount.toString();
+    return { totalTokenUnits: tokenAmount.toString(), deliveredNow: immediate.toString(), locked: locked.toString(), feeAseWei: fee.toString(), grossPaidAseWei: gross.toString() };
+  },
+
+  // The owner marks each buyer's weekly gameplay qualification after verification.
+  // This does not bypass the tranche's on-chain weekly time gate.
+  setGameplayEligibility(walletAddress, trancheNumber, eligible) {
+    noValue();
+    requireInitialized();
+    assert(msg.sender === get('owner'), 'owner only');
+    const wallet = asAddress(walletAddress, 'wallet address');
+    const tranche = BigInt(String(trancheNumber));
+    assert(tranche >= 1n && tranche <= 5n, 'tranche number must be 1 through 5');
+    assert(BigInt(storage.get('buyerLockedUnits:' + wallet) || '0') > 0n, 'wallet has no locked PLAY allocation');
+    assert(typeof eligible === 'boolean', 'eligible must be true or false');
+    storage.set('eligible:' + wallet + ':' + tranche.toString(), eligible ? 'true' : 'false');
+    emit('GameplayEligibilityUpdated', { owner: msg.sender, wallet, trancheNumber: tranche.toString(), eligible });
+    return true;
+  },
+
+  claimVested() {
+    noValue();
+    requireInitialized();
+    const wallet = asAddress(msg.sender, 'claim wallet');
+    const locked = BigInt(storage.get('buyerLockedUnits:' + wallet) || '0');
+    assert(locked > 0n, 'wallet has no locked PLAY allocation');
+    const claimedKey = 'claimedTranches:' + wallet;
+    let claimedMask = BigInt(storage.get(claimedKey) || '0');
+    let amount = 0n;
+    const ends = BigInt(get('saleEndsAtMs'));
+    for (let week = 1n; week <= 5n; week += 1n) {
+      const mask = 1n << (week - 1n);
+      const alreadyClaimed = (claimedMask & mask) !== 0n;
+      const eligible = storage.get('eligible:' + wallet + ':' + week.toString()) === 'true';
+      const unlockedAt = ends + (week * WEEK_MS);
+      if (!alreadyClaimed && eligible && chain.blockTimestamp >= unlockedAt) {
+        amount += trancheAmount(locked, Number(week));
+        claimedMask |= mask;
+      }
+    }
+    assert(amount > 0n, 'no gameplay-approved weekly tranche is currently claimable');
+    const token = tokenContract();
+    const beforeSale = BigInt(token.balanceOf(msg.contractAddress));
+    const beforeBuyer = BigInt(token.balanceOf(wallet));
+    assert(beforeSale >= amount, 'locked PLAY inventory is not available');
+    const ok = token.transfer(wallet, amount.toString());
+    assert(ok === true, 'vested PLAY transfer failed');
+    const afterSale = BigInt(token.balanceOf(msg.contractAddress));
+    const afterBuyer = BigInt(token.balanceOf(wallet));
+    assert(beforeSale - afterSale === amount && afterBuyer - beforeBuyer === amount, 'claim did not deliver the exact PLAY amount');
+    storage.set(claimedKey, claimedMask.toString());
+    storage.set('totalVestedClaimedTokenUnits', (BigInt(get('totalVestedClaimedTokenUnits')) + amount).toString());
+    emit('VestedTokensClaimed', { beneficiary: wallet, amount: amount.toString(), claimedTranchesMask: claimedMask.toString() });
+    return amount.toString();
+  },
+
+  purchasedAseWeiOf(walletAddress) {
+    noValue();
+    requireInitialized();
+    const wallet = asAddress(walletAddress, 'wallet address');
+    return storage.get('buyerAseWei:' + wallet) || '0';
+  },
+
+  purchasedBaseAseWeiOf(walletAddress) {
+    noValue();
+    requireInitialized();
+    const wallet = asAddress(walletAddress, 'wallet address');
+    return storage.get('buyerBaseAseWei:' + wallet) || '0';
+  },
+
+  purchasedTokenUnitsOf(walletAddress) {
+    noValue();
+    requireInitialized();
+    const wallet = asAddress(walletAddress, 'wallet address');
+    return storage.get('buyerTokenUnits:' + wallet) || '0';
   },
 
   getState() {
@@ -224,35 +327,43 @@ function status() {
       tokenName: get('tokenName'),
       tokenSymbol: get('tokenSymbol'),
       tokenDecimals: get('tokenDecimals'),
-      treasury: get('treasury'),
       priceAseNumerator: get('priceAseNumerator'),
       priceAseDenominator: get('priceAseDenominator'),
+      purchaseFeeBps: get('purchaseFeeBps'),
       saleStartsAtMs: get('saleStartsAtMs'),
       saleEndsAtMs: get('saleEndsAtMs'),
       minPurchaseAseWei: get('minPurchaseAseWei'),
       maxPurchaseAseWei: get('maxPurchaseAseWei'),
       walletCapAseWei: get('walletCapAseWei'),
       hardCapAseWei: get('hardCapAseWei'),
+      saleAllocationTokenUnits: get('saleAllocationTokenUnits'),
       totalRaisedAseWei: get('totalRaisedAseWei'),
+      totalFeesCollectedAseWei: get('totalFeesCollectedAseWei'),
+      totalGrossCollectedAseWei: get('totalGrossCollectedAseWei'),
+      totalAseWithdrawnWei: get('totalAseWithdrawnWei'),
       totalSoldTokenUnits: get('totalSoldTokenUnits'),
+      totalImmediateDeliveredTokenUnits: get('totalImmediateDeliveredTokenUnits'),
+      totalLockedAllocatedTokenUnits: get('totalLockedAllocatedTokenUnits'),
+      totalVestedClaimedTokenUnits: get('totalVestedClaimedTokenUnits'),
       remainingTokenUnits: tokenBalance().toString(),
+      unsoldFinalized: storage.get('unsoldFinalized') === 'true',
+      saleActivated: storage.get('saleActivated') === 'true',
       paused: storage.get('paused') === 'true',
       status: status(),
     };
   },
 
-  purchasedAseWeiOf(walletAddress) {
+  getAccounting() {
     noValue();
     requireInitialized();
-    const wallet = asAddress(walletAddress, 'wallet address');
-    return storage.get('buyerAseWei:' + wallet) || '0';
-  },
-
-  purchasedTokenUnitsOf(walletAddress) {
-    noValue();
-    requireInitialized();
-    const wallet = asAddress(walletAddress, 'wallet address');
-    return storage.get('buyerTokenUnits:' + wallet) || '0';
+    return {
+      baseProceedsAseWei: get('totalRaisedAseWei'),
+      purchaseFeesAseWei: get('totalFeesCollectedAseWei'),
+      grossBuyerPaymentsAseWei: get('totalGrossCollectedAseWei'),
+      totalAseWithdrawnWei: get('totalAseWithdrawnWei'),
+      lockedPlayOutstandingUnits: lockedOutstandingUnits().toString(),
+      contractPlayBalanceUnits: tokenBalance().toString(),
+    };
   },
 
   pause() {
@@ -270,35 +381,74 @@ function status() {
     requireInitialized();
     assert(msg.sender === get('owner'), 'owner only');
     assert(chain.blockTimestamp < BigInt(get('saleEndsAtMs')), 'presale has ended');
-    assert(BigInt(get('totalRaisedAseWei')) < BigInt(get('hardCapAseWei')), 'presale hard cap reached');
-    assert(tokenBalance() > 0n, 'presale has no token inventory');
+    assert(BigInt(get('totalRaisedAseWei')) < SALE_HARD_CAP_ASE, 'presale hard cap reached');
+    assert(storage.get('saleActivated') === 'true', 'sale inventory is not activated');
     storage.set('paused', 'false');
     emit('PresaleResumed', { owner: msg.sender });
     return true;
   },
 
-  withdrawUnsoldTokens() {
+  // Native ASE is deliberately not routed automatically. The owner can move
+  // any amount to a treasury, liquidity destination or reserve wallet at any time.
+  withdrawAse(destination, amountAseWei) {
     noValue();
     requireInitialized();
     assert(msg.sender === get('owner'), 'owner only');
-    assert(
-      chain.blockTimestamp >= BigInt(get('saleEndsAtMs')) ||
-      BigInt(get('totalRaisedAseWei')) >= BigInt(get('hardCapAseWei')) ||
-      tokenBalance() === 0n,
-      'presale is still running'
-    );
-    const amount = tokenBalance();
-    if (amount > 0n) {
-      const token = tokenContract();
-      const owner = get('owner');
-      const ownerBefore = BigInt(token.balanceOf(owner));
-      const ok = token.transfer(owner, amount.toString());
-      const ownerAfter = BigInt(token.balanceOf(owner));
-      assert(ok === true && ownerAfter - ownerBefore === amount, 'unsold token withdrawal failed or delivered an unexpected amount');
-      assert(tokenBalance() === 0n, 'unsold inventory was not fully withdrawn');
-    }
-    emit('UnsoldTokensWithdrawn', { owner: msg.sender, amount: amount.toString() });
+    const to = asAddress(destination, 'ASE destination');
+    assert(to !== msg.contractAddress, 'destination cannot be this presale contract');
+    const amount = BigInt(String(amountAseWei));
+    assert(amount > 0n, 'withdrawal amount must be positive');
+    transfer(to, amount);
+    const total = BigInt(get('totalAseWithdrawnWei')) + amount;
+    storage.set('totalAseWithdrawnWei', total.toString());
+    emit('AseWithdrawn', { owner: msg.sender, destination: to, amountAseWei: amount.toString(), totalAseWithdrawnWei: total.toString() });
     return amount.toString();
+  },
+
+  // After close, split only the genuinely unsold inventory. Outstanding buyer
+  // vesting claims remain reserved in this contract and cannot be swept.
+  finalizeUnsoldTokens(liquidityRecipient) {
+    noValue();
+    requireInitialized();
+    assert(msg.sender === get('owner'), 'owner only');
+    assert(storage.get('unsoldFinalized') !== 'true', 'unsold inventory already finalized');
+    assert(
+      chain.blockTimestamp >= BigInt(get('saleEndsAtMs')) || BigInt(get('totalRaisedAseWei')) >= SALE_HARD_CAP_ASE,
+      'presale has not ended'
+    );
+    const recipient = asAddress(liquidityRecipient, 'liquidity recipient');
+    const balance = tokenBalance();
+    const reserved = lockedOutstandingUnits();
+    assert(balance >= reserved, 'PLAY balance is below outstanding buyer claims');
+    const unsold = balance - reserved;
+    const burnAmount = unsold / 2n;
+    const liquidityAmount = unsold - burnAmount;
+    const token = tokenContract();
+
+    if (burnAmount > 0n) {
+      const before = BigInt(token.balanceOf(msg.contractAddress));
+      const ok = token.transfer(ZERO, burnAmount.toString());
+      const after = BigInt(token.balanceOf(msg.contractAddress));
+      assert(ok === true && before - after === burnAmount, 'zero-address burn transfer failed');
+    }
+    if (liquidityAmount > 0n) {
+      const before = BigInt(token.balanceOf(msg.contractAddress));
+      const recipientBefore = BigInt(token.balanceOf(recipient));
+      const ok = token.transfer(recipient, liquidityAmount.toString());
+      const after = BigInt(token.balanceOf(msg.contractAddress));
+      const recipientAfter = BigInt(token.balanceOf(recipient));
+      assert(ok === true && before - after === liquidityAmount && recipientAfter - recipientBefore === liquidityAmount, 'liquidity token transfer failed');
+    }
+    storage.set('unsoldFinalized', 'true');
+    emit('UnsoldTokensFinalized', {
+      owner: msg.sender,
+      unsoldTokenUnits: unsold.toString(),
+      burnedToZeroAddress: burnAmount.toString(),
+      sentToLiquidityRecipient: liquidityAmount.toString(),
+      liquidityRecipient: recipient,
+      lockedBuyerClaimsReserved: reserved.toString(),
+    });
+    return { unsold: unsold.toString(), burn: burnAmount.toString(), liquidity: liquidityAmount.toString() };
   },
 
   saleStatus() {
