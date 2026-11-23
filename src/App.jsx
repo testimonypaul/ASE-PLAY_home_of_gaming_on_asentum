@@ -13,6 +13,7 @@ const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || '').trim();
 const WORMHOLE_CONTRACT_ADDRESS = 'ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805';
 const NAMES_MARKETPLACE_CONTRACT_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || 'ase10d2gjp9kyme40ynfsesm9xwpntnjs42m3zzfuk').trim(); // testnet Names Marketplace deployment
+const PLAY_PRESALE_CONTRACT_ADDRESS = String(import.meta.env.VITE_PLAY_PRESALE_CONTRACT_ADDRESS || '').trim();
 const NAME_REGISTRY_CONTRACT_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
 const DAILY_REWARD_WINS_URL = String(import.meta.env.VITE_DAILY_REWARD_API_URL || '').trim();
 const EXPLORER_BASE = 'https://explorer.asentum.com';
@@ -199,7 +200,7 @@ function SupportLinks({ compact = false }) {
   );
 }
 
-function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = false, walletAddress = '', openConnect = () => {} }) {
+function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = false, walletAddress = '', openConnect = () => {}, playPresaleContract = null, playPresaleContractAddress = '', walletContractAddress = '', waitForPresaleReceipt = null, refreshWalletBalance = () => {} }) {
   const [search, setSearch] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('asecasino:sidebar-collapsed') === 'true'; } catch { return false; } });
   const [utilityPanel, setUtilityPanel] = useState('');
@@ -401,7 +402,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
         )}
 
         {page === 'presale' ? (
-          <PlayPresale connected={connected} walletAddress={walletAddress} openConnect={openConnect} onBack={() => onNavigate('lobby')} />
+          <PlayPresale connected={connected} walletAddress={walletAddress} openConnect={openConnect} onBack={() => onNavigate('lobby')} contract={playPresaleContract} contractAddress={playPresaleContractAddress} walletContractAddress={walletContractAddress} waitForReceipt={waitForPresaleReceipt} refreshWalletBalance={refreshWalletBalance} />
         ) : page === 'names' ? (
           <section className="ase-names-coming-soon" aria-labelledby="ase-names-coming-soon-title">
             <div className="ase-names-soon-orbit ase-names-soon-orbit-one" aria-hidden="true" />
@@ -520,6 +521,7 @@ function AsePlayApp() {
   const wormholeAsentumContract = useContract(WORMHOLE_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
   const namesMarketplaceAsentumContract = useContract(NAMES_MARKETPLACE_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
   const nameRegistryAsentumContract = useContract(NAME_REGISTRY_CONTRACT_ADDRESS);
+  const playPresaleAsentumContract = useContract(PLAY_PRESALE_CONTRACT_ADDRESS);
   const asentumWallet = useWallet();
   const vault = useAseVault();
   const vaultActive = Boolean(vault.address);
@@ -562,7 +564,21 @@ function AsePlayApp() {
       : nameRegistryAsentumContract.call(method, args, value, { gasLimit: 300000 }),
   }), [vaultActive, nameRegistryAsentumContract, vault.call]);
 
+  const playPresaleContract = useMemo(() => ({
+    view: (method, args = []) => playPresaleAsentumContract.view(method, args),
+    call: (method, args = [], value = '0') => vaultActive
+      ? vault.call(PLAY_PRESALE_CONTRACT_ADDRESS, method, args, value)
+      : playPresaleAsentumContract.call(method, args, value),
+  }), [vaultActive, playPresaleAsentumContract, vault.call]);
+
   const waitForWormholeReceipt = useCallback(async (txHash, timeoutMs = 60000) => {
+    const receipt = await clientRef.current.waitReceipt(txHash, timeoutMs);
+    if (!receipt) throw new Error(`No receipt yet for ${txHash}.`);
+    const raw = receipt.success;
+    const success = raw === true || String(raw).toLowerCase() === 'true' || raw === 1 || raw === '1';
+    return { ...receipt, success };
+  }, []);
+  const waitForPresaleReceipt = useCallback(async (txHash, timeoutMs = 90000) => {
     const receipt = await clientRef.current.waitReceipt(txHash, timeoutMs);
     if (!receipt) throw new Error(`No receipt yet for ${txHash}.`);
     const raw = receipt.success;
@@ -1618,7 +1634,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           </div>
         </main>
       ) : (activePage === 'lobby' || activePage === 'casino' || activePage === 'names' || activePage === 'presale') ? (
-        <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} connected={connected} walletAddress={walletNativeAddress || address} openConnect={openConnect} />
+        <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} connected={connected} walletAddress={walletNativeAddress || address} walletContractAddress={marketplaceWalletAddress} openConnect={openConnect} playPresaleContract={playPresaleContract} playPresaleContractAddress={PLAY_PRESALE_CONTRACT_ADDRESS} waitForPresaleReceipt={waitForPresaleReceipt} refreshWalletBalance={refresh} />
       ) : (
       <>
       <nav className="relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
