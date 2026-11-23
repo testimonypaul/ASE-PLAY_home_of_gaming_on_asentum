@@ -112,7 +112,7 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
   return (
     <div className="play-presale-page">
       <div className="play-presale-page-glow" aria-hidden="true" />
-      <header className="play-presale-page-head">
+      <header className="play-presale-page-head" aria-label="$PLAY token introduction">
         <div>
           <div className="play-presale-kicker"><i /> ASE-PLAY / TOKEN 001</div>
           <h1>The next chapter<br /><span>has a token.</span></h1>
