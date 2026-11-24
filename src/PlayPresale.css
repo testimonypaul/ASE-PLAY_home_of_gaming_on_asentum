@@ -555,3 +555,30 @@
 @media(prefers-reduced-motion:reduce){
   .play-v2-page *{scroll-behavior:auto!important;transition:none!important}
 }
+
+
+/* Readability pass: raise supporting copy and micro-labels across the presale page. */
+.play-v2-page .play-v2-section-lead,
+.play-v2-page .play-v2-section-heading>p,
+.play-v2-page .play-v2-sale-facts span,
+.play-v2-page .play-v2-caution p,
+.play-v2-page .play-v2-sale-facts strong,
+.play-v2-page .play-v2-allocation-cards p,
+.play-v2-page .play-v2-vesting-intro p,
+.play-v2-page .play-v2-claim-copy small,
+.play-v2-page .play-v2-vesting-rules span,
+.play-v2-page .play-v2-utility-grid p,
+.play-v2-page .play-v2-faq-item p,
+.play-v2-page .play-v2-footer p{font-size:12px;line-height:1.75}
+.play-v2-page .play-v2-stat-strip small,
+.play-v2-page .play-v2-section-kicker,
+.play-v2-page .play-v2-allocation-cards small,
+.play-v2-page .play-v2-utility-grid article small,
+.play-v2-page .play-v2-buy-header small,
+.play-v2-page .play-v2-contract-footer small{font-size:10px}
+.play-v2-page .play-v2-claim-copy strong,
+.play-v2-page .play-v2-allocation-legend span,
+.play-v2-page .play-v2-estimate-lines>div,
+.play-v2-page .play-v2-estimate-lines strong,
+.play-v2-page .play-v2-buy-panel>label{font-size:11px}
+.play-v2-page .play-v2-buy-footnote{font-size:10px;line-height:1.65}
