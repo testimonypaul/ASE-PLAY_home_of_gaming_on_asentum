@@ -24,10 +24,15 @@ function PlayTokenWordmark({ className = '' }) {
 
 const PRESALE_START = String(import.meta.env.VITE_PLAY_PRESALE_STARTS_AT || '').trim();
 const PRESALE_END = String(import.meta.env.VITE_PLAY_PRESALE_ENDS_AT || '').trim();
-const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || '').trim();
+const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase1uwxr3d857ud0rw94x4e7gju0lz8sagraqkzgsx').trim();
 const PRESALE_ADDRESS = String(import.meta.env.VITE_PLAY_PRESALE_CONTRACT_ADDRESS || '').trim();
-const TOKEN_PRICE_ASE = String(import.meta.env.VITE_PLAY_TOKEN_PRICE_ASE || '').trim();
-const SALE_ALLOCATION = String(import.meta.env.VITE_PLAY_PRESALE_ALLOCATION || '').trim();
+const TOKEN_PRICE_ASE = '0.005';
+const SALE_ALLOCATION = 65000000;
+const TOKEN_SUPPLY = 100000000;
+const TEAM_RESERVE = 20000000;
+const FUTURE_RESERVE = 15000000;
+const BUY_FEE_RATE = 0.08;
+const TARGET_LAUNCH_RATIO_ASE = 0.0075;
 
 function useClock() {
   const [now, setNow] = useState(() => Date.now());
@@ -96,102 +101,272 @@ export function PlayPresalePromo({ onOpen = () => {} }) {
   );
 }
 
+function formatNumber(value, maximumFractionDigits = 2) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '—';
+  return number.toLocaleString('en-US', { maximumFractionDigits });
+}
+
+function ClaimTimeline() {
+  const releases = [
+    { label: 'At claim opening', amount: '50%', detail: 'Initial release · available 30 minutes after the recorded public launch' },
+    { label: 'Week 1', amount: '10%', detail: '7 days after launch' },
+    { label: 'Week 2', amount: '10%', detail: '14 days after launch' },
+    { label: 'Week 3', amount: '10%', detail: '21 days after launch' },
+    { label: 'Week 4', amount: '10%', detail: '28 days after launch' },
+    { label: 'Week 5', amount: '10%', detail: '35 days after launch · final release' },
+  ];
+  return (
+    <div className="play-v2-claim-list">
+      {releases.map((release, index) => (
+        <div className="play-v2-claim-row" key={release.label}>
+          <div className="play-v2-claim-index">{index === 0 ? '50' : '0' + index}</div>
+          <div className="play-v2-claim-copy">
+            <strong>{release.label}</strong>
+            <small>{release.detail}</small>
+          </div>
+          <b>{release.amount}</b>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PresaleFaq() {
+  const faqs = [
+    {
+      q: 'When do I receive my PLAY?',
+      a: 'PLAY is not released immediately at purchase. Once the public token and market launch is recorded, 50% becomes eligible 30 minutes later. The remaining 50% unlocks in five weekly 10% portions. You initiate each claim from your connected wallet when the release is open.'
+    },
+    {
+      q: 'Can I claim as soon as a release matures?',
+      a: 'A release must be mature, the global claims switch must be open, and that individual release must also be opened by the ASE-PLAY admin. The on-chain claim manager checks all three conditions.'
+    },
+    {
+      q: 'What if I miss a weekly claim?',
+      a: 'It stays available. Matured, unclaimed portions accumulate; they do not expire. You can claim them later when claims are open.'
+    },
+    {
+      q: 'How is the 8% purchase fee calculated?',
+      a: 'The 8% fee is added on top of the ASE amount you choose to spend on PLAY. It is not deducted from your intended purchase amount. The checkout will show the purchase value, fee and total ASE due separately.'
+    },
+    {
+      q: 'Does 0.0075 ASE guarantee the launch market price?',
+      a: 'No. It is an intended initial liquidity ratio, not a guaranteed market price or return. The pool ratio is determined by the PLAY and ASE amounts initially supplied, and market trading can move the price.'
+    },
+    {
+      q: 'What happens to unsold presale tokens?',
+      a: 'After the sale, 50% of the unsold portion of the 65 million PLAY sale allocation is intended for the published burn address. The other 50% is reserved for liquidity. The final amounts depend on how much of the sale allocation is purchased.'
+    },
+    {
+      q: 'Is the 15 million future-activities reserve locked?',
+      a: 'The current plan is to lock the 15 million PLAY future-activities reserve from the public token and market launch, with full unlock after six months. The final lock transaction and details will be published for verification.'
+    },
+    {
+      q: 'Is ASE the same as PLAY?',
+      a: 'No. ASE is Asentum’s native network asset. PLAY is a separate ASE-PLAY community utility token. ASE is used for the planned presale payment and PLAY/ASE liquidity pair.'
+    },
+  ];
+  return (
+    <div className="play-v2-faq-list">
+      {faqs.map((item) => (
+        <details className="play-v2-faq-item" key={item.q}>
+          <summary>{item.q}<span aria-hidden="true">+</span></summary>
+          <p>{item.a}</p>
+        </details>
+      ))}
+    </div>
+  );
+}
+
 export default function PlayPresale({ connected = false, walletAddress = '', openConnect = () => {}, onBack = () => {} }) {
-  const now = useClock();
-  const countdown = useMemo(() => countdownTo(PRESALE_START, now), [now]);
-  const endCountdown = useMemo(() => countdownTo(PRESALE_END, now), [now]);
   const [aseAmount, setAseAmount] = useState('10');
-  const numericPrice = Number(TOKEN_PRICE_ASE);
-  const numericAmount = Number(aseAmount);
-  const estimatedTokens = Number.isFinite(numericPrice) && numericPrice > 0 && Number.isFinite(numericAmount) && numericAmount > 0
-    ? (numericAmount / numericPrice).toLocaleString(undefined, { maximumFractionDigits: 4 })
-    : '—';
+  const [copied, setCopied] = useState(false);
+  const purchaseAmount = Math.max(0, Number(aseAmount) || 0);
+  const feeAmount = purchaseAmount * BUY_FEE_RATE;
+  const totalDue = purchaseAmount + feeAmount;
+  const estimatedTokens = purchaseAmount / Number(TOKEN_PRICE_ASE);
   const hasToken = Boolean(TOKEN_ADDRESS);
-  const hasSale = Boolean(PRESALE_ADDRESS);
+  const tokenExplorerUrl = 'https://explorer.asentum.com/address/' + TOKEN_ADDRESS;
+
+  async function copyTokenAddress() {
+    try {
+      await navigator.clipboard.writeText(TOKEN_ADDRESS);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  }
 
   return (
-    <div className="play-presale-page">
+    <div className="play-presale-page play-v2-page">
       <div className="play-presale-page-glow" aria-hidden="true" />
+
       <header className="play-presale-page-head" aria-label="$PLAY token introduction">
         <div>
           <div className="play-presale-kicker"><i /> ASE-PLAY / TOKEN 001</div>
           <h1>The next chapter<br /><span>has a token.</span></h1>
           <p>$PLAY is a proposed community utility token for ASE-PLAY games, NFT experiences and future programmes on Asentum. It is separate from ASE, the network's native asset.</p>
+          <div className="play-v2-hero-tags">
+            <span>ASENTUM ARC-20</span><span>FIXED SUPPLY</span><span>ASE-PLAY ECOSYSTEM</span>
+          </div>
         </div>
-        <div className="play-presale-head-status"><span className="play-presale-status-dot" /> PRESALE SETUP PREVIEW</div>
+        <div className="play-presale-head-status"><span className="play-presale-status-dot" /> PRESALE PREPARATION</div>
       </header>
 
-      <section className="play-presale-countdown-panel" aria-label="Presale countdown">
-        <div>
-          <small>{countdown ? (countdown.reached ? 'SCHEDULED START' : 'COUNTDOWN TO PRESALE') : 'PRESALE SCHEDULE'}</small>
-          <strong>{countdown ? (countdown.reached ? 'Awaiting activation' : 'The launch window') : 'Date & time TBA'}</strong>
-          <span>We will publish the exact opening time and sale terms before purchases are enabled.</span>
-        </div>
-        <TimeDigits countdown={countdown} />
+      <section className="play-v2-stat-strip" aria-label="$PLAY at a glance">
+        <article><small>MAXIMUM SUPPLY</small><strong>100M <em>PLAY</em></strong><span>Fixed supply</span></article>
+        <article><small>PRESALE PRICE</small><strong>0.005 <em>ASE</em></strong><span>Per PLAY</span></article>
+        <article><small>SALE ALLOCATION</small><strong>65M <em>PLAY</em></strong><span>Maximum sale inventory</span></article>
+        <article><small>ADDITIONAL FEE</small><strong>8<em>%</em></strong><span>Added on top of purchase</span></article>
       </section>
 
-      <div className="play-presale-metrics">
-        <article><small>TOKEN PRICE</small><strong>{TOKEN_PRICE_ASE ? `${TOKEN_PRICE_ASE} ASE` : 'TBA'}</strong><span>Final sale price to be published</span></article>
-        <article><small>SALE INVENTORY LEFT</small><strong>—</strong><span>Will be read from the presale contract</span></article>
-        <article><small>NETWORK</small><strong>Asentum</strong><span>Current integration environment: testnet</span></article>
-      </div>
+      <section className="play-v2-sale-grid" aria-label="Presale details and calculator">
+        <div className="play-v2-sale-panel">
+          <div className="play-v2-section-kicker">01 / THE PRESALE</div>
+          <h2>Get ready for $PLAY.</h2>
+          <p className="play-v2-section-lead">Choose how much ASE you want to put toward PLAY. The 8% purchase fee is added separately, so your full chosen amount goes toward your token allocation.</p>
+          <div className="play-v2-price-highlight">
+            <div><small>FIXED PRESALE PRICE</small><strong>0.005 <em>ASE</em></strong><span>for 1 PLAY</span></div>
+            <div className="play-v2-price-badge">8% fee<br/><b>on top</b></div>
+          </div>
+          <div className="play-v2-sale-facts">
+            <div><span>Payment asset</span><strong>Native ASE</strong></div>
+            <div><span>Sale allocation</span><strong>Up to 65,000,000 PLAY</strong></div>
+            <div><span>Wallet purchase limit</span><strong>Cumulative limit applies</strong></div>
+            <div><span>Sale opening</span><strong>Date to be announced</strong></div>
+          </div>
+          <div className="play-v2-caution"><span>ⓘ</span><p>Your wallet's purchase limit is cumulative across transactions, not reset each time you buy. The final wallet cap and sale dates will be published with the verified sale contract.</p></div>
+        </div>
 
-      <div className="play-presale-main-grid">
-        <section className="play-presale-overview">
-          <div className="play-presale-token-card">
-            <div className="play-presale-token-card-top"><span>ASE-PLAY NATIVE UTILITY</span><PlayTokenWordmark className="play-token-wordmark-card-top" /></div>
-            <div className="play-presale-token-mark" aria-hidden="true">
-              <i className="play-presale-token-orbit play-presale-token-orbit-one" />
-              <i className="play-presale-token-orbit play-presale-token-orbit-two" />
-              <i className="play-presale-token-orbit play-presale-token-orbit-three" />
-              <div className="play-presale-token-core"><PlayTokenWordmark className="play-token-wordmark-emblem" /></div>
-            </div>
-            <div className="play-presale-token-card-bottom"><div><small>ASSET</small><strong>$PLAY TOKEN</strong></div><span>BUILT ON ASENTUM</span></div>
+        <aside className="play-v2-buy-panel">
+          <div className="play-v2-buy-header"><div><small>ESTIMATOR · PREVIEW</small><h2>Calculate your purchase</h2></div><span className="play-v2-preview-pill">NOT OPEN</span></div>
+          <label htmlFor="play-presale-ase">ASE amount going toward PLAY</label>
+          <div className="play-v2-amount-input">
+            <input id="play-presale-ase" type="number" min="0" step="0.000001" inputMode="decimal" value={aseAmount} onChange={(event) => setAseAmount(event.target.value)} />
+            <strong>ASE</strong>
           </div>
-          <div className="play-presale-contract-grid">
-            <div><small>TOKEN CONTRACT</small><strong>{hasToken ? 'ADDRESS CONFIGURED' : 'NOT CONNECTED'}</strong><span>{hasToken ? <a href={`https://explorer.asentum.com/address/${TOKEN_ADDRESS}`} target="_blank" rel="noreferrer">View on explorer ↗</a> : 'Will appear after token creation'}</span></div>
-            <div><small>PRESALE CONTRACT</small><strong>{hasSale ? 'ADDRESS CONFIGURED' : 'NOT DEPLOYED'}</strong><span>{hasSale ? <a href={`https://explorer.asentum.com/address/${PRESALE_ADDRESS}`} target="_blank" rel="noreferrer">View on explorer ↗</a> : 'Purchase contract is not live'}</span></div>
-            <div><small>SALE ALLOCATION</small><strong>{SALE_ALLOCATION ? `${Number(SALE_ALLOCATION).toLocaleString()} PLAY` : 'TO BE SET'}</strong><span>Remaining supply requires a live on-chain inventory read</span></div>
-            <div><small>SALE CLOSES</small><strong>{PRESALE_END ? new Date(PRESALE_END).toLocaleString() : 'TBA'}</strong><span>{endCountdown?.reached ? 'Scheduled end time reached' : 'Final end time to be announced'}</span></div>
+          <div className="play-v2-amount-chips">
+            {['10', '25', '50', '100'].map((value) => <button type="button" key={value} className={aseAmount === value ? 'active' : ''} onClick={() => setAseAmount(value)}>{value} ASE</button>)}
           </div>
-          <div className="play-presale-note"><span>ON-CHAIN TRANSPARENCY</span><p>Once deployed, the presale page will read the token supply, sale inventory and completed purchases from Asentum. No remaining-supply figure will be estimated or manually typed into the live page.</p></div>
-        </section>
-
-        <aside className="play-presale-buy-card">
-          <div className="play-presale-buy-top"><small>EARLY ACCESS</small><span>ASE PAYMENT · PLANNED</span></div>
-          <h2>Get $PLAY</h2>
-          <p>The purchase panel is being prepared. No payment can be sent from this preview.</p>
-          <label htmlFor="play-presale-ase">YOU PAY</label>
-          <div className="play-presale-amount-input"><input id="play-presale-ase" type="number" min="0" step="0.01" inputMode="decimal" value={aseAmount} onChange={(event) => setAseAmount(event.target.value)} /><strong>ASE</strong></div>
-          <div className="play-presale-estimate"><span>Estimated $PLAY</span><strong>{estimatedTokens}</strong></div>
-          <div className="play-presale-wallet-state">
-            <span className={connected ? 'is-connected' : ''} />
-            <div><strong>{connected ? 'WALLET CONNECTED' : 'WALLET NOT CONNECTED'}</strong><small>{connected ? <WalletAddress address={walletAddress} /> : 'Connect your Asentum wallet to view your address'}</small></div>
+          <div className="play-v2-estimate-lines">
+            <div><span>PLAY purchase value</span><strong>{formatNumber(purchaseAmount, 6)} ASE</strong></div>
+            <div><span>Additional 8% fee</span><strong>+ {formatNumber(feeAmount, 6)} ASE</strong></div>
+            <div className="play-v2-estimate-total"><span>Total ASE required</span><strong>{formatNumber(totalDue, 6)} ASE</strong></div>
           </div>
-          {!connected ? (
-            <button type="button" className="play-presale-connect" onClick={openConnect}>CONNECT ASENTUM WALLET</button>
-          ) : (
-            <button type="button" className="play-presale-buy-disabled" disabled title="Purchases are disabled until the sale contract is deployed and verified">PRESALE NOT OPEN</button>
-          )}
-          <small className="play-presale-disabled-reason">Buy will activate only after the token, sale contract, inventory and published sale terms are verified on-chain.</small>
-          <div className="play-presale-secure"><span>◈</span> Native Asentum wallet signing · No seed phrase requested</div>
+          <div className="play-v2-token-estimate"><span>Estimated PLAY allocation</span><strong>{formatNumber(estimatedTokens, 4)} <em>PLAY</em></strong></div>
+          <div className="play-v2-connected-wallet">
+            <span className={connected ? 'connected' : ''} />
+            <div><strong>{connected ? 'WALLET CONNECTED' : 'WALLET NOT CONNECTED'}</strong><small>{connected ? <WalletAddress address={walletAddress} /> : 'Connect your Asentum wallet when the sale opens.'}</small></div>
+          </div>
+          {!connected ? <button type="button" className="play-v2-connect-button" onClick={openConnect}>CONNECT ASENTUM WALLET</button> : <button type="button" className="play-v2-disabled-button" disabled title="Purchases are not enabled until the presale contract is deployed and verified">PRESALE NOT OPEN YET</button>}
+          <small className="play-v2-buy-footnote">This calculator is an estimate only. No ASE is collected and no PLAY is sold from this preview.</small>
         </aside>
-      </div>
-
-      <section className="play-presale-utility">
-        <div className="play-presale-section-heading"><div><small>MORE THAN A TOKEN</small><h2>Built around the ASE-PLAY community.</h2></div><p>Proposed holder benefits will be published with the final token and presale terms.</p></div>
-        <div className="play-presale-benefits">
-          <article><span className="play-presale-benefit-icon">◇</span><small>01 / NFT ACCESS</small><h3>NFT purchase discounts</h3><p>A special discount tier on eligible ASE-PLAY NFT sales for qualifying $PLAY holders. The discount rate will be announced before launch.</p></article>
-          <article><span className="play-presale-benefit-icon">◎</span><small>02 / COMMUNITY POOLS</small><h3>Weekly pools</h3><p>Planned weekly community pools for qualifying token holders and NFT buyers, with eligibility and distribution rules published in advance.</p></article>
-          <article><span className="play-presale-benefit-icon">↗</span><small>03 / ECOSYSTEM</small><h3>Early programme access</h3><p>Priority access to selected ASE-PLAY experiences, partner programmes and future ecosystem initiatives as they launch.</p></article>
-        </div>
-        <div className="play-presale-holder-tier"><div><span>✦</span><strong>5%+ HOLDER TIER</strong></div><p>Holding at least 5% is the proposed qualification for the enhanced benefits tier. The exact supply denominator, snapshot method and benefit rules must be confirmed and published before the sale opens.</p></div>
       </section>
 
-      <footer className="play-presale-footer">
+      <section className="play-v2-allocation-section">
+        <div className="play-v2-section-heading">
+          <div><div className="play-v2-section-kicker">02 / TOKENOMICS</div><h2>One supply. Clear allocations.</h2></div>
+          <p>$PLAY has a fixed maximum supply of 100 million tokens. The allocations below describe the current plan.</p>
+        </div>
+        <div className="play-v2-allocation-layout">
+          <div className="play-v2-allocation-visual">
+            <div className="play-v2-donut"><div><strong>100M</strong><small>PLAY TOTAL</small></div></div>
+            <div className="play-v2-allocation-legend">
+              <span><i className="sale" /> Presale <b>65%</b></span>
+              <span><i className="team" /> Team reserve <b>20%</b></span>
+              <span><i className="future" /> Future activities <b>15%</b></span>
+            </div>
+          </div>
+          <div className="play-v2-allocation-cards">
+            <article className="sale"><small>65% / SALE</small><strong>65,000,000 PLAY</strong><p>Available for presale purchases. Unsold tokens are split after the sale closes: half to the published burn address and half reserved for liquidity.</p></article>
+            <article className="team"><small>20% / TEAM RESERVE</small><strong>20,000,000 PLAY</strong><p>Reserved for the team and project development. Any portion assigned to liquidity will be disclosed separately before launch.</p></article>
+            <article className="future"><small>15% / FUTURE ACTIVITIES</small><strong>15,000,000 PLAY</strong><p>Planned to be locked at public token and market launch, with the full reserve unlocking after six months.</p></article>
+          </div>
+        </div>
+      </section>
+
+      <section className="play-v2-vesting-section">
+        <div className="play-v2-section-heading">
+          <div><div className="play-v2-section-kicker">03 / BUYER RELEASES</div><h2>Your PLAY unlocks in six steps.</h2></div>
+          <p>Every buyer follows the same release schedule, calculated from their original purchase allocation.</p>
+        </div>
+        <div className="play-v2-vesting-card">
+          <div className="play-v2-vesting-intro">
+            <div className="play-v2-vesting-big"><strong>50%</strong><span>initial release</span></div>
+            <p><b>First claim:</b> 30 minutes after the public token and market launch is recorded. The remaining 50% releases as five weekly portions of 10% each.</p>
+          </div>
+          <ClaimTimeline />
+          <div className="play-v2-vesting-rules">
+            <div><b>YOU CLAIM MANUALLY</b><span>Connect your wallet and initiate each release yourself. Tokens are not sent automatically.</span></div>
+            <div><b>ADMIN-CONTROLLED OPENING</b><span>Claims require the global switch and the individual release switch to be open. Either can be paused.</span></div>
+            <div><b>NO EXPIRY</b><span>Missed releases accumulate. Matured, unclaimed PLAY remains available for later claiming.</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section className="play-v2-liquidity-section">
+        <div className="play-v2-section-heading">
+          <div><div className="play-v2-section-kicker">04 / LAUNCH & LIQUIDITY</div><h2>How the market pool is priced.</h2></div>
+          <p>The opening ratio comes from the PLAY and ASE amounts placed into the initial pool. It is not a guaranteed market price.</p>
+        </div>
+        <div className="play-v2-liquidity-grid">
+          <article className="play-v2-liquidity-target">
+            <small>INTENDED INITIAL LIQUIDITY RATIO</small>
+            <strong>0.0075 <em>ASE</em></strong>
+            <span>per PLAY · 1.5× the presale price as a target ratio, not a guaranteed price or return.</span>
+            <div className="play-v2-pool-examples">
+              <div><b>15,000,000 PLAY</b><span>+</span><b>112,500 ASE</b></div>
+              <div><b>5,000,000 PLAY</b><span>+</span><b>37,500 ASE</b></div>
+            </div>
+          </article>
+          <article className="play-v2-unsold-card">
+            <small>UNSOLD SALE TOKENS · EXAMPLE</small>
+            <h3>If 55M of the 65M sale allocation sells…</h3>
+            <div className="play-v2-unsold-total"><strong>10,000,000 PLAY</strong><span>unsold</span></div>
+            <div className="play-v2-unsold-split">
+              <div><b>5M PLAY</b><span>50% to burn address</span></div>
+              <div><b>5M PLAY</b><span>50% reserved for liquidity</span></div>
+            </div>
+            <p>The 5M liquidity portion pairs with 37,500 ASE at the intended 0.0075 ASE ratio. Actual amounts depend on final sale results and funded liquidity.</p>
+          </article>
+        </div>
+        <div className="play-v2-liquidity-note"><b>Price clarity:</b> the 0.005 ASE presale price is a fixed sale term. The 0.0075 ASE figure is a planned starting pool ratio. Once trading begins, market buys and sells can move the price up or down.</div>
+      </section>
+
+      <section className="play-v2-utility-section">
+        <div className="play-v2-section-heading">
+          <div><div className="play-v2-section-kicker">05 / THE ASE-PLAY ECOSYSTEM</div><h2>Utility built around the games.</h2></div>
+          <p>$PLAY is designed for community participation across the ASE-PLAY ecosystem. These programmes remain proposed until their rules are published.</p>
+        </div>
+        <div className="play-v2-utility-grid">
+          <article><span>01</span><div><small>GAMES & PROGRAMMES</small><h3>Community utility</h3><p>Planned utility across ASE-PLAY games, community programmes and future ecosystem experiences.</p></div></article>
+          <article><span>02</span><div><small>NFT EXPERIENCES</small><h3>Holder benefits</h3><p>Proposed discounts on eligible ASE-PLAY NFT experiences, with qualification and discount details to be published.</p></div></article>
+          <article><span>03</span><div><small>COMMUNITY POOLS</small><h3>Weekly programmes</h3><p>Potential weekly community pools and early access initiatives, subject to published eligibility and programme rules.</p></div></article>
+        </div>
+      </section>
+
+      <section className="play-v2-faq-section">
+        <div className="play-v2-section-heading">
+          <div><div className="play-v2-section-kicker">06 / GOOD TO KNOW</div><h2>Questions, answered.</h2></div>
+          <p>Key details about buying, claiming and the planned launch.</p>
+        </div>
+        <PresaleFaq />
+      </section>
+
+      <section className="play-v2-contract-footer">
+        <div><small>ON-CHAIN REFERENCE</small><strong>$PLAY TOKEN CONTRACT</strong><span>{hasToken ? TOKEN_ADDRESS : 'Contract address will appear here after configuration.'}</span></div>
+        <div className="play-v2-contract-actions">
+          {hasToken ? <a href={tokenExplorerUrl} target="_blank" rel="noreferrer">VIEW ON ASENTUM EXPLORER ↗</a> : null}
+          <button type="button" onClick={copyTokenAddress} disabled={!hasToken}>{copied ? 'COPIED' : 'COPY ADDRESS'}</button>
+        </div>
+      </section>
+
+      <footer className="play-presale-footer play-v2-footer">
         <span>ASE-PLAY · THE HOME OF GAMING ON ASENTUM</span>
         <button type="button" onClick={onBack}>← BACK TO ASE-PLAY</button>
-        <p>Preview only. $PLAY purchases are not enabled. Token details, sale terms and eligibility rules are subject to final publication. Digital assets carry risk; do not participate until you have reviewed the final terms.</p>
+        <p>$PLAY is a proposed community utility token, separate from native ASE. Digital assets involve risk. The presale is not open in this preview. Review the final sale terms, wallet limits, contract addresses and programme rules before participating. No market price or return is guaranteed.</p>
       </footer>
     </div>
   );
