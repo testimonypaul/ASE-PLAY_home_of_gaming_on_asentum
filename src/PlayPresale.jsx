@@ -24,7 +24,6 @@ function PlayTokenWordmark({ className = '' }) {
 
 const PRESALE_START = String(import.meta.env.VITE_PLAY_PRESALE_STARTS_AT || '').trim();
 const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase1uwxr3d857ud0rw94x4e7gju0lz8sagraqkzgsx').trim();
-const PRESALE_ADDRESS = String(import.meta.env.VITE_PLAY_PRESALE_CONTRACT_ADDRESS || '').trim();
 const TOKEN_PRICE_ASE = '0.005';
 const SALE_ALLOCATION = 65000000;
 const TOKEN_SUPPLY = 100000000;
@@ -280,8 +279,8 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
           </div>
           <div className="play-v2-allocation-cards">
             <article className="sale"><small>65% / SALE</small><strong>65,000,000 PLAY</strong><p>Available for presale purchases. Unsold tokens are split after the sale closes: half to the published burn address and half reserved for liquidity.</p></article>
-            <article className="team"><small>20% / TEAM RESERVE</small><strong>{formatNumber(TEAM_RESERVE, 0)} PLAY</strong><p>Reserved for the team and project development. Any portion assigned to liquidity will be disclosed separately before launch.</p></article>
-            <article className="future"><small>15% / FUTURE ACTIVITIES</small><strong>{formatNumber(FUTURE_RESERVE, 0)} PLAY</strong><p>Planned to be locked at public token and market launch, with the full reserve unlocking after six months.</p></article>
+            <article className="team"><small>20% / TEAM RESERVE</small><strong>{formatNumber(TEAM_RESERVE, 0)} PLAY</strong><p>Reserved for the team and project development. The exact amount, if any, assigned to liquidity will be disclosed separately before launch.</p></article>
+            <article className="future"><small>15% / FUTURE ACTIVITIES</small><strong>{formatNumber(FUTURE_RESERVE, 0)} PLAY</strong><p>Planned to be locked through AseLock at public token and market launch, with the full reserve unlocking after six months.</p></article>
           </div>
         </div>
       </section>
@@ -328,7 +327,7 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
               <div><b>5M PLAY</b><span>50% to burn address</span></div>
               <div><b>5M PLAY</b><span>50% reserved for liquidity</span></div>
             </div>
-            <p>The 5M liquidity portion pairs with 37,500 ASE at the intended 0.0075 ASE ratio. Actual amounts depend on final sale results and funded liquidity.</p>
+            <p>The 5M liquidity portion pairs with 37,500 ASE at the intended 0.0075 ASE ratio. The pool is created through AseDex; any LP lock details will be published separately. Actual amounts depend on final sale results and funded liquidity.</p>
           </article>
         </div>
         <div className="play-v2-liquidity-note"><b>Price clarity:</b> the 0.005 ASE presale price is a fixed sale term. The 0.0075 ASE figure is a planned starting pool ratio. Once trading begins, market buys and sells can move the price up or down.</div>
