@@ -23,7 +23,6 @@ function PlayTokenWordmark({ className = '' }) {
 }
 
 const PRESALE_START = String(import.meta.env.VITE_PLAY_PRESALE_STARTS_AT || '').trim();
-const PRESALE_END = String(import.meta.env.VITE_PLAY_PRESALE_ENDS_AT || '').trim();
 const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase1uwxr3d857ud0rw94x4e7gju0lz8sagraqkzgsx').trim();
 const PRESALE_ADDRESS = String(import.meta.env.VITE_PLAY_PRESALE_CONTRACT_ADDRESS || '').trim();
 const TOKEN_PRICE_ASE = '0.005';
@@ -216,9 +215,9 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
       </header>
 
       <section className="play-v2-stat-strip" aria-label="$PLAY at a glance">
-        <article><small>MAXIMUM SUPPLY</small><strong>100M <em>PLAY</em></strong><span>Fixed supply</span></article>
+        <article><small>MAXIMUM SUPPLY</small><strong>{formatNumber(TOKEN_SUPPLY, 0)} <em>PLAY</em></strong><span>Fixed supply</span></article>
         <article><small>PRESALE PRICE</small><strong>0.005 <em>ASE</em></strong><span>Per PLAY</span></article>
-        <article><small>SALE ALLOCATION</small><strong>65M <em>PLAY</em></strong><span>Maximum sale inventory</span></article>
+        <article><small>SALE ALLOCATION</small><strong>{formatNumber(SALE_ALLOCATION / 1000000, 0)}M <em>PLAY</em></strong><span>Maximum sale inventory</span></article>
         <article><small>ADDITIONAL FEE</small><strong>8<em>%</em></strong><span>Added on top of purchase</span></article>
       </section>
 
@@ -233,7 +232,7 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
           </div>
           <div className="play-v2-sale-facts">
             <div><span>Payment asset</span><strong>Native ASE</strong></div>
-            <div><span>Sale allocation</span><strong>Up to 65,000,000 PLAY</strong></div>
+            <div><span>Sale allocation</span><strong>Up to {formatNumber(SALE_ALLOCATION, 0)} PLAY</strong></div>
             <div><span>Wallet purchase limit</span><strong>Cumulative limit applies</strong></div>
             <div><span>Sale opening</span><strong>Date to be announced</strong></div>
           </div>
@@ -281,8 +280,8 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
           </div>
           <div className="play-v2-allocation-cards">
             <article className="sale"><small>65% / SALE</small><strong>65,000,000 PLAY</strong><p>Available for presale purchases. Unsold tokens are split after the sale closes: half to the published burn address and half reserved for liquidity.</p></article>
-            <article className="team"><small>20% / TEAM RESERVE</small><strong>20,000,000 PLAY</strong><p>Reserved for the team and project development. Any portion assigned to liquidity will be disclosed separately before launch.</p></article>
-            <article className="future"><small>15% / FUTURE ACTIVITIES</small><strong>15,000,000 PLAY</strong><p>Planned to be locked at public token and market launch, with the full reserve unlocking after six months.</p></article>
+            <article className="team"><small>20% / TEAM RESERVE</small><strong>{formatNumber(TEAM_RESERVE, 0)} PLAY</strong><p>Reserved for the team and project development. Any portion assigned to liquidity will be disclosed separately before launch.</p></article>
+            <article className="future"><small>15% / FUTURE ACTIVITIES</small><strong>{formatNumber(FUTURE_RESERVE, 0)} PLAY</strong><p>Planned to be locked at public token and market launch, with the full reserve unlocking after six months.</p></article>
           </div>
         </div>
       </section>
@@ -314,8 +313,8 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
         <div className="play-v2-liquidity-grid">
           <article className="play-v2-liquidity-target">
             <small>INTENDED INITIAL LIQUIDITY RATIO</small>
-            <strong>0.0075 <em>ASE</em></strong>
-            <span>per PLAY · 1.5× the presale price as a target ratio, not a guaranteed price or return.</span>
+            <strong>{formatNumber(TARGET_LAUNCH_RATIO_ASE, 4)} <em>ASE</em></strong>
+            <span>per PLAY · {(TARGET_LAUNCH_RATIO_ASE / Number(TOKEN_PRICE_ASE)).toFixed(1)}× the presale price as a target ratio, not a guaranteed price or return.</span>
             <div className="play-v2-pool-examples">
               <div><b>15,000,000 PLAY</b><span>+</span><b>112,500 ASE</b></div>
               <div><b>5,000,000 PLAY</b><span>+</span><b>37,500 ASE</b></div>
