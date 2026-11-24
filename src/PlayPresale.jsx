@@ -149,14 +149,6 @@ function PresaleFaq() {
       a: 'The 8% fee is added on top of the ASE amount you choose to spend on PLAY. It is not deducted from your intended purchase amount. The checkout will show the purchase value, fee and total ASE due separately.'
     },
     {
-      q: 'Does 0.0075 ASE guarantee the launch market price?',
-      a: 'No. It is an intended initial liquidity ratio, not a guaranteed market price or return. The pool ratio is determined by the PLAY and ASE amounts initially supplied, and market trading can move the price.'
-    },
-    {
-      q: 'What happens to unsold presale tokens?',
-      a: 'After the sale, 50% of the unsold portion of the 65 million PLAY sale allocation is intended for the published burn address. The other 50% is reserved for liquidity. The final amounts depend on how much of the sale allocation is purchased.'
-    },
-    {
       q: 'Is the 15 million future-activities reserve locked?',
       a: 'The current plan is to lock the 15 million PLAY future-activities reserve from the public token and market launch, with full unlock after six months. The final lock transaction and details will be published for verification.'
     },
@@ -278,9 +270,9 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
             </div>
           </div>
           <div className="play-v2-allocation-cards">
-            <article className="sale"><small>65% / SALE</small><strong>65,000,000 PLAY</strong><p>Available for presale purchases. Unsold tokens are split after the sale closes: half to the published burn address and half reserved for liquidity.</p></article>
-            <article className="team"><small>20% / TEAM RESERVE</small><strong>{formatNumber(TEAM_RESERVE, 0)} PLAY</strong><p>Reserved for the team and project development. The exact amount, if any, assigned to liquidity will be disclosed separately before launch.</p></article>
-            <article className="future"><small>15% / FUTURE ACTIVITIES</small><strong>{formatNumber(FUTURE_RESERVE, 0)} PLAY</strong><p>Planned to be locked through AseLock at public token and market launch, with the full reserve unlocking after six months.</p></article>
+            <article className="sale"><small>65% / SALE</small><strong>65,000,000 PLAY</strong><p>Available for presale purchases.</p></article>
+            <article className="team"><small>20% / TEAM RESERVE</small><strong>{formatNumber(TEAM_RESERVE, 0)} PLAY</strong><p>Reserved for the team and project development.</p></article>
+            <article className="future"><small>15% / FUTURE ACTIVITIES</small><strong>{formatNumber(FUTURE_RESERVE, 0)} PLAY</strong><p>Reserved for future ASE-PLAY activities and ecosystem development.</p></article>
           </div>
         </div>
       </section>
@@ -304,38 +296,10 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
         </div>
       </section>
 
-      <section className="play-v2-liquidity-section">
-        <div className="play-v2-section-heading">
-          <div><div className="play-v2-section-kicker">04 / LAUNCH & LIQUIDITY</div><h2>How the market pool is priced.</h2></div>
-          <p>The opening ratio comes from the PLAY and ASE amounts placed into the initial pool. It is not a guaranteed market price.</p>
-        </div>
-        <div className="play-v2-liquidity-grid">
-          <article className="play-v2-liquidity-target">
-            <small>INTENDED INITIAL LIQUIDITY RATIO</small>
-            <strong>{formatNumber(TARGET_LAUNCH_RATIO_ASE, 4)} <em>ASE</em></strong>
-            <span>per PLAY · {(TARGET_LAUNCH_RATIO_ASE / Number(TOKEN_PRICE_ASE)).toFixed(1)}× the presale price as a target ratio, not a guaranteed price or return.</span>
-            <div className="play-v2-pool-examples">
-              <div><b>15,000,000 PLAY</b><span>+</span><b>112,500 ASE</b></div>
-              <div><b>5,000,000 PLAY</b><span>+</span><b>37,500 ASE</b></div>
-            </div>
-          </article>
-          <article className="play-v2-unsold-card">
-            <small>UNSOLD SALE TOKENS · EXAMPLE</small>
-            <h3>If 55M of the 65M sale allocation sells…</h3>
-            <div className="play-v2-unsold-total"><strong>10,000,000 PLAY</strong><span>unsold</span></div>
-            <div className="play-v2-unsold-split">
-              <div><b>5M PLAY</b><span>50% to burn address</span></div>
-              <div><b>5M PLAY</b><span>50% reserved for liquidity</span></div>
-            </div>
-            <p>The 5M liquidity portion pairs with 37,500 ASE at the intended 0.0075 ASE ratio. The pool is created through AseDex; any LP lock details will be published separately. Actual amounts depend on final sale results and funded liquidity.</p>
-          </article>
-        </div>
-        <div className="play-v2-liquidity-note"><b>Price clarity:</b> the 0.005 ASE presale price is a fixed sale term. The 0.0075 ASE figure is a planned starting pool ratio. Once trading begins, market buys and sells can move the price up or down.</div>
-      </section>
 
       <section className="play-v2-utility-section">
         <div className="play-v2-section-heading">
-          <div><div className="play-v2-section-kicker">05 / THE ASE-PLAY ECOSYSTEM</div><h2>Utility built around the games.</h2></div>
+          <div><div className="play-v2-section-kicker">04 / THE ASE-PLAY ECOSYSTEM</div><h2>Utility built around the games.</h2></div>
           <p>$PLAY is designed for community participation across the ASE-PLAY ecosystem. These programmes remain proposed until their rules are published.</p>
         </div>
         <div className="play-v2-utility-grid">
@@ -347,7 +311,7 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
 
       <section className="play-v2-faq-section">
         <div className="play-v2-section-heading">
-          <div><div className="play-v2-section-kicker">06 / GOOD TO KNOW</div><h2>Questions, answered.</h2></div>
+          <div><div className="play-v2-section-kicker">05 / GOOD TO KNOW</div><h2>Questions, answered.</h2></div>
           <p>Key details about buying, claiming and the planned launch.</p>
         </div>
         <PresaleFaq />
@@ -364,7 +328,7 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
       <footer className="play-presale-footer play-v2-footer">
         <span>ASE-PLAY · THE HOME OF GAMING ON ASENTUM</span>
         <button type="button" onClick={onBack}>← BACK TO ASE-PLAY</button>
-        <p>$PLAY is a proposed community utility token, separate from native ASE. Digital assets involve risk. The presale is not open in this preview. Review the final sale terms, wallet limits, contract addresses and programme rules before participating. No market price or return is guaranteed.</p>
+        <p>$PLAY is a proposed community utility token, separate from native ASE. Digital assets involve risk. Only use the official ASE-PLAY presale interface and verify the contract address before confirming a transaction. Digital assets involve risk.</p>
       </footer>
     </div>
   );
