@@ -177,7 +177,7 @@ function PresaleFaq() {
 
 function parseBaseUnits(input) {
   const text = String(input ?? '').trim();
-  if (!/^\\d+(?:\\.\\d{1,18})?$/.test(text)) throw new Error('Enter a valid ASE amount with up to 18 decimal places.');
+  if (!/^\d+(?:\.\d{1,18})?$/.test(text)) throw new Error('Enter a valid ASE amount with up to 18 decimal places.');
   const [whole, fraction = ''] = text.split('.');
   return BigInt(whole) * PLAY_UNIT + BigInt((fraction + '0'.repeat(18)).slice(0, 18) || '0');
 }
