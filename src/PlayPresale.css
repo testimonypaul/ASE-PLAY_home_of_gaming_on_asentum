@@ -582,3 +582,15 @@
 .play-v2-page .play-v2-estimate-lines strong,
 .play-v2-page .play-v2-buy-panel>label{font-size:11px}
 .play-v2-page .play-v2-buy-footnote{font-size:10px;line-height:1.65}
+
+
+/* Live testnet presale + buyer claim state */
+.play-v2-preview-pill.live{border-color:rgba(72,226,169,.35);color:#8dffcc;background:rgba(13,104,75,.2)}
+.play-v2-live-claims{display:grid;gap:8px;margin-top:18px;padding-top:15px;border-top:1px solid rgba(104,158,190,.16)}
+.play-v2-live-claims .play-v2-section-kicker{margin-bottom:3px}
+.play-v2-live-claims .play-v2-claim-row{flex-wrap:wrap;padding:10px 0}
+.play-v2-live-claims .play-v2-claim-row button{flex-shrink:0;padding:7px 10px;border:1px solid rgba(69,204,245,.3);border-radius:8px;color:#9cecff;background:rgba(12,102,142,.2);font-size:8px;font-weight:950;letter-spacing:.08em}
+.play-v2-live-claims .play-v2-claim-row button:hover:not(:disabled){border-color:rgba(69,220,255,.7);background:rgba(12,130,176,.34)}
+.play-v2-live-claims .play-v2-claim-row button:disabled{cursor:not-allowed;opacity:.35}
+.play-v2-buy-footnote a{color:#79dfff;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+.play-v2-buy-panel button:disabled{cursor:not-allowed;opacity:.45}
