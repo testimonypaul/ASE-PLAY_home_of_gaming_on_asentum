@@ -7,7 +7,8 @@ import './index.css';
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <AsentumProvider
-      rpc="https://explorer.asentum.com/rpc"
+      rpc="https://testnet.asentum.com"
+      allowCustomRpc={false}
       dappName="AseBet Multiplier"
       telegramBot="AsentumWalletBot"
       persist={true}
