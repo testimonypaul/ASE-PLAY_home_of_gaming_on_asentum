@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAsentum, useContract, useWallet } from '@asentum/connect';
 import './PlayPresale.css';
 
 function PlayTokenGlyph({ className = '' }) {
@@ -24,6 +25,10 @@ function PlayTokenWordmark({ className = '' }) {
 
 const PRESALE_START = String(import.meta.env.VITE_PLAY_PRESALE_STARTS_AT || '').trim();
 const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase1uwxr3d857ud0rw94x4e7gju0lz8sagraqkzgsx').trim();
+const SALE_ADDRESS = String(import.meta.env.VITE_PLAY_SALE_CONTRACT_ADDRESS || '').trim();
+const CLAIMS_ADDRESS = String(import.meta.env.VITE_PLAY_CLAIMS_CONTRACT_ADDRESS || '').trim();
+const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
+const PLAY_UNIT = 10n ** 18n;
 const TOKEN_PRICE_ASE = '0.005';
 const SALE_ALLOCATION = 65000000;
 const TOKEN_SUPPLY = 100000000;
@@ -169,13 +174,283 @@ function PresaleFaq() {
   );
 }
 
+
+function parseBaseUnits(input) {
+  const text = String(input ?? '').trim();
+  if (!/^\\d+(?:\\.\\d{1,18})?$/.test(text)) throw new Error('Enter a valid ASE amount with up to 18 decimal places.');
+  const [whole, fraction = ''] = text.split('.');
+  return BigInt(whole) * PLAY_UNIT + BigInt((fraction + '0'.repeat(18)).slice(0, 18) || '0');
+}
+
+function formatBaseUnits(value, digits = 4) {
+  try {
+    const amount = BigInt(String(value ?? '0'));
+    const whole = amount / PLAY_UNIT;
+    const fraction = (amount % PLAY_UNIT).toString().padStart(18, '0').slice(0, digits).replace(/0+$/, '');
+    return whole.toLocaleString('en-US') + (fraction ? '.' + fraction : '');
+  } catch {
+    return '—';
+  }
+}
+
+function parseJsonResult(value) {
+  if (typeof value === 'string') {
+    try { return JSON.parse(value); } catch { return value; }
+  }
+  return value;
+}
+
+function LivePresalePanel({ connected, walletAddress, openConnect }) {
+  const wallet = useWallet();
+  const client = useAsentum();
+  const saleContract = useContract(SALE_ADDRESS || ZERO_ADDRESS);
+  const claimsContract = useContract(CLAIMS_ADDRESS || ZERO_ADDRESS);
+  const buyerAddress = String(wallet.address || wallet.ase1Address || '').trim();
+  const displayWallet = wallet.ase1Address || buyerAddress || walletAddress || '';
+  const [aseAmount, setAseAmount] = useState('0.05');
+  const [saleData, setSaleData] = useState(null);
+  const [claimData, setClaimData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  const [txHash, setTxHash] = useState('');
+
+  const refresh = useCallback(async () => {
+    if (!SALE_ADDRESS) {
+      setSaleData(null);
+      setError('The sale contract address is not configured in this Cloudflare Pages preview.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const [
+        saleOpen, walletCap, saleAllocation, pricePerPlayWei, feeBps,
+        totalSold, totalRaised, walletAllocation,
+      ] = await Promise.all([
+        saleContract.view('getSaleOpen', []),
+        saleContract.view('getWalletCap', []),
+        saleContract.view('getSaleAllocation', []),
+        saleContract.view('getPricePerPlayWei', []),
+        saleContract.view('getFeeBps', []),
+        saleContract.view('getTotalSold', []),
+        saleContract.view('getTotalRaised', []),
+        buyerAddress ? saleContract.view('getWalletAllocation', [buyerAddress]) : Promise.resolve('0'),
+      ]);
+      setSaleData({
+        saleOpen: saleOpen === true || String(saleOpen) === 'true',
+        walletCap: String(walletCap || '0'),
+        saleAllocation: String(saleAllocation || '0'),
+        pricePerPlayWei: String(pricePerPlayWei || '0'),
+        feeBps: String(feeBps || '0'),
+        totalSold: String(totalSold || '0'),
+        totalRaised: String(totalRaised || '0'),
+        walletAllocation: String(walletAllocation || '0'),
+      });
+      setError('');
+    } catch (readError) {
+      setError(String(readError?.message || readError));
+    }
+
+    if (CLAIMS_ADDRESS && buyerAddress) {
+      try {
+        const state = await claimsContract.view('getClaimState', [buyerAddress]);
+        setClaimData(parseJsonResult(state));
+      } catch {
+        setClaimData(null);
+      }
+    } else {
+      setClaimData(null);
+    }
+    setLoading(false);
+  }, [buyerAddress, saleContract, claimsContract]);
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => { void refresh(); }, 15000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  const principalWei = useMemo(() => {
+    try { return parseBaseUnits(aseAmount); } catch { return 0n; }
+  }, [aseAmount]);
+  const priceWei = BigInt(saleData?.pricePerPlayWei || '0');
+  const feeBps = BigInt(saleData?.feeBps || '0');
+  const tokenAmount = priceWei > 0n ? (principalWei * PLAY_UNIT) / priceWei : 0n;
+  const feeWei = (principalWei * feeBps) / 10000n;
+  const totalWei = principalWei + feeWei;
+  const currentAllocation = BigInt(saleData?.walletAllocation || '0');
+  const walletCap = BigInt(saleData?.walletCap || '0');
+  const saleAllocation = BigInt(saleData?.saleAllocation || '0');
+  const totalSold = BigInt(saleData?.totalSold || '0');
+  const capExceeded = walletCap > 0n && currentAllocation + tokenAmount > walletCap;
+  const saleCapExceeded = saleAllocation > 0n && totalSold + tokenAmount > saleAllocation;
+  const canBuy = Boolean(
+    wallet.connected && buyerAddress && saleData?.saleOpen && principalWei > 0n &&
+    tokenAmount > 0n && !capExceeded && !saleCapExceeded && !busy
+  );
+
+  async function buy() {
+    if (!wallet.connected || !buyerAddress) {
+      openConnect();
+      setStatus('Connect your Asentum wallet to purchase PLAY.');
+      return;
+    }
+    if (!saleData?.saleOpen) {
+      setStatus('The on-chain presale is closed.');
+      return;
+    }
+    if (principalWei <= 0n || tokenAmount <= 0n) {
+      setStatus('Enter an ASE amount that purchases at least one base unit of PLAY.');
+      return;
+    }
+    if (capExceeded) {
+      setStatus('This purchase would exceed your cumulative on-chain wallet cap.');
+      return;
+    }
+    if (saleCapExceeded) {
+      setStatus('This purchase would exceed the remaining presale allocation.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setStatus('Approve the real testnet purchase in your Asentum wallet…');
+    setTxHash('');
+    try {
+      const confirmed = window.confirm(
+        'REAL ASENTUM TESTNET PURCHASE\\n\\n' +
+        'Buyer: ' + displayWallet + '\\n' +
+        'PLAY allocation: ' + formatBaseUnits(tokenAmount) + '\\n' +
+        'Purchase value: ' + formatBaseUnits(principalWei) + ' ASE\\n' +
+        'Additional fee: ' + formatBaseUnits(feeWei) + ' ASE\\n' +
+        'Total attached ASE: ' + formatBaseUnits(totalWei) + ' ASE\\n\\n' +
+        'This sends a real transaction on Asentum testnet. Continue?'
+      );
+      if (!confirmed) {
+        setStatus('Purchase cancelled before wallet approval.');
+        return;
+      }
+      const hash = await saleContract.call('buy', [principalWei.toString()], totalWei.toString());
+      if (!hash || typeof hash !== 'string') throw new Error('Wallet did not return a transaction hash.');
+      setTxHash(hash);
+      setStatus('Purchase submitted. Waiting for the testnet receipt…');
+      const receipt = await client.waitReceipt(hash);
+      if (!receipt?.success) throw new Error(receipt?.error || 'Purchase transaction failed on-chain.');
+      setStatus('Purchase confirmed. Refreshing your recorded PLAY allocation…');
+      await refresh();
+      setStatus('Purchase confirmed on Asentum testnet. Your PLAY allocation is recorded in the claim manager.');
+    } catch (writeError) {
+      setError(String(writeError?.message || writeError));
+      setStatus('Purchase did not complete. Check the wallet and transaction receipt.');
+    } finally {
+      setBusy(false);
+      await refresh();
+    }
+  }
+
+  async function claimTranche(index) {
+    if (!wallet.connected || !buyerAddress) {
+      openConnect();
+      setStatus('Connect the buyer wallet that owns this PLAY allocation.');
+      return;
+    }
+    if (!CLAIMS_ADDRESS) return;
+    setBusy(true);
+    setError('');
+    setStatus('Approve the PLAY claim in your Asentum wallet…');
+    setTxHash('');
+    try {
+      const confirmed = window.confirm('Claim PLAY tranche ' + index + ' for ' + displayWallet + '? This is a real Asentum testnet transaction.');
+      if (!confirmed) { setStatus('Claim cancelled before wallet approval.'); return; }
+      const hash = await claimsContract.call('claim', [String(index)]);
+      if (!hash || typeof hash !== 'string') throw new Error('Wallet did not return a transaction hash.');
+      setTxHash(hash);
+      setStatus('Claim submitted. Waiting for the testnet receipt…');
+      const receipt = await client.waitReceipt(hash);
+      if (!receipt?.success) throw new Error(receipt?.error || 'PLAY claim transaction failed on-chain.');
+      setStatus('PLAY claim confirmed. Refreshing your claim state…');
+      await refresh();
+    } catch (writeError) {
+      setError(String(writeError?.message || writeError));
+      setStatus('Claim did not complete. Check whether the tranche is mature and open.');
+    } finally {
+      setBusy(false);
+      await refresh();
+    }
+  }
+
+  const tranches = Array.isArray(claimData?.tranches) ? claimData.tranches : [];
+  const buyerAllocation = BigInt(claimData?.allocation || saleData?.walletAllocation || '0');
+  const totalClaimed = BigInt(claimData?.totalClaimed || '0');
+  const totalClaimable = BigInt(claimData?.totalClaimable || '0');
+
+  return (
+    <aside className="play-v2-buy-panel">
+      <div className="play-v2-buy-header">
+        <div><small>LIVE TESTNET CONTRACT</small><h2>Presale &amp; claims</h2></div>
+        <span className={'play-v2-preview-pill ' + (saleData?.saleOpen ? 'live' : '')}>{saleData?.saleOpen ? 'SALE OPEN' : 'SALE CLOSED'}</span>
+      </div>
+      {!SALE_ADDRESS ? <div className="play-v2-caution"><span>!</span><p>Set <b>VITE_PLAY_SALE_CONTRACT_ADDRESS</b> in the Cloudflare Pages preview variables to connect the deployed testnet sale contract.</p></div> : null}
+      {error ? <div className="play-v2-caution"><span>!</span><p>{error}</p></div> : null}
+      <label htmlFor="play-presale-ase">ASE amount going toward PLAY</label>
+      <div className="play-v2-amount-input">
+        <input id="play-presale-ase" type="number" min="0" step="0.000000000000000001" inputMode="decimal" value={aseAmount} onChange={(event) => setAseAmount(event.target.value)} disabled={busy} />
+        <strong>ASE</strong>
+      </div>
+      <div className="play-v2-amount-chips">
+        {['0.05', '0.1', '0.25', '0.5'].map((value) => <button type="button" key={value} className={aseAmount === value ? 'active' : ''} onClick={() => setAseAmount(value)} disabled={busy}>{value} ASE</button>)}
+      </div>
+      <div className="play-v2-estimate-lines">
+        <div><span>PLAY purchase value</span><strong>{formatBaseUnits(principalWei)} ASE</strong></div>
+        <div><span>Additional fee ({saleData ? (Number(saleData.feeBps) / 100).toFixed(2) : '—'}%)</span><strong>+ {formatBaseUnits(feeWei)} ASE</strong></div>
+        <div className="play-v2-estimate-total"><span>Total ASE due</span><strong>{formatBaseUnits(totalWei)} ASE</strong></div>
+      </div>
+      <div className="play-v2-token-estimate"><span>Estimated PLAY allocation</span><strong>{formatBaseUnits(tokenAmount)} <em>PLAY</em></strong></div>
+      <div className="play-v2-sale-facts">
+        <div><span>Current wallet allocation</span><strong>{formatBaseUnits(saleData?.walletAllocation)} PLAY</strong></div>
+        <div><span>Cumulative wallet cap</span><strong>{formatBaseUnits(saleData?.walletCap)} PLAY</strong></div>
+        <div><span>Total sold</span><strong>{formatBaseUnits(saleData?.totalSold)} PLAY</strong></div>
+        <div><span>Presale allocation</span><strong>{formatBaseUnits(saleData?.saleAllocation)} PLAY</strong></div>
+      </div>
+      <div className="play-v2-connected-wallet">
+        <span className={wallet.connected ? 'connected' : ''} />
+        <div><strong>{wallet.connected ? 'ASENTUM WALLET CONNECTED' : 'CONNECT ASENTUM WALLET'}</strong><small>{displayWallet ? <WalletAddress address={displayWallet} /> : 'Use your Asentum wallet on testnet.'}</small></div>
+      </div>
+      <button type="button" className={canBuy ? 'play-v2-connect-button' : 'play-v2-disabled-button'} disabled={busy || !SALE_ADDRESS || !saleData?.saleOpen || (!wallet.connected && !connected)} onClick={buy}>
+        {busy ? 'WAITING FOR WALLET / RECEIPT…' : wallet.connected ? (saleData?.saleOpen ? 'BUY PLAY · REAL TESTNET' : 'PRESALE CLOSED') : 'CONNECT ASENTUM WALLET'}
+      </button>
+      {status ? <p className="play-v2-buy-footnote">{status}</p> : null}
+      {txHash ? <p className="play-v2-buy-footnote">Transaction: <a href={'https://explorer.asentum.com/tx/' + txHash} target="_blank" rel="noreferrer">{txHash}</a></p> : null}
+      {loading ? <p className="play-v2-buy-footnote">Refreshing on-chain sale and allocation reads…</p> : null}
+
+      {CLAIMS_ADDRESS ? (
+        <div className="play-v2-live-claims">
+          <div className="play-v2-section-kicker">YOUR ON-CHAIN VESTING</div>
+          <div className="play-v2-token-estimate"><span>Recorded allocation</span><strong>{formatBaseUnits(buyerAllocation)} PLAY</strong></div>
+          <div className="play-v2-token-estimate"><span>Already claimed</span><strong>{formatBaseUnits(totalClaimed)} PLAY</strong></div>
+          <div className="play-v2-token-estimate"><span>Currently claimable</span><strong>{formatBaseUnits(totalClaimable)} PLAY</strong></div>
+          {tranches.length ? tranches.map((tranche) => {
+            const label = Number(tranche.index) === 0 ? 'Initial 50%' : 'Week ' + tranche.index;
+            const maturity = Number(tranche.maturityMs || 0);
+            return (
+              <div className="play-v2-claim-row" key={tranche.index}>
+                <div className="play-v2-claim-index">{String(tranche.index).padStart(2, '0')}</div>
+                <div className="play-v2-claim-copy"><strong>{label} · {formatBaseUnits(tranche.entitlement)} PLAY</strong><small>{tranche.matured ? 'Mature' : maturity ? new Date(maturity).toLocaleString() : 'Launch schedule not activated'} · {tranche.open ? 'Admin gate open' : 'Admin gate closed'}</small></div>
+                <b>{formatBaseUnits(tranche.claimable)} PLAY</b>
+                <button type="button" className="mini-button" disabled={busy || !wallet.connected || !tranche.open || !tranche.matured || BigInt(tranche.claimable || '0') <= 0n} onClick={() => claimTranche(Number(tranche.index))}>Claim</button>
+              </div>
+            );
+          }) : <p className="play-v2-buy-footnote">Connect the buyer wallet to load its on-chain claim schedule.</p>}
+          {!claimData?.globalClaimsOpen ? <p className="play-v2-buy-footnote">Global claims are currently paused by ASE-PLAY administration.</p> : null}
+        </div>
+      ) : null}
+      <small className="play-v2-buy-footnote">This preview interacts with real Asentum testnet contracts. Wallet approval is required for every purchase and claim. No simulated balances are used.</small>
+    </aside>
+  );
+}
+
 export default function PlayPresale({ connected = false, walletAddress = '', openConnect = () => {}, onBack = () => {} }) {
-  const [aseAmount, setAseAmount] = useState('10');
   const [copied, setCopied] = useState(false);
-  const purchaseAmount = Math.max(0, Number(aseAmount) || 0);
-  const feeAmount = purchaseAmount * BUY_FEE_RATE;
-  const totalDue = purchaseAmount + feeAmount;
-  const estimatedTokens = purchaseAmount / Number(TOKEN_PRICE_ASE);
   const hasToken = Boolean(TOKEN_ADDRESS);
   const tokenExplorerUrl = 'https://explorer.asentum.com/address/' + TOKEN_ADDRESS;
 
@@ -230,29 +505,7 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
           <div className="play-v2-caution"><span>ⓘ</span><p>Your wallet's purchase limit is cumulative across transactions, not reset each time you buy. The final wallet cap and sale dates will be published with the verified sale contract.</p></div>
         </div>
 
-        <aside className="play-v2-buy-panel">
-          <div className="play-v2-buy-header"><div><small>ESTIMATOR · PREVIEW</small><h2>Calculate your purchase</h2></div><span className="play-v2-preview-pill">NOT OPEN</span></div>
-          <label htmlFor="play-presale-ase">ASE amount going toward PLAY</label>
-          <div className="play-v2-amount-input">
-            <input id="play-presale-ase" type="number" min="0" step="0.000001" inputMode="decimal" value={aseAmount} onChange={(event) => setAseAmount(event.target.value)} />
-            <strong>ASE</strong>
-          </div>
-          <div className="play-v2-amount-chips">
-            {['10', '25', '50', '100'].map((value) => <button type="button" key={value} className={aseAmount === value ? 'active' : ''} onClick={() => setAseAmount(value)}>{value} ASE</button>)}
-          </div>
-          <div className="play-v2-estimate-lines">
-            <div><span>PLAY purchase value</span><strong>{formatNumber(purchaseAmount, 6)} ASE</strong></div>
-            <div><span>Additional 8% fee</span><strong>+ {formatNumber(feeAmount, 6)} ASE</strong></div>
-            <div className="play-v2-estimate-total"><span>Total ASE required</span><strong>{formatNumber(totalDue, 6)} ASE</strong></div>
-          </div>
-          <div className="play-v2-token-estimate"><span>Estimated PLAY allocation</span><strong>{formatNumber(estimatedTokens, 4)} <em>PLAY</em></strong></div>
-          <div className="play-v2-connected-wallet">
-            <span className={connected ? 'connected' : ''} />
-            <div><strong>{connected ? 'WALLET CONNECTED' : 'WALLET NOT CONNECTED'}</strong><small>{connected ? <WalletAddress address={walletAddress} /> : 'Connect your Asentum wallet when the sale opens.'}</small></div>
-          </div>
-          {!connected ? <button type="button" className="play-v2-connect-button" onClick={openConnect}>CONNECT ASENTUM WALLET</button> : <button type="button" className="play-v2-disabled-button" disabled title="Purchases are not enabled until the presale contract is deployed and verified">PRESALE NOT OPEN YET</button>}
-          <small className="play-v2-buy-footnote">This calculator is an estimate only. No ASE is collected and no PLAY is sold from this preview.</small>
-        </aside>
+        <LivePresalePanel connected={connected} walletAddress={walletAddress} openConnect={openConnect} />
       </section>
 
       <section className="play-v2-allocation-section">
