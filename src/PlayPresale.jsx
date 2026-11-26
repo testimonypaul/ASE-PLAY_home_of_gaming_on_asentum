@@ -25,8 +25,8 @@ function PlayTokenWordmark({ className = '' }) {
 
 const PRESALE_START = String(import.meta.env.VITE_PLAY_PRESALE_STARTS_AT || '').trim();
 const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase1uwxr3d857ud0rw94x4e7gju0lz8sagraqkzgsx').trim();
-const SALE_ADDRESS = String(import.meta.env.VITE_PLAY_SALE_CONTRACT_ADDRESS || '').trim();
-const CLAIMS_ADDRESS = String(import.meta.env.VITE_PLAY_CLAIMS_CONTRACT_ADDRESS || '').trim();
+const SALE_ADDRESS = String(import.meta.env.VITE_PLAY_SALE_CONTRACT_ADDRESS || 'ase1dt0h0zctll4tz8zuu5cav7xupmpccjgndztaqw').trim();
+const CLAIMS_ADDRESS = String(import.meta.env.VITE_PLAY_CLAIMS_CONTRACT_ADDRESS || 'ase1a5r367a6tf9avv2ffn8xkfrahar2sm7cnmzr72').trim();
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 const PLAY_UNIT = 10n ** 18n;
 const TOKEN_PRICE_ASE = '0.005';
@@ -207,7 +207,7 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
   const claimsContract = useContract(CLAIMS_ADDRESS || ZERO_ADDRESS);
   const buyerAddress = String(wallet.address || wallet.ase1Address || '').trim();
   const displayWallet = wallet.ase1Address || buyerAddress || walletAddress || '';
-  const [aseAmount, setAseAmount] = useState('0.05');
+  const [aseAmount, setAseAmount] = useState('5');
   const [saleData, setSaleData] = useState(null);
   const [claimData, setClaimData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -274,8 +274,10 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
   const principalWei = useMemo(() => {
     try { return parseBaseUnits(aseAmount); } catch { return 0n; }
   }, [aseAmount]);
-  const priceWei = BigInt(saleData?.pricePerPlayWei || '0');
-  const feeBps = BigInt(saleData?.feeBps || '0');
+  // Show an immediate estimate from the published presale terms while chain reads load.
+  // Actual purchase remains disabled until the on-chain sale read succeeds.
+  const priceWei = BigInt(saleData?.pricePerPlayWei || '5000000000000000');
+  const feeBps = BigInt(saleData?.feeBps || '800');
   const tokenAmount = priceWei > 0n ? (principalWei * PLAY_UNIT) / priceWei : 0n;
   const feeWei = (principalWei * feeBps) / 10000n;
   const totalWei = principalWei + feeWei;
@@ -388,7 +390,7 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
     <aside className="play-v2-buy-panel">
       <div className="play-v2-buy-header">
         <div><small>LIVE TESTNET CONTRACT</small><h2>Presale &amp; claims</h2></div>
-        <span className={'play-v2-preview-pill ' + (saleData?.saleOpen ? 'live' : '')}>{saleData?.saleOpen ? 'SALE OPEN' : 'SALE CLOSED'}</span>
+        <span className={'play-v2-preview-pill ' + (saleData?.saleOpen ? 'live' : '')}>{saleData ? (saleData.saleOpen ? 'SALE OPEN' : 'SALE CLOSED') : 'READING SALE'}</span>
       </div>
       {!SALE_ADDRESS ? <div className="play-v2-caution"><span>!</span><p>Set <b>VITE_PLAY_SALE_CONTRACT_ADDRESS</b> in the Cloudflare Pages preview variables to connect the deployed testnet sale contract.</p></div> : null}
       {error ? <div className="play-v2-caution"><span>!</span><p>{error}</p></div> : null}
@@ -398,7 +400,7 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
         <strong>ASE</strong>
       </div>
       <div className="play-v2-amount-chips">
-        {['0.05', '0.1', '0.25', '0.5'].map((value) => <button type="button" key={value} className={aseAmount === value ? 'active' : ''} onClick={() => setAseAmount(value)} disabled={busy}>{value} ASE</button>)}
+        {['5', '15', '50', '500'].map((value) => <button type="button" key={value} className={aseAmount === value ? 'active' : ''} onClick={() => setAseAmount(value)} disabled={busy}>{value} ASE</button>)}
       </div>
       <div className="play-v2-estimate-lines">
         <div><span>PLAY purchase value</span><strong>{formatBaseUnits(principalWei)} ASE</strong></div>
@@ -444,7 +446,7 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
           {!claimData?.globalClaimsOpen ? <p className="play-v2-buy-footnote">Global claims are currently paused by ASE-PLAY administration.</p> : null}
         </div>
       ) : null}
-      <small className="play-v2-buy-footnote">This preview interacts with real Asentum testnet contracts. Wallet approval is required for every purchase and claim. No simulated balances are used.</small>
+      <small className="play-v2-buy-footnote">Instant estimate uses 0.005 ASE per PLAY and an additional 8% fee. Live contract values take precedence once the sale contract read succeeds. Purchases always use confirmed on-chain values. This is a real Asentum testnet interface, not a simulated sale.</small>
     </aside>
   );
 }
