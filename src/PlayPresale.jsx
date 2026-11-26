@@ -416,7 +416,7 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
         <span className={wallet.connected ? 'connected' : ''} />
         <div><strong>{wallet.connected ? 'ASENTUM WALLET CONNECTED' : 'CONNECT ASENTUM WALLET'}</strong><small>{displayWallet ? <WalletAddress address={displayWallet} /> : 'Use your Asentum wallet on testnet.'}</small></div>
       </div>
-      <button type="button" className={canBuy ? 'play-v2-connect-button' : 'play-v2-disabled-button'} disabled={busy || !SALE_ADDRESS || !saleData?.saleOpen || (!wallet.connected && !connected)} onClick={buy}>
+      <button type="button" className={canBuy || (!wallet.connected && SALE_ADDRESS) ? 'play-v2-connect-button' : 'play-v2-disabled-button'} disabled={busy || !SALE_ADDRESS || (wallet.connected && (!saleData?.saleOpen || principalWei <= 0n || tokenAmount <= 0n || capExceeded || saleCapExceeded))} onClick={buy}>
         {busy ? 'WAITING FOR WALLET / RECEIPT…' : wallet.connected ? (saleData?.saleOpen ? 'BUY PLAY · REAL TESTNET' : 'PRESALE CLOSED') : 'CONNECT ASENTUM WALLET'}
       </button>
       {status ? <p className="play-v2-buy-footnote">{status}</p> : null}
