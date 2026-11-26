@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAsentum, useContract, useWallet } from '@asentum/connect';
 import './PlayPresale.css';
 
@@ -217,27 +217,39 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
   const [status, setStatus] = useState('');
   const [txHash, setTxHash] = useState('');
 
+  // Keep SDK client references out of the refresh callback dependencies.
+  // Some wallet SDK versions recreate these wrappers during React renders.
+  const saleContractRef = useRef(saleContract);
+  const claimsContractRef = useRef(claimsContract);
+  saleContractRef.current = saleContract;
+  claimsContractRef.current = claimsContract;
+  const refreshInFlightRef = useRef(false);
+  const hasSuccessfulSaleReadRef = useRef(false);
+
   const refresh = useCallback(async () => {
-    if (!SALE_ADDRESS) {
-      setSaleData(null);
-      setReadUnavailable(true);
-      return;
-    }
-    setLoading(true);
+    if (refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
+    const isFirstSaleRead = !hasSuccessfulSaleReadRef.current;
+    if (isFirstSaleRead) setLoading(true);
+
     try {
+      if (!SALE_ADDRESS) throw new Error('Sale contract address is not configured.');
+
+      const contract = saleContractRef.current;
       const [
         saleOpen, walletCap, saleAllocation, pricePerPlayWei, feeBps,
         totalSold, totalRaised, walletAllocation,
       ] = await Promise.all([
-        saleContract.view('getSaleOpen', []),
-        saleContract.view('getWalletCap', []),
-        saleContract.view('getSaleAllocation', []),
-        saleContract.view('getPricePerPlayWei', []),
-        saleContract.view('getFeeBps', []),
-        saleContract.view('getTotalSold', []),
-        saleContract.view('getTotalRaised', []),
-        buyerAddress ? saleContract.view('getWalletAllocation', [buyerAddress]) : Promise.resolve('0'),
+        contract.view('getSaleOpen', []),
+        contract.view('getWalletCap', []),
+        contract.view('getSaleAllocation', []),
+        contract.view('getPricePerPlayWei', []),
+        contract.view('getFeeBps', []),
+        contract.view('getTotalSold', []),
+        contract.view('getTotalRaised', []),
+        buyerAddress ? contract.view('getWalletAllocation', [buyerAddress]) : Promise.resolve('0'),
       ]);
+
       setSaleData({
         saleOpen: saleOpen === true || String(saleOpen) === 'true',
         walletCap: String(walletCap || '0'),
@@ -248,31 +260,38 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
         totalRaised: String(totalRaised || '0'),
         walletAllocation: String(walletAllocation || '0'),
       });
+      hasSuccessfulSaleReadRef.current = true;
       setReadUnavailable(false);
       setError('');
     } catch (readError) {
-      setSaleData(null);
-      setReadUnavailable(true);
-      console.warn('[PLAY presale] Live sale read failed:', readError);
+      // Keep the last known-good snapshot. A transient RPC failure must not
+      // make SALE OPEN jump to unavailable or reflow the panel.
+      if (!hasSuccessfulSaleReadRef.current) {
+        setSaleData(null);
+        setReadUnavailable(true);
+      }
+      console.warn('[PLAY presale] Live sale refresh failed:', readError);
     }
 
     if (CLAIMS_ADDRESS && buyerAddress) {
       try {
-        const state = await claimsContract.view('getClaimState', [buyerAddress]);
+        const state = await claimsContractRef.current.view('getClaimState', [buyerAddress]);
         setClaimData(parseJsonResult(state));
       } catch (claimReadError) {
-        setClaimData(null);
-        console.warn('[PLAY presale] Buyer claim read failed:', claimReadError);
+        // Preserve the last good claim snapshot through temporary RPC failures.
+        console.warn('[PLAY presale] Buyer claim refresh failed:', claimReadError);
       }
-    } else {
+    } else if (!buyerAddress) {
       setClaimData(null);
     }
-    setLoading(false);
-  }, [buyerAddress, saleContract, claimsContract]);
+
+    refreshInFlightRef.current = false;
+    if (isFirstSaleRead) setLoading(false);
+  }, [buyerAddress]);
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => { void refresh(); }, 15000);
+    const timer = window.setInterval(() => { void refresh(); }, 30000);
     return () => window.clearInterval(timer);
   }, [refresh]);
 
