@@ -408,6 +408,18 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
         <div className="play-v2-estimate-total"><span>Total ASE due</span><strong>{formatBaseUnits(totalWei)} ASE</strong></div>
       </div>
       <div className="play-v2-token-estimate"><span>Estimated PLAY allocation</span><strong>{formatBaseUnits(tokenAmount)} <em>PLAY</em></strong></div>
+      {saleData && tokenAmount > 0n && (capExceeded || saleCapExceeded) ? (
+        <div className="play-v2-caution">
+          <span>!</span>
+          <p>
+            This is an estimate only at the selected amount. It exceeds the current on-chain
+            {capExceeded ? ' cumulative wallet cap' : ' remaining presale allocation'}.
+            Current wallet allocation: {formatBaseUnits(currentAllocation)} PLAY;
+            wallet cap: {formatBaseUnits(walletCap)} PLAY.
+            The admin must adjust the real sale settings before this purchase can succeed.
+          </p>
+        </div>
+      ) : null}
       <div className="play-v2-sale-facts">
         <div><span>Current wallet allocation</span><strong>{formatBaseUnits(saleData?.walletAllocation)} PLAY</strong></div>
         <div><span>Cumulative wallet cap</span><strong>{formatBaseUnits(saleData?.walletCap)} PLAY</strong></div>
