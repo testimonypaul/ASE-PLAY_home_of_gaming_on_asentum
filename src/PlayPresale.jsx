@@ -213,13 +213,14 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [readUnavailable, setReadUnavailable] = useState(false);
   const [status, setStatus] = useState('');
   const [txHash, setTxHash] = useState('');
 
   const refresh = useCallback(async () => {
     if (!SALE_ADDRESS) {
       setSaleData(null);
-      setError('The sale contract address is not configured in this Cloudflare Pages preview.');
+      setReadUnavailable(true);
       return;
     }
     setLoading(true);
@@ -247,17 +248,21 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
         totalRaised: String(totalRaised || '0'),
         walletAllocation: String(walletAllocation || '0'),
       });
+      setReadUnavailable(false);
       setError('');
     } catch (readError) {
-      setError(String(readError?.message || readError));
+      setSaleData(null);
+      setReadUnavailable(true);
+      console.warn('[PLAY presale] Live sale read failed:', readError);
     }
 
     if (CLAIMS_ADDRESS && buyerAddress) {
       try {
         const state = await claimsContract.view('getClaimState', [buyerAddress]);
         setClaimData(parseJsonResult(state));
-      } catch {
+      } catch (claimReadError) {
         setClaimData(null);
+        console.warn('[PLAY presale] Buyer claim read failed:', claimReadError);
       }
     } else {
       setClaimData(null);
@@ -342,8 +347,9 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
       await refresh();
       setStatus('Purchase confirmed on Asentum testnet. Your PLAY allocation is recorded in the claim manager.');
     } catch (writeError) {
-      setError(String(writeError?.message || writeError));
-      setStatus('Purchase did not complete. Check the wallet and transaction receipt.');
+      console.error('[PLAY presale] Purchase transaction failed:', writeError);
+      setError('The purchase could not be confirmed. Check your wallet and transaction history before trying again.');
+      setStatus('Purchase status needs checking.');
     } finally {
       setBusy(false);
       await refresh();
@@ -373,8 +379,9 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
       setStatus('PLAY claim confirmed. Refreshing your claim state…');
       await refresh();
     } catch (writeError) {
-      setError(String(writeError?.message || writeError));
-      setStatus('Claim did not complete. Check whether the tranche is mature and open.');
+      console.error('[PLAY presale] Claim transaction failed:', writeError);
+      setError('The claim could not be confirmed. Check your wallet and transaction history before trying again.');
+      setStatus('Claim status needs checking.');
     } finally {
       setBusy(false);
       await refresh();
@@ -390,10 +397,11 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
     <aside className="play-v2-buy-panel">
       <div className="play-v2-buy-header">
         <div><small>LIVE TESTNET CONTRACT</small><h2>Presale &amp; claims</h2></div>
-        <span className={'play-v2-preview-pill ' + (saleData?.saleOpen ? 'live' : '')}>{saleData ? (saleData.saleOpen ? 'SALE OPEN' : 'SALE CLOSED') : 'READING SALE'}</span>
+        <span className={'play-v2-preview-pill ' + (saleData?.saleOpen ? 'live' : '')}>{saleData ? (saleData.saleOpen ? 'SALE OPEN' : 'SALE CLOSED') : loading ? 'CHECKING SALE' : 'LIVE DATA UNAVAILABLE'}</span>
       </div>
       {!SALE_ADDRESS ? <div className="play-v2-caution"><span>!</span><p>Set <b>VITE_PLAY_SALE_CONTRACT_ADDRESS</b> in the Cloudflare Pages preview variables to connect the deployed testnet sale contract.</p></div> : null}
-      {error ? <div className="play-v2-caution"><span>!</span><p>{error}</p></div> : null}
+      {error ? <p className="play-v2-buy-footnote" role="status">{error}</p> : null}
+      {readUnavailable && !loading ? <p className="play-v2-buy-footnote" role="status">Live sale details are temporarily unavailable. Your estimate remains visible; buying is paused until current on-chain terms can be verified.</p> : null}
       <label htmlFor="play-presale-ase">ASE amount going toward PLAY</label>
       <div className="play-v2-amount-input">
         <input id="play-presale-ase" type="number" min="0" step="0.000000000000000001" inputMode="decimal" value={aseAmount} onChange={(event) => setAseAmount(event.target.value)} disabled={busy} />
@@ -404,7 +412,7 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
       </div>
       <div className="play-v2-estimate-lines">
         <div><span>PLAY purchase value</span><strong>{formatBaseUnits(principalWei)} ASE</strong></div>
-        <div><span>Additional fee ({saleData ? (Number(saleData.feeBps) / 100).toFixed(2) : '—'}%)</span><strong>+ {formatBaseUnits(feeWei)} ASE</strong></div>
+        <div><span>Additional fee {saleData ? '(' + (Number(saleData.feeBps) / 100).toFixed(2) + '%)' : '(estimated 8%)'}</span><strong>+ {formatBaseUnits(feeWei)} ASE</strong></div>
         <div className="play-v2-estimate-total"><span>Total ASE due</span><strong>{formatBaseUnits(totalWei)} ASE</strong></div>
       </div>
       <div className="play-v2-token-estimate"><span>Estimated PLAY allocation</span><strong>{formatBaseUnits(tokenAmount)} <em>PLAY</em></strong></div>
@@ -421,10 +429,10 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
         </div>
       ) : null}
       <div className="play-v2-sale-facts">
-        <div><span>Current wallet allocation</span><strong>{formatBaseUnits(saleData?.walletAllocation)} PLAY</strong></div>
-        <div><span>Cumulative wallet cap</span><strong>{formatBaseUnits(saleData?.walletCap)} PLAY</strong></div>
-        <div><span>Total sold</span><strong>{formatBaseUnits(saleData?.totalSold)} PLAY</strong></div>
-        <div><span>Presale allocation</span><strong>{formatBaseUnits(saleData?.saleAllocation)} PLAY</strong></div>
+        <div><span>Current wallet allocation</span><strong>{saleData ? formatBaseUnits(saleData.walletAllocation) : '—'} PLAY</strong></div>
+        <div><span>Cumulative wallet cap</span><strong>{saleData ? formatBaseUnits(saleData.walletCap) : '—'} PLAY</strong></div>
+        <div><span>Total sold</span><strong>{saleData ? formatBaseUnits(saleData.totalSold) : '—'} PLAY</strong></div>
+        <div><span>Presale allocation</span><strong>{saleData ? formatBaseUnits(saleData.saleAllocation) : '—'} PLAY</strong></div>
       </div>
       <div className="play-v2-connected-wallet">
         <span className={wallet.connected ? 'connected' : ''} />
@@ -440,9 +448,9 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
       {CLAIMS_ADDRESS ? (
         <div className="play-v2-live-claims">
           <div className="play-v2-section-kicker">YOUR ON-CHAIN VESTING</div>
-          <div className="play-v2-token-estimate"><span>Recorded allocation</span><strong>{formatBaseUnits(buyerAllocation)} PLAY</strong></div>
-          <div className="play-v2-token-estimate"><span>Already claimed</span><strong>{formatBaseUnits(totalClaimed)} PLAY</strong></div>
-          <div className="play-v2-token-estimate"><span>Currently claimable</span><strong>{formatBaseUnits(totalClaimable)} PLAY</strong></div>
+          <div className="play-v2-token-estimate"><span>Recorded allocation</span><strong>{claimData ? formatBaseUnits(buyerAllocation) : '—'} PLAY</strong></div>
+          <div className="play-v2-token-estimate"><span>Already claimed</span><strong>{claimData ? formatBaseUnits(totalClaimed) : '—'} PLAY</strong></div>
+          <div className="play-v2-token-estimate"><span>Currently claimable</span><strong>{claimData ? formatBaseUnits(totalClaimable) : '—'} PLAY</strong></div>
           {tranches.length ? tranches.map((tranche) => {
             const label = Number(tranche.index) === 0 ? 'Initial 50%' : 'Week ' + tranche.index;
             const maturity = Number(tranche.maturityMs || 0);
@@ -454,8 +462,8 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
                 <button type="button" className="mini-button" disabled={busy || !wallet.connected || !tranche.open || !tranche.matured || BigInt(tranche.claimable || '0') <= 0n} onClick={() => claimTranche(Number(tranche.index))}>Claim</button>
               </div>
             );
-          }) : <p className="play-v2-buy-footnote">Connect the buyer wallet to load its on-chain claim schedule.</p>}
-          {!claimData?.globalClaimsOpen ? <p className="play-v2-buy-footnote">Global claims are currently paused by ASE-PLAY administration.</p> : null}
+          }) : <p className="play-v2-buy-footnote">{wallet.connected ? 'Vesting details will appear when live claim data is available.' : 'Connect the buyer wallet to view its vesting schedule.'}</p>}
+          {claimData && !claimData.globalClaimsOpen ? <p className="play-v2-buy-footnote">Global claims are currently paused by ASE-PLAY administration.</p> : null}
         </div>
       ) : null}
       <small className="play-v2-buy-footnote">Instant estimate uses 0.005 ASE per PLAY and an additional 8% fee. Live contract values take precedence once the sale contract read succeeds. Purchases always use confirmed on-chain values. This is a real Asentum testnet interface, not a simulated sale.</small>
