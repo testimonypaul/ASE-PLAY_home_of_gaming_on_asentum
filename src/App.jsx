@@ -292,7 +292,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
             </span><span>$PLAY Presale</span>
           </button>
         </div>
-        <div className="asecasino-sidebar-caption">DOCUMENTATION</div>
+        <div className="asecasino-sidebar-caption">WHITEPAPER / ASE-PLAY PDFs</div>
         <div className="asecasino-nav-group">
           <a
             className="asecasino-nav-item asecasino-whitepaper-link"
@@ -304,6 +304,17 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           >
             <span aria-hidden="true">▤</span>
             <span>Whitepaper</span>
+          </a>
+          <a
+            className="asecasino-nav-item asecasino-whitepaper-link"
+            href="/ASE-PLAY-Project-Overview-final.pdf"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Read the $PLAY community project overview (PDF)"
+            aria-label="Read the $PLAY community project overview (PDF)"
+          >
+            <span aria-hidden="true">▤</span>
+            <span>$PLAY Project Overview</span>
           </a>
         </div>
         <div className="asecasino-sidebar-caption">ASE-PLAY ORIGINALS</div>
