@@ -307,7 +307,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           </a>
           <a
             className="asecasino-nav-item asecasino-whitepaper-link"
-            href="/ASE-PLAY-Project-Overview.pdf"
+            href="/ASE-PLAY-Project-Overview-final.pdf"
             target="_blank"
             rel="noopener noreferrer"
             title="Read the $PLAY community project overview (PDF)"
