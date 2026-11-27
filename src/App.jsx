@@ -280,8 +280,8 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           <button type="button" title="Names Marketplace" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={() => onNavigate('names')}>
             <span aria-hidden="true">＠</span><span>Names Marketplace</span>
           </button>
-          <button type="button" title="$PLAY Token Presale" className={`asecasino-nav-item play-presale-nav-item ${page === 'presale' ? 'is-active' : ''}`} onClick={() => onNavigate('presale')}>
-            <span aria-hidden="true">✦</span><span>$PLAY Presale</span><span className="asecasino-nav-soon">SOON</span>
+          <button type="button" title="$PLAY Presale" className={`asecasino-nav-item play-presale-nav-item ${page === 'presale' ? 'is-active' : ''}`} onClick={() => onNavigate('presale')}>
+            <span className="play-presale-nav-flame" aria-hidden="true">🔥</span><span>$PLAY Presale</span>
           </button>
         </div>
         <div className="asecasino-sidebar-caption">DOCUMENTATION</div>
@@ -309,10 +309,9 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
         </div>
         <div className="asecasino-sidebar-caption">MARKETPLACE</div>
         <div className="asecasino-nav-group">
-          <button type="button" title="Names Marketplace — Coming Soon" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={() => onNavigate('names')}>
+          <button type="button" title="Names Marketplace" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={() => onNavigate('names')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">◎</span>
             <span>Names Marketplace</span>
-            <span className="asecasino-nav-soon">SOON</span>
           </button>
         </div>
         <div className="asecasino-sidebar-caption asecasino-support-caption">DISCOVER & SUPPORT</div>
