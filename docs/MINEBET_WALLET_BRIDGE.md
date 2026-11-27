@@ -4,7 +4,7 @@ This bridge lets the Mine$Bet iframe request the connected **Asentum account ide
 
 ## What ASE-PLAY implements
 
-Parent origin: `https://ase-play.fun` (preview: `https://feature-minebet-wallet-bridge-preview.aseflipgame.pages.dev`)
+Parent origin: `https://ase-play.fun` (preview: `https://feature-minebet-wallet-bridg.aseflipgame.pages.dev`)
 
 Iframe origin: `https://minebet.asebet.uk`
 
@@ -38,7 +38,7 @@ const VERSION = 1;
 const ALLOWED_PARENT_ORIGINS = new Set([
   'https://ase-play.fun',
   'https://www.ase-play.fun',
-  'https://feature-minebet-wallet-bridge-preview.aseflipgame.pages.dev',
+  'https://feature-minebet-wallet-bridg.aseflipgame.pages.dev',
 ]);
 
 let parentOrigin = '';
