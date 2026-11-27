@@ -280,8 +280,16 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           <button type="button" title="Names Marketplace" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={() => onNavigate('names')}>
             <span aria-hidden="true">＠</span><span>Names Marketplace</span>
           </button>
-          <button type="button" title="$PLAY Token Presale" className={`asecasino-nav-item play-presale-nav-item ${page === 'presale' ? 'is-active' : ''}`} onClick={() => onNavigate('presale')}>
-            <span aria-hidden="true">✦</span><span>$PLAY Presale</span><span className="asecasino-nav-soon">SOON</span>
+          <button type="button" title="$PLAY Presale" className={`asecasino-nav-item play-presale-nav-item ${page === 'presale' ? 'is-active' : ''}`} onClick={() => onNavigate('presale')}>
+            <span className="play-presale-nav-flame" aria-hidden="true">
+              <svg viewBox="0 0 24 30" focusable="false">
+                <path className="play-flame-aura" d="M12 1C10 7 4 10 4 18a8 8 0 0 0 16 0c0-5-3-8-5-11 0 5-2 7-3 8-1-5 1-9 0-14Z" />
+                <path className="play-flame-outer" d="M12 3C10 8 6 11 6 18a6 6 0 0 0 12 0c0-4-2-7-4-10 0 4-1 6-2 7-1-4 1-8 0-12Z" />
+                <path className="play-flame-tongue play-flame-tongue-left" d="M9 24c-3-3-2-7 1-10 0 4 2 5 1 8-.4 1-1 2-2 2Z" />
+                <path className="play-flame-tongue play-flame-tongue-right" d="M15 24c3-3 2-7 0-10 0 4-2 5-1 8 .2 1 1 2 1 2Z" />
+                <path className="play-flame-core" d="M12 25c-2-2-1-5 0-7 1 2 3 4 1 7-.3.5-.7.5-1 .5Z" />
+              </svg>
+            </span><span>$PLAY Presale</span>
           </button>
         </div>
         <div className="asecasino-sidebar-caption">DOCUMENTATION</div>
@@ -309,10 +317,9 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
         </div>
         <div className="asecasino-sidebar-caption">MARKETPLACE</div>
         <div className="asecasino-nav-group">
-          <button type="button" title="Names Marketplace — Coming Soon" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={() => onNavigate('names')}>
+          <button type="button" title="Names Marketplace" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={() => onNavigate('names')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">◎</span>
             <span>Names Marketplace</span>
-            <span className="asecasino-nav-soon">SOON</span>
           </button>
         </div>
         <div className="asecasino-sidebar-caption asecasino-support-caption">DISCOVER & SUPPORT</div>
