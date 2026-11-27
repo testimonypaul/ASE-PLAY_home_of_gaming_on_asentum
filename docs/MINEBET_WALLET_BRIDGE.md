@@ -65,6 +65,11 @@ if (window.parent !== window && ALLOWED_PARENT_ORIGINS.has(parentOrigin)) {
     const message = event.data;
     if (!message || message.channel !== CHANNEL || message.version !== VERSION) return;
 
+    if (message.type === 'bridge:ping') {
+      postToAsePlay('bridge:ready');
+      return;
+    }
+
     if (message.type === 'wallet:state') {
       asentumAccount = message.payload?.connected
         ? {
