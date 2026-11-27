@@ -1,5 +1,5 @@
 .play-presale-promo{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(230px,.7fr);gap:24px;align-items:center;overflow:hidden;margin:22px 0 18px;padding:clamp(20px,3vw,32px);border:1px solid rgba(41,202,241,.32);border-radius:20px;background:linear-gradient(115deg,#06111d 0%,#071d2b 54%,#062736 100%);box-shadow:0 20px 60px rgba(0,0,0,.22),inset 0 1px rgba(230,251,255,.06)}
-.play-presale-promo-mesh{position:absolute;z-index:-2;inset:-35%;opacity:.6;background:radial-gradient(ellipse at 18% 50%,rgba(0,165,220,.18),transparent 35%),radial-gradient(ellipse at 78% 42%,rgba(0,213,255,.2),transparent 27%),radial-gradient(ellipse at 56% 90%,rgba(23,118,180,.16),transparent 32%);filter:blur(20px);animation:play-presale-mesh-drift 12s ease-in-out infinite alternate}
+.play-presale-promo-mesh{position:absolute;z-index:-2;inset:-28%;opacity:.58;background:linear-gradient(90deg,rgba(2,9,22,.84) 0%,rgba(3,17,34,.66) 48%,rgba(2,11,25,.78) 100%),url('/play-token-hero-bg.jpg') center 48%/cover no-repeat;filter:blur(12px) saturate(1.12);transform:scale(1.06);animation:play-presale-mesh-drift 12s ease-in-out infinite alternate}
 .play-presale-promo-copy,.play-presale-promo-side{position:relative;z-index:1}
 .play-presale-kicker{display:flex;align-items:center;gap:8px;color:#6fe8ff;font-size:9px;font-weight:950;letter-spacing:.18em}
 .play-presale-kicker i{width:7px;height:7px;border-radius:50%;background:#3fe0ff;box-shadow:0 0 12px rgba(63,224,255,.8)}
@@ -594,3 +594,25 @@
 .play-v2-live-claims .play-v2-claim-row button:disabled{cursor:not-allowed;opacity:.35}
 .play-v2-buy-footnote a{color:#79dfff;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
 .play-v2-buy-panel button:disabled{cursor:not-allowed;opacity:.45}
+
+
+/* Homepage promo: reuse the same softened $PLAY hero artwork as the presale page. */
+.play-presale-promo {
+  background: linear-gradient(112deg, rgba(4, 13, 27, .94), rgba(5, 23, 39, .88) 58%, rgba(3, 15, 29, .94));
+  border-color: rgba(41, 202, 241, .36);
+}
+.play-presale-promo-copy p {
+  color: #b1c8d7;
+  font-size: 12.5px;
+}
+.play-presale-promo-meta,
+.play-presale-promo-side > small {
+  color: #8baaba;
+  font-size: 9px;
+}
+.play-presale-promo-count-label {
+  font-size: 9px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-presale-promo-mesh { animation: none; }
+}
