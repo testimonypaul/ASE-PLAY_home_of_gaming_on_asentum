@@ -1755,6 +1755,11 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
               onLoad={() => {
                 minebetBridgeReadyRef.current = false;
                 setMinebetBridgeStatus('waiting');
+                minebetIframeRef.current?.contentWindow?.postMessage({
+                  channel: MINEBET_BRIDGE_CHANNEL,
+                  version: MINEBET_BRIDGE_VERSION,
+                  type: 'bridge:ping',
+                }, MINEBET_ORIGIN);
               }}
             />
           </div>
