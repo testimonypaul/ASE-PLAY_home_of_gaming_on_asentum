@@ -330,75 +330,121 @@ a.asecasino-nav-item { text-decoration: none; }
 a.asecasino-nav-item:focus-visible { outline: 2px solid #65dff4; outline-offset: 2px; }
 
 
-/* $PLAY sidebar flame: upward licking fire, anchored at its base. */
+/* $PLAY sidebar flame: larger, upward-burning SVG with a hot left-to-right flame sweep. */
 .play-presale-nav-flame {
+  position: relative;
   display: inline-grid;
-  flex: 0 0 20px;
-  width: 20px;
-  height: 22px;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 30px;
   place-items: end center;
   line-height: 1;
-  filter: drop-shadow(0 0 4px rgba(255, 112, 31, .42));
+  isolation: isolate;
+  filter: drop-shadow(0 0 5px rgba(255, 112, 31, .58));
 }
 .play-presale-nav-flame svg {
+  position: relative;
+  z-index: 1;
   display: block;
-  width: 16px;
-  height: 20px;
+  width: 23px;
+  height: 28px;
   overflow: visible;
   transform-origin: 50% 100%;
 }
+.play-presale-nav-flame::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  left: -2px;
+  bottom: 3px;
+  width: 31px;
+  height: 13px;
+  pointer-events: none;
+  opacity: .72;
+  background: linear-gradient(100deg, transparent 0%, #ff5b17 20%, #ff9e24 48%, #fff0a0 61%, #ff6a18 78%, transparent 100%);
+  clip-path: polygon(0 84%, 13% 48%, 26% 60%, 40% 18%, 53% 43%, 70% 0, 84% 35%, 100% 13%, 88% 78%, 68% 64%, 52% 100%, 35% 69%, 17% 100%);
+  filter: blur(1px) drop-shadow(0 0 4px rgba(255, 111, 22, .9));
+  animation: play-flame-sweep 760ms cubic-bezier(.4,0,.2,1) infinite;
+}
+.play-presale-nav-flame::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  right: 1px;
+  top: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: #ffe5a0;
+  box-shadow: -17px 9px 0 -1px #ffad37, -7px 0 0 -1px #ff7a22;
+  filter: drop-shadow(0 0 3px #ff8a24);
+  animation: play-flame-embers 900ms ease-out infinite;
+}
 .play-flame-aura {
   fill: #ff6b21;
-  opacity: .34;
-  filter: blur(2.2px);
+  opacity: .42;
+  filter: blur(2.4px);
   transform-origin: 50% 100%;
-  animation: play-flame-aura 720ms ease-in-out infinite alternate;
+  animation: play-flame-aura 620ms ease-in-out infinite alternate;
 }
 .play-flame-outer {
-  fill: #ff7a22;
+  fill: #ff741c;
   transform-origin: 50% 100%;
-  animation: play-flame-burn 460ms ease-in-out infinite alternate;
+  animation: play-flame-burn 390ms ease-in-out infinite alternate;
 }
 .play-flame-tongue {
-  fill: #ffc12d;
+  fill: #ffd044;
   transform-box: fill-box;
   transform-origin: 50% 100%;
 }
 .play-flame-tongue-left {
-  animation: play-flame-lick-left 380ms ease-in-out infinite alternate;
+  animation: play-flame-lick-left 330ms ease-in-out infinite alternate;
 }
 .play-flame-tongue-right {
   fill: #ff9b24;
-  animation: play-flame-lick-right 510ms ease-in-out infinite alternate;
+  animation: play-flame-lick-right 440ms ease-in-out infinite alternate;
 }
 .play-flame-core {
-  fill: #fff1a6;
-  filter: drop-shadow(0 0 2px rgba(255, 232, 127, .9));
+  fill: #fff5bd;
+  filter: drop-shadow(0 0 3px rgba(255, 232, 127, .98));
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  animation: play-flame-core 340ms ease-in-out infinite alternate;
+  animation: play-flame-core 290ms ease-in-out infinite alternate;
 }
 @keyframes play-flame-burn {
-  0% { transform: scaleY(.91) scaleX(1); }
-  100% { transform: scaleY(1.09) scaleX(.94); }
+  0% { transform: scaleY(.88) scaleX(1); }
+  100% { transform: scaleY(1.18) scaleX(.94); }
 }
 @keyframes play-flame-lick-left {
-  0% { transform: scaleY(.78) skewX(-3deg); opacity: .78; }
-  100% { transform: scaleY(1.16) skewX(4deg); opacity: 1; }
+  0% { transform: scaleY(.72) skewX(-5deg); opacity: .72; }
+  100% { transform: scaleY(1.24) skewX(5deg); opacity: 1; }
 }
 @keyframes play-flame-lick-right {
-  0% { transform: scaleY(1.12) skewX(3deg); opacity: 1; }
-  100% { transform: scaleY(.82) skewX(-4deg); opacity: .76; }
+  0% { transform: scaleY(1.18) skewX(4deg); opacity: 1; }
+  100% { transform: scaleY(.76) skewX(-5deg); opacity: .74; }
 }
 @keyframes play-flame-core {
-  0% { transform: scaleY(.82); opacity: .86; }
-  100% { transform: scaleY(1.13); opacity: 1; }
+  0% { transform: scaleY(.78); opacity: .82; }
+  100% { transform: scaleY(1.18); opacity: 1; }
 }
 @keyframes play-flame-aura {
-  0% { opacity: .23; transform: scale(.92, .9); }
-  100% { opacity: .48; transform: scale(1.08, 1.12); }
+  0% { opacity: .27; transform: scale(.92, .9); }
+  100% { opacity: .56; transform: scale(1.12, 1.16); }
+}
+@keyframes play-flame-sweep {
+  0% { opacity: .08; transform: translateX(-9px) scaleX(.62) skewY(-13deg); }
+  38% { opacity: .9; }
+  100% { opacity: .12; transform: translateX(9px) scaleX(1.08) skewY(9deg); }
+}
+@keyframes play-flame-embers {
+  0% { opacity: .2; transform: translate(-2px, 4px) scale(.65); }
+  45% { opacity: 1; }
+  100% { opacity: 0; transform: translate(3px, -8px) scale(.3); }
 }
 @media (prefers-reduced-motion: reduce) {
+  .play-presale-nav-flame::before,
+  .play-presale-nav-flame::after,
   .play-presale-nav-flame *,
   .play-presale-nav-flame svg { animation: none !important; }
 }
