@@ -486,12 +486,17 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
           <div className="play-v2-token-estimate"><span>Currently claimable</span><strong>{claimData ? formatBaseUnits(totalClaimable) : '—'} PLAY</strong></div>
           <p className="play-v2-buy-footnote">Your full purchase is recorded here immediately after confirmation. Only unlocked portions can be claimed; the remaining balance stays locked under the vesting schedule.</p>
           {tranches.length ? tranches.map((tranche) => {
-            const label = Number(tranche.index) === 0 ? 'Initial 50%' : 'Week ' + tranche.index;
-            const maturity = Number(tranche.maturityMs || 0);
+            const trancheIndex = Number(tranche.index);
+            const label = trancheIndex === 0 ? 'Launch · 50%' : 'Week ' + trancheIndex + ' · 10%';
+            const timing = trancheIndex === 0
+              ? 'At token launch'
+              : trancheIndex === 1
+                ? '1 week after launch'
+                : trancheIndex + ' weeks after launch';
             return (
               <div className="play-v2-claim-row" key={tranche.index}>
                 <div className="play-v2-claim-index">{String(tranche.index).padStart(2, '0')}</div>
-                <div className="play-v2-claim-copy"><strong>{label} · {formatBaseUnits(tranche.entitlement)} PLAY</strong><small>{tranche.matured ? 'Mature' : maturity ? new Date(maturity).toLocaleString() : 'Launch schedule not activated'} · {tranche.open ? 'Admin gate open' : 'Admin gate closed'}</small></div>
+                <div className="play-v2-claim-copy"><strong>{label} · {formatBaseUnits(tranche.entitlement)} PLAY</strong><small>{timing} · {tranche.matured ? 'Mature' : 'Not yet matured'} · {tranche.open ? 'Admin gate open' : 'Admin gate closed'}</small></div>
                 <b>{formatBaseUnits(tranche.claimable)} PLAY</b>
                 <button type="button" className="mini-button" disabled={busy || !wallet.connected || !tranche.open || !tranche.matured || BigInt(tranche.claimable || '0') <= 0n} onClick={() => claimTranche(Number(tranche.index))}>Claim</button>
               </div>
