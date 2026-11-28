@@ -408,9 +408,19 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
   }
 
   const tranches = Array.isArray(claimData?.tranches) ? claimData.tranches : [];
-  const buyerAllocation = BigInt(claimData?.allocation || saleData?.walletAllocation || '0');
+  // The sale contract is the immediate purchase record; the claims manager
+  // is the vesting source. Use whichever reports the greater allocation so a
+  // just-confirmed purchase remains visible while the claims read catches up.
+  const claimsManagerAllocation = BigInt(claimData?.allocation || '0');
+  const saleWalletAllocation = BigInt(saleData?.walletAllocation || '0');
+  const buyerAllocation = claimsManagerAllocation > saleWalletAllocation
+    ? claimsManagerAllocation
+    : saleWalletAllocation;
   const totalClaimed = BigInt(claimData?.totalClaimed || '0');
   const totalClaimable = BigInt(claimData?.totalClaimable || '0');
+  const stillLockedRaw = buyerAllocation - totalClaimed - totalClaimable;
+  const stillLocked = stillLockedRaw > 0n ? stillLockedRaw : 0n;
+  const hasAllocationSnapshot = Boolean(buyerAddress && (claimData || saleData));
 
   return (
     <aside className="play-v2-buy-panel">
@@ -467,9 +477,11 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
       {CLAIMS_ADDRESS ? (
         <div className="play-v2-live-claims">
           <div className="play-v2-section-kicker">YOUR ON-CHAIN VESTING</div>
-          <div className="play-v2-token-estimate"><span>Recorded allocation</span><strong>{claimData ? formatBaseUnits(buyerAllocation) : '—'} PLAY</strong></div>
+          <div className="play-v2-token-estimate"><span>Total purchased · recorded allocation</span><strong>{hasAllocationSnapshot ? formatBaseUnits(buyerAllocation) : '—'} PLAY</strong></div>
           <div className="play-v2-token-estimate"><span>Already claimed</span><strong>{claimData ? formatBaseUnits(totalClaimed) : '—'} PLAY</strong></div>
+          <div className="play-v2-token-estimate"><span>Still locked</span><strong>{claimData ? formatBaseUnits(stillLocked) : '—'} PLAY</strong></div>
           <div className="play-v2-token-estimate"><span>Currently claimable</span><strong>{claimData ? formatBaseUnits(totalClaimable) : '—'} PLAY</strong></div>
+          <p className="play-v2-buy-footnote">Your full purchase is recorded here immediately after confirmation. Only unlocked portions can be claimed; the remaining balance stays locked under the vesting schedule.</p>
           {tranches.length ? tranches.map((tranche) => {
             const label = Number(tranche.index) === 0 ? 'Initial 50%' : 'Week ' + tranche.index;
             const maturity = Number(tranche.maturityMs || 0);
