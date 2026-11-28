@@ -616,3 +616,48 @@
 @media (prefers-reduced-motion: reduce) {
   .play-presale-promo-mesh { animation: none; }
 }
+
+
+/* $PLAY homepage live status and shared seven-day countdown. */
+.play-presale-kicker-live i,
+.play-presale-live-status i {
+  background: #39e879;
+  box-shadow: 0 0 11px rgba(57,232,121,.82);
+}
+.play-presale-promo-live-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.play-presale-live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: max-content;
+  padding: 5px 8px;
+  border: 1px solid rgba(57,232,121,.28);
+  border-radius: 999px;
+  color: #a7f3c1;
+  background: rgba(15,91,47,.2);
+  font-size: 8px;
+  font-weight: 1000;
+  letter-spacing: .13em;
+}
+.play-presale-live-status i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  animation: play-live-dot-pulse 1.8s ease-in-out infinite;
+}
+.play-presale-promo-count-label {
+  text-align: right;
+}
+@keyframes play-live-dot-pulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 10px rgba(57,232,121,.8); }
+  50% { opacity: .56; box-shadow: 0 0 3px rgba(57,232,121,.35); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-presale-live-status i { animation: none; }
+}

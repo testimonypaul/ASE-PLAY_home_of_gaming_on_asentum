@@ -23,7 +23,7 @@ function PlayTokenWordmark({ className = '' }) {
   );
 }
 
-const PRESALE_START = String(import.meta.env.VITE_PLAY_PRESALE_STARTS_AT || '').trim();
+const PRESALE_COUNTDOWN_ENDS_AT = String(import.meta.env.VITE_PLAY_PRESALE_COUNTDOWN_ENDS_AT || '2026-12-05T17:55:00+01:00').trim();
 const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase1uwxr3d857ud0rw94x4e7gju0lz8sagraqkzgsx').trim();
 const SALE_ADDRESS = String(import.meta.env.VITE_PLAY_SALE_CONTRACT_ADDRESS || 'ase1dt0h0zctll4tz8zuu5cav7xupmpccjgndztaqw').trim();
 const CLAIMS_ADDRESS = String(import.meta.env.VITE_PLAY_CLAIMS_CONTRACT_ADDRESS || 'ase1a5r367a6tf9avv2ffn8xkfrahar2sm7cnmzr72').trim();
@@ -61,8 +61,8 @@ function countdownTo(value, now) {
 }
 
 function TimeDigits({ countdown, compact = false }) {
-  if (!countdown) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>DATE &amp; TIME TO BE ANNOUNCED</div>;
-  if (countdown.reached) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>SCHEDULED START REACHED · AWAITING ACTIVATION</div>;
+  if (!countdown) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>LIVE NOW · 7-DAY COUNTDOWN</div>;
+  if (countdown.reached) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>7-DAY COUNTDOWN COMPLETE · LIVE STATUS REMAINS ON</div>;
   const values = [
     ['DAYS', countdown.days],
     ['HRS', countdown.hours],
@@ -83,21 +83,24 @@ function WalletAddress({ address }) {
 
 export function PlayPresalePromo({ onOpen = () => {} }) {
   const now = useClock();
-  const countdown = useMemo(() => countdownTo(PRESALE_START, now), [now]);
+  const countdown = useMemo(() => countdownTo(PRESALE_COUNTDOWN_ENDS_AT, now), [now]);
   return (
     <section className="play-presale-promo" aria-label="$PLAY token presale announcement">
       <div className="play-presale-promo-mesh" aria-hidden="true" />
       <div className="play-presale-promo-copy">
-        <div className="play-presale-kicker"><i /> ASE-PLAY TOKEN DEBUT</div>
+        <div className="play-presale-kicker play-presale-kicker-live"><i /> ASE-PLAY TOKEN DEBUT</div>
         <h3 className="play-presale-promo-title">Meet <PlayTokenWordmark className="play-token-wordmark-promo" />.</h3>
         <p>A separate community utility token for ASE-PLAY's games, NFT experiences and programmes. $PLAY does not replace ASE, Asentum's native network asset.</p>
         <div className="play-presale-promo-meta"><span>ASENTUM</span><b /> <span>COMMUNITY UTILITY TOKEN</span></div>
       </div>
       <div className="play-presale-promo-side">
-        <div className="play-presale-promo-count-label">PRESALE COUNTDOWN</div>
+        <div className="play-presale-promo-live-row">
+          <span className="play-presale-live-status"><i aria-hidden="true" /> LIVE NOW</span>
+          <div className="play-presale-promo-count-label">7-DAY COUNTDOWN</div>
+        </div>
         <TimeDigits countdown={countdown} compact />
         <button type="button" onClick={onOpen}>EXPLORE $PLAY PRESALE <span aria-hidden="true">↗</span></button>
-        <small>Sale details and purchase access will open after on-chain setup is verified.</small>
+        <small>Follow official ASE-PLAY channels for presale updates and claim announcements.</small>
       </div>
       <div className="play-presale-promo-orb" aria-hidden="true"><PlayTokenGlyph className="play-presale-promo-glyph" /></div>
     </section>
@@ -112,12 +115,12 @@ function formatNumber(value, maximumFractionDigits = 2) {
 
 function ClaimTimeline() {
   const releases = [
-    { label: 'At claim opening', amount: '50%', detail: 'Initial release · available 30 minutes after the recorded public launch' },
-    { label: 'Week 1', amount: '10%', detail: '7 days after launch' },
-    { label: 'Week 2', amount: '10%', detail: '14 days after launch' },
-    { label: 'Week 3', amount: '10%', detail: '21 days after launch' },
-    { label: 'Week 4', amount: '10%', detail: '28 days after launch' },
-    { label: 'Week 5', amount: '10%', detail: '35 days after launch · final release' },
+    { label: 'Initial release', amount: '50%', detail: 'Claim opening timing will be announced by ASE-PLAY' },
+    { label: 'Release 01', amount: '10%', detail: 'Release timing will be announced by ASE-PLAY' },
+    { label: 'Release 02', amount: '10%', detail: 'Release timing will be announced by ASE-PLAY' },
+    { label: 'Release 03', amount: '10%', detail: 'Release timing will be announced by ASE-PLAY' },
+    { label: 'Release 04', amount: '10%', detail: 'Release timing will be announced by ASE-PLAY' },
+    { label: 'Final release', amount: '10%', detail: 'Final release timing will be announced by ASE-PLAY' },
   ];
   return (
     <div className="play-v2-claim-list">
@@ -139,7 +142,7 @@ function PresaleFaq() {
   const faqs = [
     {
       q: 'When do I receive my PLAY?',
-      a: 'PLAY is not released immediately at purchase. Once the public token and market launch is recorded, 50% becomes eligible 30 minutes later. The remaining 50% unlocks in five weekly 10% portions. You initiate each claim from your connected wallet when the release is open.'
+      a: 'PLAY is not released immediately at purchase. The allocation is released in six portions: an initial 50%, followed by five additional 10% releases. ASE-PLAY will announce claim-opening dates and times separately. You initiate each claim from your connected wallet when the release is open.'
     },
     {
       q: 'Can I claim as soon as a release matures?',
@@ -586,12 +589,12 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
       <section className="play-v2-vesting-section">
         <div className="play-v2-section-heading">
           <div><div className="play-v2-section-kicker">03 / BUYER RELEASES</div><h2>Your PLAY unlocks in six steps.</h2></div>
-          <p>Every buyer follows the same release schedule, calculated from their original purchase allocation.</p>
+          <p>Every buyer follows the same six-part release structure, calculated from their original purchase allocation. Exact claim dates and times will be announced separately by ASE-PLAY.</p>
         </div>
         <div className="play-v2-vesting-card">
           <div className="play-v2-vesting-intro">
             <div className="play-v2-vesting-big"><strong>50%</strong><span>initial release</span></div>
-            <p><b>First claim:</b> 30 minutes after the public token and market launch is recorded. The remaining 50% releases as five weekly portions of 10% each.</p>
+            <p><b>Release structure:</b> 50% in the initial portion, followed by five additional portions of 10% each. ASE-PLAY will publish the exact claim dates and times in separate announcements.</p>
           </div>
           <ClaimTimeline />
           <div className="play-v2-vesting-rules">
