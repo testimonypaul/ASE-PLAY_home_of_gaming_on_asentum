@@ -23,7 +23,7 @@ function PlayTokenWordmark({ className = '' }) {
   );
 }
 
-const PRESALE_COUNTDOWN_ENDS_AT = String(import.meta.env.VITE_PLAY_PRESALE_COUNTDOWN_ENDS_AT || '2026-12-05T17:52:00+01:00').trim();
+const PRESALE_COUNTDOWN_ENDS_AT = String(import.meta.env.VITE_PLAY_PRESALE_COUNTDOWN_ENDS_AT || '2026-12-05T17:55:00+01:00').trim();
 const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase1uwxr3d857ud0rw94x4e7gju0lz8sagraqkzgsx').trim();
 const SALE_ADDRESS = String(import.meta.env.VITE_PLAY_SALE_CONTRACT_ADDRESS || 'ase1dt0h0zctll4tz8zuu5cav7xupmpccjgndztaqw').trim();
 const CLAIMS_ADDRESS = String(import.meta.env.VITE_PLAY_CLAIMS_CONTRACT_ADDRESS || 'ase1a5r367a6tf9avv2ffn8xkfrahar2sm7cnmzr72').trim();
@@ -61,7 +61,7 @@ function countdownTo(value, now) {
 }
 
 function TimeDigits({ countdown, compact = false }) {
-  if (!countdown) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>DATE &amp; TIME TO BE ANNOUNCED</div>;
+  if (!countdown) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>LIVE NOW · 7-DAY COUNTDOWN</div>;
   if (countdown.reached) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>7-DAY COUNTDOWN COMPLETE · LIVE STATUS REMAINS ON</div>;
   const values = [
     ['DAYS', countdown.days],
