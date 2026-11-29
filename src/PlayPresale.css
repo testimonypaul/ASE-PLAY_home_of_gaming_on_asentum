@@ -661,3 +661,121 @@
 @media (prefers-reduced-motion: reduce) {
   .play-presale-live-status i { animation: none; }
 }
+
+
+/* $PLAY FAQ, contract reference and footer readability polish */
+.play-v2-page {
+  font-family: Inter, "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* FAQ questions and explanations */
+.play-v2-page .play-v2-faq-item summary {
+  padding: 15px 16px;
+  color: #e5f3ff;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+.play-v2-page .play-v2-faq-item summary span {
+  flex: 0 0 auto;
+  font-size: 19px;
+  font-weight: 650;
+}
+.play-v2-page .play-v2-faq-item p {
+  padding: 0 16px 16px;
+  color: #a5bdcf;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.8;
+}
+
+/* On-chain contract reference */
+.play-v2-page .play-v2-contract-footer {
+  gap: 18px;
+  padding: 17px 18px;
+}
+.play-v2-page .play-v2-contract-footer small {
+  color: #82cbe6;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.14em;
+}
+.play-v2-page .play-v2-contract-footer strong {
+  color: #f0f8ff;
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+}
+.play-v2-page .play-v2-contract-footer > div:first-child span {
+  color: #a7c2d5;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.play-v2-page .play-v2-contract-actions a,
+.play-v2-page .play-v2-contract-actions button {
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.06em;
+}
+
+/* Footer brand line, navigation and risk note */
+.play-v2-page .play-v2-footer > span {
+  color: #a0bdcf;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.6;
+}
+.play-v2-page .play-v2-footer > button {
+  color: #83e4f7;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.06em;
+}
+.play-v2-page .play-v2-footer p {
+  color: #9ab2c4;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.8;
+}
+
+@media (max-width: 620px) {
+  .play-v2-page .play-v2-faq-item summary {
+    padding: 14px;
+    font-size: 13.5px;
+  }
+  .play-v2-page .play-v2-faq-item p {
+    padding: 0 14px 15px;
+    font-size: 12.5px;
+    line-height: 1.75;
+  }
+  .play-v2-page .play-v2-contract-footer {
+    padding: 15px;
+  }
+  .play-v2-page .play-v2-contract-actions {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .play-v2-page .play-v2-contract-actions a,
+  .play-v2-page .play-v2-contract-actions button {
+    font-size: 9.5px;
+  }
+  .play-v2-page .play-v2-footer > span,
+  .play-v2-page .play-v2-footer > button {
+    font-size: 9.5px;
+  }
+  .play-v2-page .play-v2-footer p {
+    font-size: 12px;
+  }
+}
+
+
+/* Live presale status pills in the hero and current sale facts. */
+.play-v2-page .play-presale-status-dot.is-live{background:#39e879;box-shadow:0 0 11px rgba(57,232,121,.78)}
+.play-v2-page .play-v2-live-status-text{color:#82f3bd}

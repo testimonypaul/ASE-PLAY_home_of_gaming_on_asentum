@@ -203,7 +203,7 @@ function parseJsonResult(value) {
   return value;
 }
 
-function LivePresalePanel({ connected, walletAddress, openConnect }) {
+function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataChange = () => {} }) {
   const wallet = useWallet();
   const client = useAsentum();
   const saleContract = useContract(SALE_ADDRESS || ZERO_ADDRESS);
@@ -253,7 +253,7 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
         buyerAddress ? contract.view('getWalletAllocation', [buyerAddress]) : Promise.resolve('0'),
       ]);
 
-      setSaleData({
+      const nextSaleData = {
         saleOpen: saleOpen === true || String(saleOpen) === 'true',
         walletCap: String(walletCap || '0'),
         saleAllocation: String(saleAllocation || '0'),
@@ -262,7 +262,9 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
         totalSold: String(totalSold || '0'),
         totalRaised: String(totalRaised || '0'),
         walletAllocation: String(walletAllocation || '0'),
-      });
+      };
+      setSaleData(nextSaleData);
+      onSaleDataChange(nextSaleData);
       hasSuccessfulSaleReadRef.current = true;
       setReadUnavailable(false);
       setError('');
@@ -271,6 +273,7 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
       // make SALE OPEN jump to unavailable or reflow the panel.
       if (!hasSuccessfulSaleReadRef.current) {
         setSaleData(null);
+        onSaleDataChange(null);
         setReadUnavailable(true);
       }
       console.warn('[PLAY presale] Live sale refresh failed:', readError);
@@ -512,8 +515,16 @@ function LivePresalePanel({ connected, walletAddress, openConnect }) {
 
 export default function PlayPresale({ connected = false, walletAddress = '', openConnect = () => {}, onBack = () => {} }) {
   const [copied, setCopied] = useState(false);
+  const [liveSaleData, setLiveSaleData] = useState(null);
   const hasToken = Boolean(TOKEN_ADDRESS);
   const tokenExplorerUrl = 'https://explorer.asentum.com/address/' + TOKEN_ADDRESS;
+  const saleStatusLabel = liveSaleData
+    ? (liveSaleData.saleOpen ? 'PRESALE LIVE · TESTNET' : 'PRESALE CLOSED · TESTNET')
+    : 'SYNCING ON-CHAIN STATUS';
+  const currentSalePrice = liveSaleData ? formatBaseUnits(liveSaleData.pricePerPlayWei) : '—';
+  const currentSaleAllocation = liveSaleData ? formatBaseUnits(liveSaleData.saleAllocation) : '—';
+  const currentWalletCap = liveSaleData ? formatBaseUnits(liveSaleData.walletCap) : '—';
+  const currentSaleFee = liveSaleData ? formatNumber(Number(liveSaleData.feeBps) / 100, 2) : '—';
 
   async function copyTokenAddress() {
     try {
@@ -538,35 +549,35 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
             <span>ASENTUM ARC-20</span><span>FIXED SUPPLY</span><span>ASE-PLAY ECOSYSTEM</span>
           </div>
         </div>
-        <div className="play-presale-head-status"><span className="play-presale-status-dot" /> PRESALE PREPARATION</div>
+        <div className="play-presale-head-status"><span className={'play-presale-status-dot' + (liveSaleData?.saleOpen ? ' is-live' : '')} /> {saleStatusLabel}</div>
       </header>
 
       <section className="play-v2-stat-strip" aria-label="$PLAY at a glance">
         <article><small>MAXIMUM SUPPLY</small><strong>{formatNumber(TOKEN_SUPPLY, 0)} <em>PLAY</em></strong><span>Fixed supply</span></article>
-        <article><small>PRESALE PRICE</small><strong>0.005 <em>ASE</em></strong><span>Per PLAY</span></article>
-        <article><small>SALE ALLOCATION</small><strong>{formatNumber(SALE_ALLOCATION / 1000000, 0)}M <em>PLAY</em></strong><span>Maximum sale inventory</span></article>
-        <article><small>ADDITIONAL FEE</small><strong>8<em>%</em></strong><span>Added on top of purchase</span></article>
+        <article><small>PRESALE PRICE</small><strong>{currentSalePrice} <em>ASE</em></strong><span>Per PLAY · live contract value</span></article>
+        <article><small>SALE ALLOCATION</small><strong>{liveSaleData ? currentSaleAllocation : '—'} <em>PLAY</em></strong><span>Live contract allocation</span></article>
+        <article><small>ADDITIONAL FEE</small><strong>{currentSaleFee}<em>%</em></strong><span>Live contract fee · added on top</span></article>
       </section>
 
       <section className="play-v2-sale-grid" aria-label="Presale details and calculator">
         <div className="play-v2-sale-panel">
           <div className="play-v2-section-kicker">01 / THE PRESALE</div>
-          <h2>Get ready for $PLAY.</h2>
-          <p className="play-v2-section-lead">Choose how much ASE you want to put toward PLAY. The 8% purchase fee is added separately, so your full chosen amount goes toward your token allocation.</p>
+          <h2>{!liveSaleData ? 'Connecting to the live presale.' : liveSaleData.saleOpen ? 'The $PLAY presale is live.' : 'The $PLAY presale is closed.'}</h2>
+          <p className="play-v2-section-lead">Choose how much native ASE to put toward PLAY. The live price and additional purchase fee below are read directly from the deployed sale contract; your full chosen amount goes toward your PLAY allocation.</p>
           <div className="play-v2-price-highlight">
-            <div><small>FIXED PRESALE PRICE</small><strong>0.005 <em>ASE</em></strong><span>for 1 PLAY</span></div>
-            <div className="play-v2-price-badge">8% fee<br/><b>on top</b></div>
+            <div><small>LIVE PRESALE PRICE</small><strong>{currentSalePrice} <em>ASE</em></strong><span>for 1 PLAY · on-chain</span></div>
+            <div className="play-v2-price-badge">{currentSaleFee}% fee<br/><b>on top</b></div>
           </div>
           <div className="play-v2-sale-facts">
             <div><span>Payment asset</span><strong>Native ASE</strong></div>
-            <div><span>Sale allocation</span><strong>Up to {formatNumber(SALE_ALLOCATION, 0)} PLAY</strong></div>
-            <div><span>Wallet purchase limit</span><strong>Cumulative limit applies</strong></div>
-            <div><span>Sale opening</span><strong>Date to be announced</strong></div>
+            <div><span>Sale allocation</span><strong>{liveSaleData ? currentSaleAllocation + ' PLAY' : 'Reading sale contract…'}</strong></div>
+            <div><span>Wallet purchase limit</span><strong>{liveSaleData ? currentWalletCap + ' PLAY · cumulative' : 'Reading sale contract…'}</strong></div>
+            <div><span>Sale status</span><strong className={liveSaleData?.saleOpen ? 'play-v2-live-status-text' : ''}>{liveSaleData ? (liveSaleData.saleOpen ? 'OPEN · LIVE ON TESTNET' : 'CLOSED ON TESTNET') : 'Checking on-chain status…'}</strong></div>
           </div>
-          <div className="play-v2-caution"><span>ⓘ</span><p>Your wallet's purchase limit is cumulative across transactions, not reset each time you buy. The final wallet cap and sale dates will be published with the verified sale contract.</p></div>
+          <div className="play-v2-caution"><span>ⓘ</span><p>The cumulative wallet cap and sale status shown above are read from the deployed presale contract. The cap applies across all purchases made by the same wallet. Sale status refreshes automatically with the live contract data.</p></div>
         </div>
 
-        <LivePresalePanel connected={connected} walletAddress={walletAddress} openConnect={openConnect} />
+        <LivePresalePanel connected={connected} walletAddress={walletAddress} openConnect={openConnect} onSaleDataChange={setLiveSaleData} />
       </section>
 
       <section className="play-v2-allocation-section">
