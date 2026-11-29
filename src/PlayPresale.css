@@ -774,3 +774,8 @@
     font-size: 12px;
   }
 }
+
+
+/* Live presale status pills in the hero and current sale facts. */
+.play-v2-page .play-presale-status-dot.is-live{background:#39e879;box-shadow:0 0 11px rgba(57,232,121,.78)}
+.play-v2-page .play-v2-live-status-text{color:#82f3bd}
