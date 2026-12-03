@@ -3,7 +3,7 @@ name: Export old $PLAY presale events
 on:
   push:
     branches:
-      - migration/export-old-sale-events
+      - main
     paths:
       - ".github/workflows/export-old-play-sale-events.yml"
       - "scripts/export-old-play-sale-events.mjs"
