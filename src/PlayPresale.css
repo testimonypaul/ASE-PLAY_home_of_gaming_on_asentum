@@ -779,3 +779,12 @@
 /* Live presale status pills in the hero and current sale facts. */
 .play-v2-page .play-presale-status-dot.is-live{background:#39e879;box-shadow:0 0 11px rgba(57,232,121,.78)}
 .play-v2-page .play-v2-live-status-text{color:#82f3bd}
+
+
+/* Manual release banner — timer-free */
+.play-presale-promo-manual-status{display:grid;gap:5px;min-height:76px;align-content:center;padding:12px 13px;border:1px solid rgba(80,206,232,.16);border-radius:9px;background:rgba(3,20,31,.72)}
+.play-presale-promo-manual-status strong{color:#ecfbff;font-size:clamp(18px,2.8vw,23px);font-weight:1000;letter-spacing:-.035em}
+.play-presale-promo-manual-status span{color:#80a9b8;font-size:9px;line-height:1.45}
+.play-v2-claim-row .play-v2-claim-copy small{line-height:1.45}
+.play-v2-claim-row .mini-button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:760px){.play-presale-promo{grid-template-columns:1fr}.play-presale-promo-side{max-width:none}.play-presale-promo-orb{right:9%;top:30%;width:120px;opacity:.45}}
