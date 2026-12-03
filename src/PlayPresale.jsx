@@ -106,7 +106,7 @@ function PresaleFaq() {
   const faqs = [
     {
       q: 'How are PLAY claims released?',
-      a: 'Your allocation is split into six portions: an initial 50%, followed by five 10% releases. There is no timer or automatic weekly unlock. ASE-PLAY manually controls the global claims switch and each individual release gate.'
+      a: 'Your allocation is split into six portions: an initial 50%, followed by five 10% releases. There is no timer or automatic unlock schedule. ASE-PLAY manually controls the global claims switch and each individual release gate.'
     },
     {
       q: 'What makes a release claimable?',
@@ -374,7 +374,7 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
 
   const tranches = Array.isArray(claimData?.tranches) ? claimData.tranches : [];
   // The sale contract is the immediate purchase record; the claims manager
-  // is the vesting source. Use whichever reports the greater allocation so a
+  // is the manual claims source. Use whichever reports the greater allocation so a
   // just-confirmed purchase remains visible while the claims read catches up.
   const claimsManagerAllocation = BigInt(claimData?.allocation || '0');
   const saleWalletAllocation = BigInt(saleData?.walletAllocation || '0');
@@ -400,9 +400,12 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
   return (
     <aside className="play-v2-buy-panel">
       <div className="play-v2-buy-header">
-        <div><small>LIVE TESTNET CONTRACT</small><h2>Presale &amp; claims</h2></div>
+        <div><small>LIVE ASENTUM TESTNET CONTRACT</small><h2>Presale &amp; claims</h2></div>
         <span className={'play-v2-preview-pill ' + (saleData?.saleOpen ? 'live' : '')}>{saleData ? (saleData.saleOpen ? 'SALE OPEN' : 'SALE CLOSED') : loading ? 'CHECKING SALE' : 'LIVE DATA UNAVAILABLE'}</span>
       </div>
+      {saleData?.migrationOpen && !saleData?.migrationFinalized ? (
+        <div className="play-v2-caution"><span>!</span><p>Verified earlier buyer allocations are being migrated. Public purchases remain closed until migration is finalized and the on-chain sale switch is opened.</p></div>
+      ) : null}
       {!SALE_ADDRESS ? <div className="play-v2-caution"><span>!</span><p>Set <b>VITE_PLAY_SALE_CONTRACT_ADDRESS</b> in the Cloudflare Pages preview variables to connect the deployed testnet sale contract.</p></div> : null}
       {error ? <p className="play-v2-buy-footnote" role="status">{error}</p> : null}
       {readUnavailable && !loading ? <p className="play-v2-buy-footnote" role="status">Live sale details are temporarily unavailable. Your estimate remains visible; buying is paused until current on-chain terms can be verified.</p> : null}
@@ -572,18 +575,18 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
         </div>
       </section>
 
-      <section className="play-v2-vesting-section">
+      <section className="play-v2-claim-release-section">
         <div className="play-v2-section-heading">
           <div><div className="play-v2-section-kicker">03 / BUYER RELEASES</div><h2>Six releases. Opened manually.</h2></div>
           <p>Every buyer follows the same six-part release structure, calculated from their original purchase allocation. ASE-PLAY manually controls when each release gate opens or closes.</p>
         </div>
-        <div className="play-v2-vesting-card">
-          <div className="play-v2-vesting-intro">
-            <div className="play-v2-vesting-big"><strong>50%</strong><span>initial release</span></div>
+        <div className="play-v2-claim-release-card">
+          <div className="play-v2-claim-release-intro">
+            <div className="play-v2-claim-release-big"><strong>50%</strong><span>initial release</span></div>
             <p><b>Release structure:</b> 50% in the initial portion, followed by five additional portions of 10% each. The owner opens each release gate manually; there is no timer or automatic release.</p>
           </div>
           <ClaimTimeline />
-          <div className="play-v2-vesting-rules">
+          <div className="play-v2-claim-release-rules">
             <div><b>YOU CLAIM MANUALLY</b><span>Connect your wallet and initiate each release yourself. Tokens are not sent automatically.</span></div>
             <div><b>ADMIN-CONTROLLED OPENING</b><span>Claims require the global switch and the individual release switch to be open. Either can be paused.</span></div>
             <div><b>NO EXPIRY</b><span>Missed releases accumulate. Unclaimed PLAY remains in your allocation and can be claimed when both gates are open again.</span></div>
