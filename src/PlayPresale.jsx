@@ -23,7 +23,7 @@ function PlayTokenWordmark({ className = '' }) {
   );
 }
 
-// V2 Asentum testnet deployments. Cloudflare Preview variables override these values.
+// New Asentum testnet contracts. Cloudflare Preview variables override these values.
 const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase1t94yemzm5u0vlapl7s6303sh0ug7jjf2dq8qy0').trim();
 const SALE_ADDRESS = String(import.meta.env.VITE_PLAY_SALE_CONTRACT_ADDRESS || 'ase1t453xmrzvkd9clp8hxretg2nx3ndamuj489e9p').trim();
 const CLAIMS_ADDRESS = String(import.meta.env.VITE_PLAY_CLAIMS_CONTRACT_ADDRESS || 'ase1w3ma7hynfzjm0atgcn8hygnah8vkufcaxp39qm').trim();
