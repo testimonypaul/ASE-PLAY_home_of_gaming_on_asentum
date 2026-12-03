@@ -1,0 +1,40 @@
+name: Export old $PLAY presale events
+
+on:
+  push:
+    branches:
+      - migration/export-old-sale-events
+    paths:
+      - ".github/workflows/export-old-play-sale-events.yml"
+      - "scripts/export-old-play-sale-events.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  export-old-sale-events:
+    name: Read-only Asentum history export
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out migration branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install read-only Asentum MCP client
+        run: npm install --no-save --package-lock=false @modelcontextprotocol/sdk@1 @asentum/mcp@0.2.0
+      - name: Export historical purchase events
+        run: node scripts/export-old-play-sale-events.mjs
+        env:
+          ASENTUM_DISABLE_WRITES: "1"
+      - name: Upload export even if reconciliation needs review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-old-sale-event-export
+          path: migration/old-sale-event-export/
+          if-no-files-found: warn
+          retention-days: 14
