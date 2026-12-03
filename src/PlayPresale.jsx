@@ -176,7 +176,8 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
   const client = useAsentum();
   const saleContract = useContract(SALE_ADDRESS || ZERO_ADDRESS);
   const claimsContract = useContract(CLAIMS_ADDRESS || ZERO_ADDRESS);
-  const buyerAddress = String(wallet.ase1Address || wallet.address || '').trim();
+  // Imported buyer entitlements are keyed by the original 0x account format.
+  const buyerAddress = String(wallet.address || wallet.ase1Address || '').trim();
   const displayWallet = wallet.ase1Address || buyerAddress || walletAddress || '';
   const [aseAmount, setAseAmount] = useState('5');
   const [saleData, setSaleData] = useState(null);
