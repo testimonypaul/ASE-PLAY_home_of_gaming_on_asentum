@@ -120,6 +120,14 @@ async function mapLimit(items, limit, fn) {
   return results;
 }
 
+function format18(value) {
+  const amount = BigInt(value);
+  const whole = amount / 1000000000000000000n;
+  const fraction = (amount % 1000000000000000000n)
+    .toString().padStart(18, '0').replace(/0+$/, '');
+  return whole.toLocaleString('en-US') + (fraction ? '.' + fraction : '');
+}
+
 let client, transport;
 const result = {
   generatedAt: new Date().toISOString(),
@@ -129,8 +137,9 @@ const result = {
   testWallet: TEST_WALLET,
   transactionRows: 0,
   pagesFetched: 0,
-  receiptsRetrieved: 0,
-  missingOrFailedReceipts: [],
+  successfulReceipts: 0,
+  revertedTransactions: [],
+  unresolvedReceipts: [],
   malformedPurchaseEvents: [],
   events: [],
 };
@@ -188,14 +197,24 @@ try {
         name: 'get_receipt',
         arguments: { hash, finalizedOnly: true },
       }), 'get_receipt ' + hash);
-      if (!receipt || receipt.success === false || receipt.status === '0x0') {
-        result.missingOrFailedReceipts.push({ hash, reason: receipt?.error || 'Missing or failed receipt', blockNumber: row.block_number ?? null });
+      if (!receipt) {
+        result.unresolvedReceipts.push({ hash, reason: 'Empty receipt response', blockNumber: row.block_number ?? null });
         return null;
       }
-      result.receiptsRetrieved += 1;
+      if (receipt.success === false || receipt.status === '0x0') {
+        result.revertedTransactions.push({ hash, reason: receipt.error || 'Transaction reverted', blockNumber: receipt.blockNumber ?? row.block_number ?? null });
+        return null;
+      }
+      result.successfulReceipts += 1;
       return { row, receipt };
     } catch (error) {
-      result.missingOrFailedReceipts.push({ hash, reason: error?.message || String(error), blockNumber: row.block_number ?? null });
+      const reason = error?.message || String(error);
+      const failure = { hash, reason, blockNumber: row.block_number ?? null };
+      if (/contract call failed|execution reverted|transaction reverted/i.test(reason)) {
+        result.revertedTransactions.push(failure);
+      } else {
+        result.unresolvedReceipts.push(failure);
+      }
       return null;
     }
   });
@@ -208,8 +227,10 @@ try {
     for (let i = 0; i < events.length; i++) {
       const event = events[i];
       try {
-        const buyer = String(event.args.buyer ?? '').toLowerCase();
+        const buyerInput = String(event.args.buyer ?? '').trim().toLowerCase();
+        const buyer = /^0x[0-9a-f]{40}$/.test(buyerInput) ? buyerInput : ase1ToHex(buyerInput);
         if (!/^0x[0-9a-f]{40}$/.test(buyer)) stop('Invalid event buyer.');
+        const buyerAsentum = buyerInput.startsWith('ase1') ? buyerInput : null;
         const playAmount = digits(event.args.playAmount, 'playAmount');
         const principalAseWei = digits(event.args.principalAseWei, 'principalAseWei');
         const feeAseWei = digits(event.args.feeAseWei, 'feeAseWei');
@@ -224,6 +245,7 @@ try {
           timestamp: item.row.timestamp ?? null,
           eventIndex,
           buyer,
+          buyerAsentum,
           playAmount,
           principalAseWei,
           feeAseWei,
@@ -248,13 +270,23 @@ try {
     .filter(e => e.buyer === testWalletHex)
     .reduce((sum, e) => sum + BigInt(e.playAmount), 0n);
   const genuine = gross - testAmount;
+  const principalGross = result.events.reduce((sum, event) => sum + BigInt(event.principalAseWei), 0n);
+  const feesGross = result.events.reduce((sum, event) => sum + BigInt(event.feeAseWei), 0n);
+  const paymentGross = result.events.reduce((sum, event) => sum + BigInt(event.totalPaidAseWei), 0n);
   const allocationMap = new Map();
   for (const event of result.events) {
-    allocationMap.set(event.buyer, (allocationMap.get(event.buyer) || 0n) + BigInt(event.playAmount));
+    const current = allocationMap.get(event.buyer) || { amount: 0n, buyerAsentum: event.buyerAsentum };
+    current.amount += BigInt(event.playAmount);
+    if (!current.buyerAsentum && event.buyerAsentum) current.buyerAsentum = event.buyerAsentum;
+    allocationMap.set(event.buyer, current);
   }
   const genuineBuyers = [...allocationMap.entries()]
     .filter(([buyer]) => buyer !== testWalletHex)
-    .map(([buyer, amount]) => ({ buyer, allocation: amount.toString() }))
+    .map(([buyer, record]) => ({
+      buyer,
+      buyerAsentum: record.buyerAsentum,
+      allocation: record.amount.toString(),
+    }))
     .sort((a, b) => a.buyer.localeCompare(b.buyer));
 
   result.reconciliation = {
@@ -266,10 +298,19 @@ try {
     exportedTestWalletAllocationBaseUnits: testAmount.toString(),
     testWalletMatchesExpected: testAmount === EXPECTED_TEST,
     genuineBuyerPlayBaseUnits: genuine.toString(),
+    genuineBuyerPlay: format18(genuine),
     genuineBuyerCount: genuineBuyers.length,
     purchaseEventCount: result.events.length,
-    unresolvedReceiptCount: result.missingOrFailedReceipts.length,
+    successfulReceiptCount: result.successfulReceipts,
+    revertedTransactionCount: result.revertedTransactions.length,
+    unresolvedReceiptCount: result.unresolvedReceipts.length,
     malformedEventCount: result.malformedPurchaseEvents.length,
+    principalAseWeiFromEvents: principalGross.toString(),
+    principalASEFromEvents: format18(principalGross),
+    feesAseWeiFromEvents: feesGross.toString(),
+    feesASEFromEvents: format18(feesGross),
+    totalPaidAseWeiFromEvents: paymentGross.toString(),
+    totalPaidASEFromEvents: format18(paymentGross),
   };
   result.genuineBuyerManifest = genuineBuyers;
 
@@ -283,9 +324,10 @@ try {
     pagesFetched: result.pagesFetched,
     transactionRows: result.transactionRows,
     uniqueTransactions: result.uniqueTransactions,
-    receiptsRetrieved: result.receiptsRetrieved,
+    successfulReceipts: result.successfulReceipts,
+    revertedTransactionCount: result.revertedTransactions.length,
     reconciliation: result.reconciliation,
-    complete: result.missingOrFailedReceipts.length === 0 &&
+    complete: result.unresolvedReceipts.length === 0 &&
       result.malformedPurchaseEvents.length === 0 &&
       result.events.length > 0 &&
       gross === EXPECTED_GROSS &&
