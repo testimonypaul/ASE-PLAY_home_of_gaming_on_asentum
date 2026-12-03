@@ -9,7 +9,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <AsentumProvider
       rpc="https://testnet.asentum.com"
       allowCustomRpc={false}
-      dappName="AseBet Multiplier"
+      dappName="ASE-PLAY"
       telegramBot="AsentumWalletBot"
       persist={true}
       onConnect={(address) => console.log('Connected:', address)}
