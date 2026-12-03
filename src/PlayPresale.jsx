@@ -390,9 +390,10 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
       : entitlement > alreadyClaimed ? entitlement - alreadyClaimed : 0n;
     return sum + amount;
   }, 0n);
-  const totalClaimable = claimData?.totalClaimable !== undefined
+  const totalClaimableRaw = claimData?.totalClaimable !== undefined
     ? BigInt(claimData.totalClaimable || '0')
     : trancheClaimableTotal;
+  const totalClaimable = globalClaimsOpen ? totalClaimableRaw : 0n;
   const stillLockedRaw = buyerAllocation - totalClaimed - totalClaimable;
   const stillLocked = stillLockedRaw > 0n ? stillLockedRaw : 0n;
   const hasAllocationSnapshot = Boolean(buyerAddress && (claimData || saleData));
