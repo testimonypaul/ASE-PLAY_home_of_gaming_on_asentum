@@ -167,6 +167,10 @@ function parseJsonResult(value) {
   return value;
 }
 
+function isContractTrue(value) {
+  return value === true || String(value).toLowerCase() === 'true';
+}
+
 function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataChange = () => {} }) {
   const wallet = useWallet();
   const client = useAsentum();
@@ -211,9 +215,9 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
       const sale = parseJsonResult(saleResult) || {};
       const migration = parseJsonResult(migrationResult) || {};
       const nextSaleData = {
-        saleOpen: sale.saleOpen === true || String(sale.saleOpen) === 'true',
-        migrationOpen: migration.migrationOpen === true || String(migration.migrationOpen) === 'true',
-        migrationFinalized: migration.migrationFinalized === true || String(migration.migrationFinalized) === 'true',
+        saleOpen: isContractTrue(sale.saleOpen),
+        migrationOpen: isContractTrue(migration.migrationOpen),
+        migrationFinalized: isContractTrue(migration.migrationFinalized),
         walletCap: String(migration.walletCap ?? sale.walletCap ?? '0'),
         saleAllocation: String(migration.saleAllocation ?? sale.saleAllocation ?? '0'),
         pricePerPlayWei: String(sale.pricePerPlayWei || '0'),
@@ -380,9 +384,9 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
   const saleWalletAllocation = BigInt(saleData?.walletAllocation || '0');
   const buyerAllocation = claimsManagerAllocation > saleWalletAllocation ? claimsManagerAllocation : saleWalletAllocation;
   const totalClaimed = BigInt(claimData?.totalClaimed || '0');
-  const globalClaimsOpen = Boolean(claimData?.globalClaimsOpen ?? claimData?.claimsOpen ?? false);
+  const globalClaimsOpen = isContractTrue(claimData?.globalClaimsOpen ?? claimData?.claimsOpen);
   const trancheClaimableTotal = tranches.reduce((sum, tranche) => {
-    if (!globalClaimsOpen || !tranche.open) return sum;
+    if (!globalClaimsOpen || !isContractTrue(tranche.open)) return sum;
     const entitlement = BigInt(tranche.entitlement || '0');
     const alreadyClaimed = BigInt(tranche.claimed || tranche.amountClaimed || '0');
     const amount = tranche.claimable !== undefined
@@ -469,7 +473,7 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
             const trancheAvailable = tranche.claimable !== undefined
               ? BigInt(tranche.claimable || '0')
               : trancheEntitlement > trancheClaimed ? trancheEntitlement - trancheClaimed : 0n;
-            const claimAllowed = globalClaimsOpen && Boolean(tranche.open) && trancheAvailable > 0n;
+            const claimAllowed = globalClaimsOpen && isContractTrue(tranche.open) && trancheAvailable > 0n;
             return (
               <div className="play-v2-claim-row" key={tranche.index}>
                 <div className="play-v2-claim-index">{String(tranche.index).padStart(2, '0')}</div>
