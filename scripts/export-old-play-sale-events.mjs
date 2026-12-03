@@ -128,6 +128,27 @@ function format18(value) {
   return whole.toLocaleString('en-US') + (fraction ? '.' + fraction : '');
 }
 
+async function getReceiptWithRetry(client, hash, attempts = 5) {
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return unwrap(await client.callTool({
+        name: 'get_receipt',
+        arguments: { hash, finalizedOnly: true },
+      }), 'get_receipt ' + hash);
+    } catch (error) {
+      lastError = error;
+      const message = error?.message || String(error);
+      const rateLimited = /RATE_LIMITED|rate limited|HTTP 429|\\b429\\b/i.test(message);
+      if (!rateLimited || attempt === attempts - 1) throw error;
+      const delayMs = 1200 * (attempt + 1);
+      console.warn('[PLAY export] Rate limited for ' + hash + '; retry ' + (attempt + 1) + '/' + (attempts - 1) + ' after ' + delayMs + 'ms');
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+  throw lastError || new Error('Receipt retry attempts exhausted.');
+}
+
 let client, transport;
 const result = {
   generatedAt: new Date().toISOString(),
@@ -190,13 +211,10 @@ try {
     .filter(row => hashOf(row));
   result.uniqueTransactions = uniqueRows.length;
 
-  const receipts = await mapLimit(uniqueRows, 3, async row => {
+  const receipts = await mapLimit(uniqueRows, 2, async row => {
     const hash = hashOf(row);
     try {
-      const receipt = unwrap(await client.callTool({
-        name: 'get_receipt',
-        arguments: { hash, finalizedOnly: true },
-      }), 'get_receipt ' + hash);
+      const receipt = await getReceiptWithRetry(client, hash);
       if (!receipt) {
         result.unresolvedReceipts.push({ hash, reason: 'Empty receipt response', blockNumber: row.block_number ?? null });
         return null;
