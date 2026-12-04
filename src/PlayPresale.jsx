@@ -23,10 +23,14 @@ function PlayTokenWordmark({ className = '' }) {
   );
 }
 
+// New Asentum testnet contracts. Cloudflare Preview variables override these values.
 const PRESALE_COUNTDOWN_ENDS_AT = String(import.meta.env.VITE_PLAY_PRESALE_COUNTDOWN_ENDS_AT || '2026-12-05T17:55:00+01:00').trim();
-const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase1uwxr3d857ud0rw94x4e7gju0lz8sagraqkzgsx').trim();
-const SALE_ADDRESS = String(import.meta.env.VITE_PLAY_SALE_CONTRACT_ADDRESS || 'ase1dt0h0zctll4tz8zuu5cav7xupmpccjgndztaqw').trim();
-const CLAIMS_ADDRESS = String(import.meta.env.VITE_PLAY_CLAIMS_CONTRACT_ADDRESS || 'ase1a5r367a6tf9avv2ffn8xkfrahar2sm7cnmzr72').trim();
+// Extend the currently configured presale deadline by one full day without
+// overriding any Cloudflare Preview environment value.
+const PRESALE_COUNTDOWN_EXTENSION_MS = 24 * 60 * 60 * 1000;
+const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase1t94yemzm5u0vlapl7s6303sh0ug7jjf2dq8qy0').trim();
+const SALE_ADDRESS = String(import.meta.env.VITE_PLAY_SALE_CONTRACT_ADDRESS || 'ase1t453xmrzvkd9clp8hxretg2nx3ndamuj489e9p').trim();
+const CLAIMS_ADDRESS = String(import.meta.env.VITE_PLAY_CLAIMS_CONTRACT_ADDRESS || 'ase1w3ma7hynfzjm0atgcn8hygnah8vkufcaxp39qm').trim();
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 const PLAY_UNIT = 10n ** 18n;
 const TOKEN_PRICE_ASE = '0.005';
@@ -47,7 +51,10 @@ function useClock() {
 }
 
 function countdownTo(value, now) {
-  const target = value ? new Date(value).getTime() : NaN;
+  const configuredTarget = value ? new Date(value).getTime() : NaN;
+  const target = Number.isFinite(configuredTarget)
+    ? configuredTarget + PRESALE_COUNTDOWN_EXTENSION_MS
+    : NaN;
   if (!Number.isFinite(target)) return null;
   const remaining = Math.max(0, target - now);
   const totalSeconds = Math.floor(remaining / 1000);
@@ -61,8 +68,8 @@ function countdownTo(value, now) {
 }
 
 function TimeDigits({ countdown, compact = false }) {
-  if (!countdown) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>LIVE NOW · 7-DAY COUNTDOWN</div>;
-  if (countdown.reached) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>7-DAY COUNTDOWN COMPLETE · LIVE STATUS REMAINS ON</div>;
+  if (!countdown) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>PRESALE END DATE UNAVAILABLE</div>;
+  if (countdown.reached) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>PRESALE COUNTDOWN COMPLETE</div>;
   const values = [
     ['DAYS', countdown.days],
     ['HRS', countdown.hours],
@@ -88,19 +95,19 @@ export function PlayPresalePromo({ onOpen = () => {} }) {
     <section className="play-presale-promo" aria-label="$PLAY token presale announcement">
       <div className="play-presale-promo-mesh" aria-hidden="true" />
       <div className="play-presale-promo-copy">
-        <div className="play-presale-kicker play-presale-kicker-live"><i /> ASE-PLAY TOKEN DEBUT</div>
+        <div className="play-presale-kicker play-presale-kicker-live"><i /> ASE-PLAY TOKEN · ASENTUM</div>
         <h3 className="play-presale-promo-title">Meet <PlayTokenWordmark className="play-token-wordmark-promo" />.</h3>
-        <p>A separate community utility token for ASE-PLAY's games, NFT experiences and programmes. $PLAY does not replace ASE, Asentum's native network asset.</p>
+        <p>The community utility token for ASE-PLAY games, NFT experiences and future programmes. $PLAY is separate from ASE, Asentum's native network asset.</p>
         <div className="play-presale-promo-meta"><span>ASENTUM</span><b /> <span>COMMUNITY UTILITY TOKEN</span></div>
       </div>
       <div className="play-presale-promo-side">
         <div className="play-presale-promo-live-row">
-          <span className="play-presale-live-status"><i aria-hidden="true" /> LIVE NOW</span>
-          <div className="play-presale-promo-count-label">7-DAY COUNTDOWN</div>
+          <span className="play-presale-live-status"><i aria-hidden="true" /> PRESALE WINDOW</span>
+          <div className="play-presale-promo-count-label">PRESALE ENDS IN</div>
         </div>
         <TimeDigits countdown={countdown} compact />
         <button type="button" onClick={onOpen}>EXPLORE $PLAY PRESALE <span aria-hidden="true">↗</span></button>
-        <small>Follow official ASE-PLAY channels for presale updates and claim announcements.</small>
+        <small>Sale availability is controlled by the live Asentum contract.</small>
       </div>
       <div className="play-presale-promo-orb" aria-hidden="true"><PlayTokenGlyph className="play-presale-promo-glyph" /></div>
     </section>
@@ -115,12 +122,12 @@ function formatNumber(value, maximumFractionDigits = 2) {
 
 function ClaimTimeline() {
   const releases = [
-    { label: 'Initial release', amount: '50%', detail: 'Claim opening timing will be announced by ASE-PLAY' },
-    { label: 'Release 01', amount: '10%', detail: 'Release timing will be announced by ASE-PLAY' },
-    { label: 'Release 02', amount: '10%', detail: 'Release timing will be announced by ASE-PLAY' },
-    { label: 'Release 03', amount: '10%', detail: 'Release timing will be announced by ASE-PLAY' },
-    { label: 'Release 04', amount: '10%', detail: 'Release timing will be announced by ASE-PLAY' },
-    { label: 'Final release', amount: '10%', detail: 'Final release timing will be announced by ASE-PLAY' },
+    { label: 'Initial release', amount: '50%', detail: 'Opens when ASE-PLAY enables this gate' },
+    { label: 'Release 01', amount: '10%', detail: 'Individually opened by ASE-PLAY' },
+    { label: 'Release 02', amount: '10%', detail: 'Individually opened by ASE-PLAY' },
+    { label: 'Release 03', amount: '10%', detail: 'Individually opened by ASE-PLAY' },
+    { label: 'Release 04', amount: '10%', detail: 'Individually opened by ASE-PLAY' },
+    { label: 'Release 05', amount: '10%', detail: 'Individually opened by ASE-PLAY' },
   ];
   return (
     <div className="play-v2-claim-list">
@@ -141,16 +148,16 @@ function ClaimTimeline() {
 function PresaleFaq() {
   const faqs = [
     {
-      q: 'When do I receive my PLAY?',
-      a: 'PLAY is not released immediately at purchase. The allocation is released in six portions: an initial 50%, followed by five additional 10% releases. ASE-PLAY will announce claim-opening dates and times separately. You initiate each claim from your connected wallet when the release is open.'
+      q: 'How are PLAY claims released?',
+      a: 'Your allocation is split into six portions: an initial 50%, followed by five 10% releases. There is no timer or automatic unlock schedule. ASE-PLAY manually controls the global claims switch and each individual release gate.'
     },
     {
-      q: 'Can I claim as soon as a release matures?',
-      a: 'A release must be mature, the global claims switch must be open, and that individual release must also be opened by the ASE-PLAY admin. The on-chain claim manager checks all three conditions.'
+      q: 'What makes a release claimable?',
+      a: 'Both the global claims switch and the specific release gate must be open. Once both are open, connect the wallet that holds the allocation and initiate the claim yourself.'
     },
     {
-      q: 'What if I miss a weekly claim?',
-      a: 'It stays available. Matured, unclaimed portions accumulate; they do not expire. You can claim them later when claims are open.'
+      q: 'What if a release is closed again?',
+      a: 'Unclaimed PLAY is not forfeited. It remains in your allocation and can be claimed when both the global switch and the relevant release gate are open again.'
     },
     {
       q: 'How is the 8% purchase fee calculated?',
@@ -203,11 +210,16 @@ function parseJsonResult(value) {
   return value;
 }
 
+function isContractTrue(value) {
+  return value === true || String(value).toLowerCase() === 'true';
+}
+
 function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataChange = () => {} }) {
   const wallet = useWallet();
   const client = useAsentum();
   const saleContract = useContract(SALE_ADDRESS || ZERO_ADDRESS);
   const claimsContract = useContract(CLAIMS_ADDRESS || ZERO_ADDRESS);
+  // Imported buyer entitlements are keyed by the original 0x account format.
   const buyerAddress = String(wallet.address || wallet.ase1Address || '').trim();
   const displayWallet = wallet.ase1Address || buyerAddress || walletAddress || '';
   const [aseAmount, setAseAmount] = useState('5');
@@ -239,28 +251,24 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
       if (!SALE_ADDRESS) throw new Error('Sale contract address is not configured.');
 
       const contract = saleContractRef.current;
-      const [
-        saleOpen, walletCap, saleAllocation, pricePerPlayWei, feeBps,
-        totalSold, totalRaised, walletAllocation,
-      ] = await Promise.all([
-        contract.view('getSaleOpen', []),
-        contract.view('getWalletCap', []),
-        contract.view('getSaleAllocation', []),
-        contract.view('getPricePerPlayWei', []),
-        contract.view('getFeeBps', []),
-        contract.view('getTotalSold', []),
-        contract.view('getTotalRaised', []),
+      const [saleResult, walletAllocation] = await Promise.all([
+        contract.view('getSaleState', []),
         buyerAddress ? contract.view('getWalletAllocation', [buyerAddress]) : Promise.resolve('0'),
       ]);
-
+      // getMigrationState() performs a nested claims-manager read, which the
+      // public read context does not support. getSaleState() exposes the
+      // sale-local migration flags and limits without that cross-contract call.
+      const sale = parseJsonResult(saleResult) || {};
       const nextSaleData = {
-        saleOpen: saleOpen === true || String(saleOpen) === 'true',
-        walletCap: String(walletCap || '0'),
-        saleAllocation: String(saleAllocation || '0'),
-        pricePerPlayWei: String(pricePerPlayWei || '0'),
-        feeBps: String(feeBps || '0'),
-        totalSold: String(totalSold || '0'),
-        totalRaised: String(totalRaised || '0'),
+        saleOpen: isContractTrue(sale.saleOpen),
+        migrationOpen: isContractTrue(sale.migrationOpen),
+        migrationFinalized: isContractTrue(sale.migrationFinalized),
+        walletCap: String(sale.walletCap ?? '0'),
+        saleAllocation: String(sale.saleAllocation ?? '0'),
+        pricePerPlayWei: String(sale.pricePerPlayWei || '0'),
+        feeBps: String(sale.feeBps || '0'),
+        totalSold: String(sale.totalSold ?? sale.importedAndSold ?? '0'),
+        totalRaised: String(sale.totalRaisedWei ?? sale.totalRaised ?? '0'),
         walletAllocation: String(walletAllocation || '0'),
       };
       setSaleData(nextSaleData);
@@ -415,15 +423,26 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
 
   const tranches = Array.isArray(claimData?.tranches) ? claimData.tranches : [];
   // The sale contract is the immediate purchase record; the claims manager
-  // is the vesting source. Use whichever reports the greater allocation so a
+  // is the manual claims source. Use whichever reports the greater allocation so a
   // just-confirmed purchase remains visible while the claims read catches up.
   const claimsManagerAllocation = BigInt(claimData?.allocation || '0');
   const saleWalletAllocation = BigInt(saleData?.walletAllocation || '0');
-  const buyerAllocation = claimsManagerAllocation > saleWalletAllocation
-    ? claimsManagerAllocation
-    : saleWalletAllocation;
+  const buyerAllocation = claimsManagerAllocation > saleWalletAllocation ? claimsManagerAllocation : saleWalletAllocation;
   const totalClaimed = BigInt(claimData?.totalClaimed || '0');
-  const totalClaimable = BigInt(claimData?.totalClaimable || '0');
+  const globalClaimsOpen = isContractTrue(claimData?.globalClaimsOpen ?? claimData?.claimsOpen);
+  const trancheClaimableTotal = tranches.reduce((sum, tranche) => {
+    if (!globalClaimsOpen || !isContractTrue(tranche.open)) return sum;
+    const entitlement = BigInt(tranche.entitlement || '0');
+    const alreadyClaimed = BigInt(tranche.claimed || tranche.amountClaimed || '0');
+    const amount = tranche.claimable !== undefined
+      ? BigInt(tranche.claimable || '0')
+      : entitlement > alreadyClaimed ? entitlement - alreadyClaimed : 0n;
+    return sum + amount;
+  }, 0n);
+  const totalClaimableRaw = claimData?.totalClaimable !== undefined
+    ? BigInt(claimData.totalClaimable || '0')
+    : trancheClaimableTotal;
+  const totalClaimable = globalClaimsOpen ? totalClaimableRaw : 0n;
   const stillLockedRaw = buyerAllocation - totalClaimed - totalClaimable;
   const stillLocked = stillLockedRaw > 0n ? stillLockedRaw : 0n;
   const hasAllocationSnapshot = Boolean(buyerAddress && (claimData || saleData));
@@ -431,9 +450,12 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
   return (
     <aside className="play-v2-buy-panel">
       <div className="play-v2-buy-header">
-        <div><small>LIVE TESTNET CONTRACT</small><h2>Presale &amp; claims</h2></div>
+        <div><small>LIVE ASENTUM TESTNET CONTRACT</small><h2>Presale &amp; claims</h2></div>
         <span className={'play-v2-preview-pill ' + (saleData?.saleOpen ? 'live' : '')}>{saleData ? (saleData.saleOpen ? 'SALE OPEN' : 'SALE CLOSED') : loading ? 'CHECKING SALE' : 'LIVE DATA UNAVAILABLE'}</span>
       </div>
+      {saleData?.migrationOpen && !saleData?.migrationFinalized ? (
+        <div className="play-v2-caution"><span>!</span><p>Verified earlier buyer allocations are being migrated. Public purchases remain closed until migration is finalized and the on-chain sale switch is opened.</p></div>
+      ) : null}
       {!SALE_ADDRESS ? <div className="play-v2-caution"><span>!</span><p>Set <b>VITE_PLAY_SALE_CONTRACT_ADDRESS</b> in the Cloudflare Pages preview variables to connect the deployed testnet sale contract.</p></div> : null}
       {error ? <p className="play-v2-buy-footnote" role="status">{error}</p> : null}
       {readUnavailable && !loading ? <p className="play-v2-buy-footnote" role="status">Live sale details are temporarily unavailable. Your estimate remains visible; buying is paused until current on-chain terms can be verified.</p> : null}
@@ -482,30 +504,31 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
 
       {CLAIMS_ADDRESS ? (
         <div className="play-v2-live-claims">
-          <div className="play-v2-section-kicker">YOUR ON-CHAIN VESTING</div>
+          <div className="play-v2-section-kicker">YOUR ON-CHAIN CLAIMS</div>
           <div className="play-v2-token-estimate"><span>Total purchased · recorded allocation</span><strong>{hasAllocationSnapshot ? formatBaseUnits(buyerAllocation) : '—'} PLAY</strong></div>
           <div className="play-v2-token-estimate"><span>Already claimed</span><strong>{claimData ? formatBaseUnits(totalClaimed) : '—'} PLAY</strong></div>
-          <div className="play-v2-token-estimate"><span>Still locked</span><strong>{claimData ? formatBaseUnits(stillLocked) : '—'} PLAY</strong></div>
-          <div className="play-v2-token-estimate"><span>Currently claimable</span><strong>{claimData ? formatBaseUnits(totalClaimable) : '—'} PLAY</strong></div>
-          <p className="play-v2-buy-footnote">Your full purchase is recorded here immediately after confirmation. Only unlocked portions can be claimed; the remaining balance stays locked under the vesting schedule.</p>
+          <div className="play-v2-token-estimate"><span>Not yet released</span><strong>{claimData ? formatBaseUnits(stillLocked) : '—'} PLAY</strong></div>
+          <div className="play-v2-token-estimate"><span>Available to claim now</span><strong>{claimData ? formatBaseUnits(totalClaimable) : '—'} PLAY</strong></div>
+          <p className="play-v2-buy-footnote">Your full allocation is recorded on-chain. Each portion becomes claimable only when its individual release gate and the global claims switch are both open.</p>
           {tranches.length ? tranches.map((tranche) => {
             const trancheIndex = Number(tranche.index);
-            const label = trancheIndex === 0 ? 'Launch · 50%' : 'Week ' + trancheIndex + ' · 10%';
-            const timing = trancheIndex === 0
-              ? 'At token launch'
-              : trancheIndex === 1
-                ? '1 week after launch'
-                : trancheIndex + ' weeks after launch';
+            const label = trancheIndex === 0 ? 'Initial release · 50%' : 'Release ' + String(trancheIndex).padStart(2, '0') + ' · 10%';
+            const trancheEntitlement = BigInt(tranche.entitlement || '0');
+            const trancheClaimed = BigInt(tranche.claimed || tranche.amountClaimed || '0');
+            const trancheAvailable = tranche.claimable !== undefined
+              ? BigInt(tranche.claimable || '0')
+              : trancheEntitlement > trancheClaimed ? trancheEntitlement - trancheClaimed : 0n;
+            const claimAllowed = globalClaimsOpen && isContractTrue(tranche.open) && trancheAvailable > 0n;
             return (
               <div className="play-v2-claim-row" key={tranche.index}>
                 <div className="play-v2-claim-index">{String(tranche.index).padStart(2, '0')}</div>
-                <div className="play-v2-claim-copy"><strong>{label} · {formatBaseUnits(tranche.entitlement)} PLAY</strong><small>{timing} · {tranche.matured ? 'Mature' : 'Not yet matured'} · {tranche.open ? 'Admin gate open' : 'Admin gate closed'}</small></div>
-                <b>{formatBaseUnits(tranche.claimable)} PLAY</b>
-                <button type="button" className="mini-button" disabled={busy || !wallet.connected || !tranche.open || !tranche.matured || BigInt(tranche.claimable || '0') <= 0n} onClick={() => claimTranche(Number(tranche.index))}>Claim</button>
+                <div className="play-v2-claim-copy"><strong>{label} · {formatBaseUnits(tranche.entitlement)} PLAY</strong><small>{globalClaimsOpen ? (tranche.open ? 'Both gates can allow a claim' : 'Release gate closed by ASE-PLAY') : 'Global claims paused'} </small></div>
+                <b>{formatBaseUnits(claimAllowed ? trancheAvailable : 0n)} PLAY</b>
+                <button type="button" className="mini-button" disabled={busy || !wallet.connected || !claimAllowed} onClick={() => claimTranche(Number(tranche.index))}>Claim</button>
               </div>
             );
-          }) : <p className="play-v2-buy-footnote">{wallet.connected ? 'Vesting details will appear when live claim data is available.' : 'Connect the buyer wallet to view its vesting schedule.'}</p>}
-          {claimData && !claimData.globalClaimsOpen ? <p className="play-v2-buy-footnote">Global claims are currently paused by ASE-PLAY administration.</p> : null}
+          }) : <p className="play-v2-buy-footnote">{wallet.connected ? 'Your release gates will appear when live claim data is available.' : 'Connect the buyer wallet to view its manual release controls.'}</p>}
+          {claimData && !globalClaimsOpen ? <p className="play-v2-buy-footnote">Global claims are currently paused by ASE-PLAY administration.</p> : null}
         </div>
       ) : null}
       <small className="play-v2-buy-footnote">Instant estimate uses 0.005 ASE per PLAY and an additional 8% fee. Live contract values take precedence once the sale contract read succeeds. Purchases always use confirmed on-chain values. This is a real Asentum testnet interface, not a simulated sale.</small>
@@ -543,8 +566,8 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
       <header className="play-presale-page-head" aria-label="$PLAY token introduction">
         <div>
           <div className="play-presale-kicker"><i /> ASE-PLAY / TOKEN 001</div>
-          <h1>The next chapter<br /><span>has a token.</span></h1>
-          <p>$PLAY is a proposed community utility token for ASE-PLAY games, NFT experiences and future programmes on Asentum. It is separate from ASE, the network's native asset.</p>
+          <h1>A new token<br /><span>for the games.</span></h1>
+          <p>$PLAY is ASE-PLAY's community utility token for games, NFT experiences and future programmes on Asentum. It is separate from ASE, the network's native asset.</p>
           <div className="play-v2-hero-tags">
             <span>ASENTUM ARC-20</span><span>FIXED SUPPLY</span><span>ASE-PLAY ECOSYSTEM</span>
           </div>
@@ -602,21 +625,21 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
         </div>
       </section>
 
-      <section className="play-v2-vesting-section">
+      <section className="play-v2-claim-release-section">
         <div className="play-v2-section-heading">
-          <div><div className="play-v2-section-kicker">03 / BUYER RELEASES</div><h2>Your PLAY unlocks in six steps.</h2></div>
-          <p>Every buyer follows the same six-part release structure, calculated from their original purchase allocation. Exact claim dates and times will be announced separately by ASE-PLAY.</p>
+          <div><div className="play-v2-section-kicker">03 / BUYER RELEASES</div><h2>Six releases. Opened manually.</h2></div>
+          <p>Every buyer follows the same six-part release structure, calculated from their original purchase allocation. ASE-PLAY manually controls when each release gate opens or closes.</p>
         </div>
-        <div className="play-v2-vesting-card">
-          <div className="play-v2-vesting-intro">
-            <div className="play-v2-vesting-big"><strong>50%</strong><span>initial release</span></div>
-            <p><b>Release structure:</b> 50% in the initial portion, followed by five additional portions of 10% each. ASE-PLAY will publish the exact claim dates and times in separate announcements.</p>
+        <div className="play-v2-claim-release-card">
+          <div className="play-v2-claim-release-intro">
+            <div className="play-v2-claim-release-big"><strong>50%</strong><span>initial release</span></div>
+            <p><b>Release structure:</b> 50% in the initial portion, followed by five additional portions of 10% each. The owner opens each release gate manually; there is no timer or automatic release.</p>
           </div>
           <ClaimTimeline />
-          <div className="play-v2-vesting-rules">
+          <div className="play-v2-claim-release-rules">
             <div><b>YOU CLAIM MANUALLY</b><span>Connect your wallet and initiate each release yourself. Tokens are not sent automatically.</span></div>
             <div><b>ADMIN-CONTROLLED OPENING</b><span>Claims require the global switch and the individual release switch to be open. Either can be paused.</span></div>
-            <div><b>NO EXPIRY</b><span>Missed releases accumulate. Matured, unclaimed PLAY remains available for later claiming.</span></div>
+            <div><b>NO EXPIRY</b><span>Missed releases accumulate. Unclaimed PLAY remains in your allocation and can be claimed when both gates are open again.</span></div>
           </div>
         </div>
       </section>
