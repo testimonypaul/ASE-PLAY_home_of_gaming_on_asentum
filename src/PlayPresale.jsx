@@ -24,6 +24,10 @@ function PlayTokenWordmark({ className = '' }) {
 }
 
 // New Asentum testnet contracts. Cloudflare Preview variables override these values.
+const PRESALE_COUNTDOWN_ENDS_AT = String(import.meta.env.VITE_PLAY_PRESALE_COUNTDOWN_ENDS_AT || '2026-12-05T17:55:00+01:00').trim();
+// Extend the currently configured presale deadline by one full day without
+// overriding any Cloudflare Preview environment value.
+const PRESALE_COUNTDOWN_EXTENSION_MS = 24 * 60 * 60 * 1000;
 const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase1t94yemzm5u0vlapl7s6303sh0ug7jjf2dq8qy0').trim();
 const SALE_ADDRESS = String(import.meta.env.VITE_PLAY_SALE_CONTRACT_ADDRESS || 'ase1t453xmrzvkd9clp8hxretg2nx3ndamuj489e9p').trim();
 const CLAIMS_ADDRESS = String(import.meta.env.VITE_PLAY_CLAIMS_CONTRACT_ADDRESS || 'ase1w3ma7hynfzjm0atgcn8hygnah8vkufcaxp39qm').trim();
@@ -37,6 +41,46 @@ const FUTURE_RESERVE = 15000000;
 const BUY_FEE_RATE = 0.08;
 const TARGET_LAUNCH_RATIO_ASE = 0.0075;
 
+function useClock() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return now;
+}
+
+function countdownTo(value, now) {
+  const configuredTarget = value ? new Date(value).getTime() : NaN;
+  const target = Number.isFinite(configuredTarget)
+    ? configuredTarget + PRESALE_COUNTDOWN_EXTENSION_MS
+    : NaN;
+  if (!Number.isFinite(target)) return null;
+  const remaining = Math.max(0, target - now);
+  const totalSeconds = Math.floor(remaining / 1000);
+  return {
+    reached: target <= now,
+    days: Math.floor(totalSeconds / 86400),
+    hours: Math.floor((totalSeconds % 86400) / 3600),
+    minutes: Math.floor((totalSeconds % 3600) / 60),
+    seconds: totalSeconds % 60,
+  };
+}
+
+function TimeDigits({ countdown, compact = false }) {
+  if (!countdown) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>PRESALE END DATE UNAVAILABLE</div>;
+  if (countdown.reached) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>PRESALE COUNTDOWN COMPLETE</div>;
+  const values = [
+    ['DAYS', countdown.days],
+    ['HRS', countdown.hours],
+    ['MIN', countdown.minutes],
+    ['SEC', countdown.seconds],
+  ];
+  return <div className={compact ? 'play-presale-clock compact' : 'play-presale-clock'}>{values.map(([label, value]) => (
+    <div key={label}><strong>{String(value).padStart(2, '0')}</strong><small>{label}</small></div>
+  ))}</div>;
+}
+
 function WalletAddress({ address }) {
   if (!address) return null;
   const value = String(address);
@@ -45,6 +89,8 @@ function WalletAddress({ address }) {
 }
 
 export function PlayPresalePromo({ onOpen = () => {} }) {
+  const now = useClock();
+  const countdown = useMemo(() => countdownTo(PRESALE_COUNTDOWN_ENDS_AT, now), [now]);
   return (
     <section className="play-presale-promo" aria-label="$PLAY token presale announcement">
       <div className="play-presale-promo-mesh" aria-hidden="true" />
@@ -56,13 +102,10 @@ export function PlayPresalePromo({ onOpen = () => {} }) {
       </div>
       <div className="play-presale-promo-side">
         <div className="play-presale-promo-live-row">
-          <span className="play-presale-live-status"><i aria-hidden="true" /> ON-CHAIN SALE</span>
-          <div className="play-presale-promo-count-label">MANUAL CLAIM RELEASES</div>
+          <span className="play-presale-live-status"><i aria-hidden="true" /> PRESALE WINDOW</span>
+          <div className="play-presale-promo-count-label">PRESALE ENDS IN</div>
         </div>
-        <div className="play-presale-promo-manual-status">
-          <strong>50% + 5 × 10%</strong>
-          <span>Six release gates · opened by ASE-PLAY</span>
-        </div>
+        <TimeDigits countdown={countdown} compact />
         <button type="button" onClick={onOpen}>EXPLORE $PLAY PRESALE <span aria-hidden="true">↗</span></button>
         <small>Sale availability is controlled by the live Asentum contract.</small>
       </div>
