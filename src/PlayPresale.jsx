@@ -208,22 +208,23 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
       if (!SALE_ADDRESS) throw new Error('Sale contract address is not configured.');
 
       const contract = saleContractRef.current;
-      const [saleResult, migrationResult, walletAllocation] = await Promise.all([
+      const [saleResult, walletAllocation] = await Promise.all([
         contract.view('getSaleState', []),
-        contract.view('getMigrationState', []),
         buyerAddress ? contract.view('getWalletAllocation', [buyerAddress]) : Promise.resolve('0'),
       ]);
+      // getMigrationState() performs a nested claims-manager read, which the
+      // public read context does not support. getSaleState() exposes the
+      // sale-local migration flags and limits without that cross-contract call.
       const sale = parseJsonResult(saleResult) || {};
-      const migration = parseJsonResult(migrationResult) || {};
       const nextSaleData = {
         saleOpen: isContractTrue(sale.saleOpen),
-        migrationOpen: isContractTrue(migration.migrationOpen),
-        migrationFinalized: isContractTrue(migration.migrationFinalized),
-        walletCap: String(migration.walletCap ?? sale.walletCap ?? '0'),
-        saleAllocation: String(migration.saleAllocation ?? sale.saleAllocation ?? '0'),
+        migrationOpen: isContractTrue(sale.migrationOpen),
+        migrationFinalized: isContractTrue(sale.migrationFinalized),
+        walletCap: String(sale.walletCap ?? '0'),
+        saleAllocation: String(sale.saleAllocation ?? '0'),
         pricePerPlayWei: String(sale.pricePerPlayWei || '0'),
         feeBps: String(sale.feeBps || '0'),
-        totalSold: String(sale.totalSold ?? migration.importedAndSold ?? '0'),
+        totalSold: String(sale.totalSold ?? sale.importedAndSold ?? '0'),
         totalRaised: String(sale.totalRaisedWei ?? sale.totalRaised ?? '0'),
         walletAllocation: String(walletAllocation || '0'),
       };
