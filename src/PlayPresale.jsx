@@ -23,14 +23,14 @@ function PlayTokenWordmark({ className = '' }) {
   );
 }
 
-// New Asentum testnet contracts. Cloudflare Preview variables override these values.
+// Active $PLAY V3 Asentum testnet deployments. Cloudflare main variables can override these defaults.
 const PRESALE_COUNTDOWN_ENDS_AT = String(import.meta.env.VITE_PLAY_PRESALE_COUNTDOWN_ENDS_AT || '2026-12-05T17:55:00+01:00').trim();
 // Extend the currently configured presale deadline by one full day without
 // overriding any Cloudflare Preview environment value.
 const PRESALE_COUNTDOWN_EXTENSION_MS = 24 * 60 * 60 * 1000;
-const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase1t94yemzm5u0vlapl7s6303sh0ug7jjf2dq8qy0').trim();
-const SALE_ADDRESS = String(import.meta.env.VITE_PLAY_SALE_CONTRACT_ADDRESS || 'ase1t453xmrzvkd9clp8hxretg2nx3ndamuj489e9p').trim();
-const CLAIMS_ADDRESS = String(import.meta.env.VITE_PLAY_CLAIMS_CONTRACT_ADDRESS || 'ase1w3ma7hynfzjm0atgcn8hygnah8vkufcaxp39qm').trim();
+const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp').trim();
+const SALE_ADDRESS = String(import.meta.env.VITE_PLAY_SALE_CONTRACT_ADDRESS || 'ase1rejsdr26kfd9hvc99lkwxrhftzj27wurfmrur8').trim();
+const CLAIMS_ADDRESS = String(import.meta.env.VITE_PLAY_CLAIMS_CONTRACT_ADDRESS || 'ase1f29x27ptlajclrnlr47skwzl49rfqpmmxkhnex').trim();
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 const PLAY_UNIT = 10n ** 18n;
 const TOKEN_PRICE_ASE = '0.005';
@@ -251,9 +251,10 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
       if (!SALE_ADDRESS) throw new Error('Sale contract address is not configured.');
 
       const contract = saleContractRef.current;
-      const [saleResult, walletAllocation] = await Promise.all([
+      const [saleResult, walletAllocation, walletPrincipalSpent] = await Promise.all([
         contract.view('getSaleState', []),
         buyerAddress ? contract.view('getWalletAllocation', [buyerAddress]) : Promise.resolve('0'),
+        buyerAddress ? contract.view('getWalletPrincipalSpent', [buyerAddress]) : Promise.resolve('0'),
       ]);
       // getMigrationState() performs a nested claims-manager read, which the
       // public read context does not support. getSaleState() exposes the
@@ -267,9 +268,11 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
         saleAllocation: String(sale.saleAllocation ?? '0'),
         pricePerPlayWei: String(sale.pricePerPlayWei || '0'),
         feeBps: String(sale.feeBps || '0'),
-        totalSold: String(sale.totalSold ?? sale.importedAndSold ?? '0'),
+        totalSold: String(sale.totalSold ?? '0'),
+        totalAllocated: String(sale.totalAllocated ?? sale.totalSold ?? '0'),
         totalRaised: String(sale.totalRaisedWei ?? sale.totalRaised ?? '0'),
         walletAllocation: String(walletAllocation || '0'),
+        walletPrincipalSpent: String(walletPrincipalSpent || '0'),
       };
       setSaleData(nextSaleData);
       onSaleDataChange(nextSaleData);
@@ -319,12 +322,14 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
   const tokenAmount = priceWei > 0n ? (principalWei * PLAY_UNIT) / priceWei : 0n;
   const feeWei = (principalWei * feeBps) / 10000n;
   const totalWei = principalWei + feeWei;
-  const currentAllocation = BigInt(saleData?.walletAllocation || '0');
-  const walletCap = BigInt(saleData?.walletCap || '0');
+  // V3 measures each wallet's cumulative cap in ASE principal, excluding the 8% fee.
+  const walletCapAse = BigInt(saleData?.walletCap || '0');
+  const walletPrincipalSpent = BigInt(saleData?.walletPrincipalSpent || '0');
   const saleAllocation = BigInt(saleData?.saleAllocation || '0');
-  const totalSold = BigInt(saleData?.totalSold || '0');
-  const capExceeded = walletCap > 0n && currentAllocation + tokenAmount > walletCap;
-  const saleCapExceeded = saleAllocation > 0n && totalSold + tokenAmount > saleAllocation;
+  // The 65M allocation includes imported historic buyers and new public purchases.
+  const totalAllocated = BigInt(saleData?.totalAllocated ?? saleData?.totalSold ?? '0');
+  const capExceeded = walletCapAse > 0n && walletPrincipalSpent + principalWei > walletCapAse;
+  const saleCapExceeded = saleAllocation > 0n && totalAllocated + tokenAmount > saleAllocation;
   const canBuy = Boolean(
     wallet.connected && buyerAddress && saleData?.saleOpen && principalWei > 0n &&
     tokenAmount > 0n && !capExceeded && !saleCapExceeded && !busy
@@ -454,7 +459,7 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
         <span className={'play-v2-preview-pill ' + (saleData?.saleOpen ? 'live' : '')}>{saleData ? (saleData.saleOpen ? 'SALE OPEN' : 'SALE CLOSED') : loading ? 'CHECKING SALE' : 'LIVE DATA UNAVAILABLE'}</span>
       </div>
       {saleData?.migrationOpen && !saleData?.migrationFinalized ? (
-        <div className="play-v2-caution"><span>!</span><p>Verified earlier buyer allocations are being migrated. Public purchases remain closed until migration is finalized and the on-chain sale switch is opened.</p></div>
+        <div className="play-v2-caution"><span>!</span><p>Verified earlier buyer allocations may still be imported by ASE-PLAY. Migration can remain open while public purchases are enabled; the live sale switch below independently controls whether purchases are accepted.</p></div>
       ) : null}
       {!SALE_ADDRESS ? <div className="play-v2-caution"><span>!</span><p>Set <b>VITE_PLAY_SALE_CONTRACT_ADDRESS</b> in the Cloudflare Pages preview variables to connect the deployed testnet sale contract.</p></div> : null}
       {error ? <p className="play-v2-buy-footnote" role="status">{error}</p> : null}
@@ -479,16 +484,16 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
           <p>
             This is an estimate only at the selected amount. It exceeds the current on-chain
             {capExceeded ? ' cumulative wallet cap' : ' remaining presale allocation'}.
-            Current wallet allocation: {formatBaseUnits(currentAllocation)} PLAY;
-            wallet cap: {formatBaseUnits(walletCap)} PLAY.
+            Principal already spent: {formatBaseUnits(walletPrincipalSpent)} ASE;
+            cumulative principal cap: {formatBaseUnits(walletCapAse)} ASE.
             The admin must adjust the real sale settings before this purchase can succeed.
           </p>
         </div>
       ) : null}
       <div className="play-v2-sale-facts">
         <div><span>Current wallet allocation</span><strong>{saleData ? formatBaseUnits(saleData.walletAllocation) : '—'} PLAY</strong></div>
-        <div><span>Cumulative wallet cap</span><strong>{saleData ? formatBaseUnits(saleData.walletCap) : '—'} PLAY</strong></div>
-        <div><span>Total sold</span><strong>{saleData ? formatBaseUnits(saleData.totalSold) : '—'} PLAY</strong></div>
+        <div><span>Cumulative wallet principal cap</span><strong>{saleData ? formatBaseUnits(saleData.walletCap) : '—'} ASE</strong></div>
+        <div><span>Total allocated · incl. migration</span><strong>{saleData ? formatBaseUnits(saleData.totalAllocated ?? saleData.totalSold) : '—'} PLAY</strong></div>
         <div><span>Presale allocation</span><strong>{saleData ? formatBaseUnits(saleData.saleAllocation) : '—'} PLAY</strong></div>
       </div>
       <div className="play-v2-connected-wallet">
@@ -594,7 +599,7 @@ export default function PlayPresale({ connected = false, walletAddress = '', ope
           <div className="play-v2-sale-facts">
             <div><span>Payment asset</span><strong>Native ASE</strong></div>
             <div><span>Sale allocation</span><strong>{liveSaleData ? currentSaleAllocation + ' PLAY' : 'Reading sale contract…'}</strong></div>
-            <div><span>Wallet purchase limit</span><strong>{liveSaleData ? currentWalletCap + ' PLAY · cumulative' : 'Reading sale contract…'}</strong></div>
+            <div><span>Wallet purchase limit</span><strong>{liveSaleData ? currentWalletCap + ' ASE · cumulative principal' : 'Reading sale contract…'}</strong></div>
             <div><span>Sale status</span><strong className={liveSaleData?.saleOpen ? 'play-v2-live-status-text' : ''}>{liveSaleData ? (liveSaleData.saleOpen ? 'OPEN · LIVE ON TESTNET' : 'CLOSED ON TESTNET') : 'Checking on-chain status…'}</strong></div>
           </div>
           <div className="play-v2-caution"><span>ⓘ</span><p>The cumulative wallet cap and sale status shown above are read from the deployed presale contract. The cap applies across all purchases made by the same wallet. Sale status refreshes automatically with the live contract data.</p></div>
