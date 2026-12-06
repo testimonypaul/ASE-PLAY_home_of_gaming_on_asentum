@@ -92,7 +92,7 @@ export function PlayPresalePromo({ onOpen = () => {} }) {
       <div className="play-presale-promo-mesh" aria-hidden="true" />
       <div className="play-presale-promo-copy">
         <div className="play-presale-kicker play-presale-kicker-live"><i /> ASE-PLAY / TOKEN 001</div>
-        <h3 className="play-presale-promo-title">Launch Countdown</h3>
+        <h3 className="play-presale-promo-title">Launch Countdown in 24hrs</h3>
         <p>The next chapter of $PLAY is approaching. Follow the countdown to the planned launch.</p>
         <div className="play-presale-promo-meta"><span>7 DEC 2026 · 18:26 WAT</span><b /> <span>ASE-PLAY TOKEN</span></div>
       </div>
