@@ -20,7 +20,6 @@ const ASENTUM_RPC_URL = String(import.meta.env.VITE_ASENTUM_RPC_URL || 'https://
 const WEI_PER_ASE = 10n ** 18n;
 const PENDING_STORAGE_KEY = 'aseflip:v3:pending-round';
 const STATS_STORAGE_KEY = 'aseflip:v3:player-stats';
-const PLAY_PRESALE_POPUP_SESSION_KEY = 'aseplay:play-presale-entry-popup-dismissed:v1';
 const ASSUMED_BLOCK_SECONDS = 2; // only used if the contract's getBlock() view is unavailable
 const STAKE_CHIPS = ['2.5', '5', '10', '25', '50', '100', '200'];
 const MULTIPLIER_CHIPS = [1.5, 2, 2.5, 3, 4, 5, 10, 25];
@@ -612,14 +611,6 @@ function AsePlayApp() {
   const [currentBlock, setCurrentBlock] = useState(null);
   const [showInfo, setShowInfo] = useState(false);
   const [activePage, setActivePage] = useState(() => pageFromPath(window.location.pathname));
-  const [showPlayPresaleEntryPopup, setShowPlayPresaleEntryPopup] = useState(() => {
-    if (pageFromPath(window.location.pathname) === 'presale') return false;
-    try {
-      return window.sessionStorage.getItem(PLAY_PRESALE_POPUP_SESSION_KEY) !== 'dismissed';
-    } catch {
-      return true;
-    }
-  });
   const [activeGame, setActiveGame] = useState(() => pageFromPath(window.location.pathname) === 'wormhole' ? 'wormhole' : 'flip');
   const [neonTheme, setNeonTheme] = useState(() => window.localStorage.getItem('aseflip:neon') === 'true');
   const [muted, setMuted] = useState(() => window.localStorage.getItem('aseflip:muted') === 'true');
@@ -650,24 +641,6 @@ function AsePlayApp() {
     if (page === 'aseflip') setActiveGame('flip');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  const dismissPlayPresaleEntryPopup = useCallback(() => {
-    setShowPlayPresaleEntryPopup(false);
-    try {
-      window.sessionStorage.setItem(PLAY_PRESALE_POPUP_SESSION_KEY, 'dismissed');
-    } catch {
-      // Session storage may be disabled; the popup still closes for this render.
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!showPlayPresaleEntryPopup) return undefined;
-    const handlePopupEscape = (event) => {
-      if (event.key === 'Escape') dismissPlayPresaleEntryPopup();
-    };
-    window.addEventListener('keydown', handlePopupEscape);
-    return () => window.removeEventListener('keydown', handlePopupEscape);
-  }, [showPlayPresaleEntryPopup, dismissPlayPresaleEntryPopup]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -1912,59 +1885,6 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       {showInfo && <InfoModal onClose={() => setShowInfo(false)} />}
       <span className="sr-only" aria-live="polite">{musicPlaying ? `Music playing: ${musicName}` : 'Music paused'}</span>
         </>
-      )}
-      {showPlayPresaleEntryPopup && (
-        <div
-          className="play-presale-entry-overlay"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) dismissPlayPresaleEntryPopup();
-          }}
-        >
-          <section
-            className="play-presale-entry-popup"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="play-presale-entry-title"
-            aria-describedby="play-presale-entry-description"
-          >
-            <img
-              className="play-presale-entry-art"
-              src="/play-token-hero-bg.jpg"
-              alt=""
-              aria-hidden="true"
-              fetchPriority="high"
-            />
-            <div className="play-presale-entry-shade" aria-hidden="true" />
-            <button
-              type="button"
-              className="play-presale-entry-close"
-              onClick={dismissPlayPresaleEntryPopup}
-              aria-label="Close $PLAY presale announcement"
-              title="Close"
-            >×</button>
-            <div className="play-presale-entry-content">
-              <span className="play-presale-entry-kicker"><i /> ASE-PLAY / TOKEN 001</span>
-              <span className="play-presale-entry-live">PRESALE LIVE</span>
-              <h2 id="play-presale-entry-title"><strong>$PLAY</strong> presale is live.</h2>
-              <p id="play-presale-entry-description">Discover the community utility token powering the next chapter of the ASE-PLAY gaming ecosystem.</p>
-              <div className="play-presale-entry-actions">
-                <button
-                  type="button"
-                  className="play-presale-entry-cta"
-                  onClick={() => {
-                    dismissPlayPresaleEntryPopup();
-                    navigateTo('presale');
-                  }}
-                >
-                  EXPLORE PRESALE <span aria-hidden="true">↗</span>
-                </button>
-                <button type="button" className="play-presale-entry-later" onClick={dismissPlayPresaleEntryPopup}>Maybe later</button>
-              </div>
-              <span className="play-presale-entry-foot">ASE-PLAY · THE HOME OF GAMING ON ASENTUM</span>
-            </div>
-          </section>
-        </div>
       )}
       <WalletChooser
         open={chooserOpen && !connected}
