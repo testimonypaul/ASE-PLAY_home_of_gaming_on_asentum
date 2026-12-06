@@ -23,11 +23,9 @@ function PlayTokenWordmark({ className = '' }) {
   );
 }
 
-// Active $PLAY V3 Asentum testnet deployments. Cloudflare main variables can override these defaults.
-const PRESALE_COUNTDOWN_ENDS_AT = String(import.meta.env.VITE_PLAY_PRESALE_COUNTDOWN_ENDS_AT || '2026-12-05T17:55:00+01:00').trim();
-// Extend the currently configured presale deadline by one full day without
-// overriding any Cloudflare Preview environment value.
-const PRESALE_COUNTDOWN_EXTENSION_MS = 24 * 60 * 60 * 1000;
+// Shared $PLAY launch target: 7 December 2026, 18:26 West Africa Time.
+// A dedicated environment variable can override this date when the launch schedule changes.
+const LAUNCH_COUNTDOWN_ENDS_AT = String(import.meta.env.VITE_PLAY_LAUNCH_COUNTDOWN_ENDS_AT || '2026-12-07T18:26:00+01:00').trim();
 const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp').trim();
 const SALE_ADDRESS = String(import.meta.env.VITE_PLAY_SALE_CONTRACT_ADDRESS || 'ase1rejsdr26kfd9hvc99lkwxrhftzj27wurfmrur8').trim();
 const CLAIMS_ADDRESS = String(import.meta.env.VITE_PLAY_CLAIMS_CONTRACT_ADDRESS || 'ase1f29x27ptlajclrnlr47skwzl49rfqpmmxkhnex').trim();
@@ -52,9 +50,7 @@ function useClock() {
 
 function countdownTo(value, now) {
   const configuredTarget = value ? new Date(value).getTime() : NaN;
-  const target = Number.isFinite(configuredTarget)
-    ? configuredTarget + PRESALE_COUNTDOWN_EXTENSION_MS
-    : NaN;
+  const target = Number.isFinite(configuredTarget) ? configuredTarget : NaN;
   if (!Number.isFinite(target)) return null;
   const remaining = Math.max(0, target - now);
   const totalSeconds = Math.floor(remaining / 1000);
@@ -68,8 +64,8 @@ function countdownTo(value, now) {
 }
 
 function TimeDigits({ countdown, compact = false }) {
-  if (!countdown) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>PRESALE END DATE UNAVAILABLE</div>;
-  if (countdown.reached) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>PRESALE COUNTDOWN COMPLETE</div>;
+  if (!countdown) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>LAUNCH DATE UNAVAILABLE</div>;
+  if (countdown.reached) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>LAUNCH WINDOW REACHED</div>;
   const values = [
     ['DAYS', countdown.days],
     ['HRS', countdown.hours],
@@ -90,24 +86,24 @@ function WalletAddress({ address }) {
 
 export function PlayPresalePromo({ onOpen = () => {} }) {
   const now = useClock();
-  const countdown = useMemo(() => countdownTo(PRESALE_COUNTDOWN_ENDS_AT, now), [now]);
+  const countdown = useMemo(() => countdownTo(LAUNCH_COUNTDOWN_ENDS_AT, now), [now]);
   return (
-    <section className="play-presale-promo" aria-label="$PLAY token presale announcement">
+    <section className="play-presale-promo" aria-label="ASE-PLAY launch countdown">
       <div className="play-presale-promo-mesh" aria-hidden="true" />
       <div className="play-presale-promo-copy">
-        <div className="play-presale-kicker play-presale-kicker-live"><i /> ASE-PLAY TOKEN · ASENTUM</div>
-        <h3 className="play-presale-promo-title">Meet <PlayTokenWordmark className="play-token-wordmark-promo" />.</h3>
-        <p>The community utility token for ASE-PLAY games, NFT experiences and future programmes. $PLAY is separate from ASE, Asentum's native network asset.</p>
-        <div className="play-presale-promo-meta"><span>ASENTUM</span><b /> <span>COMMUNITY UTILITY TOKEN</span></div>
+        <div className="play-presale-kicker play-presale-kicker-live"><i /> ASE-PLAY / TOKEN 001</div>
+        <h3 className="play-presale-promo-title">Launch Countdown</h3>
+        <p>The next chapter of $PLAY is approaching. Follow the countdown to the planned launch.</p>
+        <div className="play-presale-promo-meta"><span>7 DEC 2026 · 18:26 WAT</span><b /> <span>ASE-PLAY TOKEN</span></div>
       </div>
       <div className="play-presale-promo-side">
         <div className="play-presale-promo-live-row">
-          <span className="play-presale-live-status"><i aria-hidden="true" /> PRESALE WINDOW</span>
-          <div className="play-presale-promo-count-label">PRESALE ENDS IN</div>
+          <span className="play-presale-live-status"><i aria-hidden="true" /> LAUNCH TARGET</span>
+          <div className="play-presale-promo-count-label">TIME UNTIL LAUNCH</div>
         </div>
         <TimeDigits countdown={countdown} compact />
-        <button type="button" onClick={onOpen}>EXPLORE $PLAY PRESALE <span aria-hidden="true">↗</span></button>
-        <small>Sale availability is controlled by the live Asentum contract.</small>
+        <button type="button" onClick={onOpen}>EXPLORE $PLAY <span aria-hidden="true">↗</span></button>
+        <small>Countdown is shown in West Africa Time (WAT). Claims remain paused until officially enabled.</small>
       </div>
       <div className="play-presale-promo-orb" aria-hidden="true"><PlayTokenGlyph className="play-presale-promo-glyph" /></div>
     </section>
