@@ -23,9 +23,6 @@ function PlayTokenWordmark({ className = '' }) {
   );
 }
 
-// Shared $PLAY launch target: 7 December 2026, 18:26 West Africa Time.
-// A dedicated environment variable can override this date when the launch schedule changes.
-const LAUNCH_COUNTDOWN_ENDS_AT = String(import.meta.env.VITE_PLAY_LAUNCH_COUNTDOWN_ENDS_AT || '2026-12-07T21:00:00+01:00').trim();
 const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp').trim();
 const SALE_ADDRESS = String(import.meta.env.VITE_PLAY_SALE_CONTRACT_ADDRESS || 'ase1rejsdr26kfd9hvc99lkwxrhftzj27wurfmrur8').trim();
 const CLAIMS_ADDRESS = String(import.meta.env.VITE_PLAY_CLAIMS_CONTRACT_ADDRESS || 'ase1f29x27ptlajclrnlr47skwzl49rfqpmmxkhnex').trim();
@@ -39,44 +36,6 @@ const FUTURE_RESERVE = 15000000;
 const BUY_FEE_RATE = 0.08;
 const TARGET_LAUNCH_RATIO_ASE = 0.0075;
 
-function useClock() {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return now;
-}
-
-function countdownTo(value, now) {
-  const configuredTarget = value ? new Date(value).getTime() : NaN;
-  const target = Number.isFinite(configuredTarget) ? configuredTarget : NaN;
-  if (!Number.isFinite(target)) return null;
-  const remaining = Math.max(0, target - now);
-  const totalSeconds = Math.floor(remaining / 1000);
-  return {
-    reached: target <= now,
-    days: Math.floor(totalSeconds / 86400),
-    hours: Math.floor((totalSeconds % 86400) / 3600),
-    minutes: Math.floor((totalSeconds % 3600) / 60),
-    seconds: totalSeconds % 60,
-  };
-}
-
-function TimeDigits({ countdown, compact = false }) {
-  if (!countdown) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>LAUNCH DATE UNAVAILABLE</div>;
-  if (countdown.reached) return <div className={compact ? 'play-presale-countdown-tba compact' : 'play-presale-countdown-tba'}>LAUNCH WINDOW REACHED</div>;
-  const values = [
-    ['DAYS', countdown.days],
-    ['HRS', countdown.hours],
-    ['MIN', countdown.minutes],
-    ['SEC', countdown.seconds],
-  ];
-  return <div className={compact ? 'play-presale-clock compact' : 'play-presale-clock'}>{values.map(([label, value]) => (
-    <div key={label}><strong>{String(value).padStart(2, '0')}</strong><small>{label}</small></div>
-  ))}</div>;
-}
-
 function WalletAddress({ address }) {
   if (!address) return null;
   const value = String(address);
@@ -84,26 +43,28 @@ function WalletAddress({ address }) {
   return <span className="play-presale-wallet-address" title={value}>{short}</span>;
 }
 
+const ASEDEX_BUY_URL = 'https://asepad.fun/asedex/terminal/asedex/85170';
+const AURAS_TOKEN_URL = 'https://www.auras.finance/t/ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp?dex=auras';
+
 export function PlayPresalePromo({ onOpen = () => {} }) {
-  const now = useClock();
-  const countdown = useMemo(() => countdownTo(LAUNCH_COUNTDOWN_ENDS_AT, now), [now]);
   return (
-    <section className="play-presale-promo" aria-label="ASE-PLAY launch countdown">
+    <section className="play-presale-promo play-presale-promo-live" aria-label="$PLAY token and claims are live">
       <div className="play-presale-promo-mesh" aria-hidden="true" />
       <div className="play-presale-promo-copy">
         <div className="play-presale-kicker play-presale-kicker-live"><i /> ASE-PLAY / TOKEN 001</div>
-        <h3 className="play-presale-promo-title">Launch Countdown in 2hrs</h3>
-        <p>The next chapter of $PLAY is approaching. Follow the countdown to the planned launch.</p>
-        <div className="play-presale-promo-meta"><span>7 DEC 2026 · 21:00 WAT</span><b /> <span>ASE-PLAY TOKEN</span></div>
+        <h3 className="play-presale-promo-title">$PLAY TOKEN AND <span>CLAIM IS LIVE</span></h3>
+        <p>The $PLAY token is trading on Asentum and buyer claims are open. Buy on AseDex or connect the wallet that holds your allocation to claim.</p>
+        <div className="play-presale-promo-meta"><span>TRADE LIVE</span><b /> <span>CLAIMS OPEN</span><b /> <span>ASENTUM</span></div>
       </div>
-      <div className="play-presale-promo-side">
+      <div className="play-presale-promo-side play-presale-promo-side-live">
         <div className="play-presale-promo-live-row">
-          <span className="play-presale-live-status"><i aria-hidden="true" /> LAUNCH TARGET</span>
-          <div className="play-presale-promo-count-label">TIME UNTIL LAUNCH</div>
+          <span className="play-presale-live-status"><i aria-hidden="true" /> TOKEN + CLAIMS LIVE</span>
+          <div className="play-presale-promo-count-label">MARKET LAUNCH PRICE</div>
         </div>
-        <TimeDigits countdown={countdown} compact />
-        <button type="button" onClick={onOpen}>EXPLORE $PLAY <span aria-hidden="true">↗</span></button>
-        <small>Countdown is shown in West Africa Time (WAT). Claims remain paused until officially enabled.</small>
+        <div className="play-presale-promo-live-price">0.007 <span>ASE / PLAY</span></div>
+        <a href={ASEDEX_BUY_URL} target="_blank" rel="noopener noreferrer">BUY $PLAY ON ASEDEX <span aria-hidden="true">↗</span></a>
+        <button type="button" onClick={onOpen}>CLAIM YOUR PLAY <span aria-hidden="true">→</span></button>
+        <small>Also listed on <a href={AURAS_TOKEN_URL} target="_blank" rel="noopener noreferrer">Auras Finance ↗</a></small>
       </div>
       <div className="play-presale-promo-orb" aria-hidden="true"><PlayTokenGlyph className="play-presale-promo-glyph" /></div>
     </section>
@@ -451,7 +412,7 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
   return (
     <aside className="play-v2-buy-panel">
       <div className="play-v2-buy-header">
-        <div><small>LIVE ASENTUM TESTNET CONTRACT</small><h2>Presale &amp; claims</h2></div>
+        <div><small>LIVE ASENTUM TESTNET CONTRACT</small><h2>Token &amp; claims</h2></div>
         <span className={'play-v2-preview-pill ' + (saleData?.saleOpen ? 'live' : '')}>{saleData ? (saleData.saleOpen ? 'SALE OPEN' : 'SALE CLOSED') : loading ? 'CHECKING SALE' : 'LIVE DATA UNAVAILABLE'}</span>
       </div>
       {saleData?.migrationOpen && !saleData?.migrationFinalized ? (
@@ -504,7 +465,7 @@ function LivePresalePanel({ connected, walletAddress, openConnect, onSaleDataCha
       {loading ? <p className="play-v2-buy-footnote">Refreshing on-chain sale and allocation reads…</p> : null}
 
       {CLAIMS_ADDRESS ? (
-        <div className="play-v2-live-claims">
+        <div id="play-claims-panel" className="play-v2-live-claims" aria-label="Claim your $PLAY tokens">
           <div className="play-v2-section-kicker">YOUR ON-CHAIN CLAIMS</div>
           <div className="play-v2-token-estimate"><span>Total purchased · recorded allocation</span><strong>{hasAllocationSnapshot ? formatBaseUnits(buyerAllocation) : '—'} PLAY</strong></div>
           <div className="play-v2-token-estimate"><span>Already claimed</span><strong>{claimData ? formatBaseUnits(totalClaimed) : '—'} PLAY</strong></div>
