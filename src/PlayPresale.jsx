@@ -25,7 +25,7 @@ function PlayTokenWordmark({ className = '' }) {
 
 // Shared $PLAY launch target: 7 December 2026, 18:26 West Africa Time.
 // A dedicated environment variable can override this date when the launch schedule changes.
-const LAUNCH_COUNTDOWN_ENDS_AT = String(import.meta.env.VITE_PLAY_LAUNCH_COUNTDOWN_ENDS_AT || '2026-12-07T18:26:00+01:00').trim();
+const LAUNCH_COUNTDOWN_ENDS_AT = String(import.meta.env.VITE_PLAY_LAUNCH_COUNTDOWN_ENDS_AT || '2026-12-07T21:00:00+01:00').trim();
 const TOKEN_ADDRESS = String(import.meta.env.VITE_PLAY_TOKEN_ADDRESS || 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp').trim();
 const SALE_ADDRESS = String(import.meta.env.VITE_PLAY_SALE_CONTRACT_ADDRESS || 'ase1rejsdr26kfd9hvc99lkwxrhftzj27wurfmrur8').trim();
 const CLAIMS_ADDRESS = String(import.meta.env.VITE_PLAY_CLAIMS_CONTRACT_ADDRESS || 'ase1f29x27ptlajclrnlr47skwzl49rfqpmmxkhnex').trim();
@@ -92,9 +92,9 @@ export function PlayPresalePromo({ onOpen = () => {} }) {
       <div className="play-presale-promo-mesh" aria-hidden="true" />
       <div className="play-presale-promo-copy">
         <div className="play-presale-kicker play-presale-kicker-live"><i /> ASE-PLAY / TOKEN 001</div>
-        <h3 className="play-presale-promo-title">Launch Countdown in 24hrs</h3>
+        <h3 className="play-presale-promo-title">Launch Countdown in 2hrs</h3>
         <p>The next chapter of $PLAY is approaching. Follow the countdown to the planned launch.</p>
-        <div className="play-presale-promo-meta"><span>7 DEC 2026 · 18:26 WAT</span><b /> <span>ASE-PLAY TOKEN</span></div>
+        <div className="play-presale-promo-meta"><span>7 DEC 2026 · 21:00 WAT</span><b /> <span>ASE-PLAY TOKEN</span></div>
       </div>
       <div className="play-presale-promo-side">
         <div className="play-presale-promo-live-row">
