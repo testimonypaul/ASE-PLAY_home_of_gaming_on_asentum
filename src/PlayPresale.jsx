@@ -46,7 +46,7 @@ function WalletAddress({ address }) {
 const ASEDEX_BUY_URL = 'https://asepad.fun/asedex/terminal/asedex/85170';
 const AURAS_TOKEN_URL = 'https://www.auras.finance/t/ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp?dex=auras';
 
-const ASEDEX_CONTRACT_ADDRESS = 'ase1cwpnkultxqjz9z09xwe7jlztw2uhuf8fklhzsm';
+const ASEDEX_CONTRACT_ADDRESS = '0xc3833b73eb30242289e533b3e97c4b72b97e24e9';
 const ASEDEX_PLAY_POOL_ID = '85170';
 const ASEDEX_NATIVE_TOKEN = '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 
