@@ -808,3 +808,5 @@
 #play-claims-panel{scroll-margin-top:24px}
 @media(max-width:850px){.play-presale-promo-live .play-presale-promo-title{max-width:100%}}
 @media(max-width:620px){.play-presale-promo-live .play-presale-promo-title{font-size:clamp(28px,8vw,38px)}}
+
+.play-presale-live-price-source{display:block;min-height:12px;margin-top:-4px;color:#7296a8;font-size:8px;line-height:1.45;letter-spacing:.025em;font-weight:700}
