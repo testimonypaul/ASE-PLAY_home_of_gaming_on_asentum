@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAsentum, useContract, useWallet } from '@asentum/connect';
+import { ase1ToHex, useAsentum, useContract, useWallet } from '@asentum/connect';
 import './PlayPresale.css';
 
 function PlayTokenGlyph({ className = '' }) {
@@ -46,6 +46,102 @@ function WalletAddress({ address }) {
 const ASEDEX_BUY_URL = 'https://asepad.fun/asedex/terminal/asedex/85170';
 const AURAS_TOKEN_URL = 'https://www.auras.finance/t/ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp?dex=auras';
 
+const ASEDEX_CONTRACT_ADDRESS = 'ase1cwpnkultxqjz9z09xwe7jlztw2uhuf8fklhzsm';
+const ASEDEX_PLAY_POOL_ID = '85170';
+const ASEDEX_NATIVE_TOKEN = '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+
+function formatAseSpotPrice(value) {
+  if (!Number.isFinite(value) || value <= 0) return '—';
+  if (value < 0.00000001) return value.toExponential(4);
+  return value.toLocaleString('en-US', {
+    minimumFractionDigits: 5,
+    maximumFractionDigits: 8,
+  });
+}
+
+function LivePlayMarketPrice() {
+  const dexContract = useContract(ASEDEX_CONTRACT_ADDRESS);
+  const dexContractRef = useRef(dexContract);
+  dexContractRef.current = dexContract;
+  const refreshInFlight = useRef(false);
+  const [market, setMarket] = useState({ price: null, updatedAt: 0, stale: false, unavailable: false });
+
+  const refresh = useCallback(async () => {
+    if (refreshInFlight.current) return;
+    refreshInFlight.current = true;
+    try {
+      const raw = await dexContractRef.current.view('getPool', [ASEDEX_PLAY_POOL_ID]);
+      const pool = parseJsonResult(raw);
+      if (!pool || String(pool.id) !== ASEDEX_PLAY_POOL_ID) {
+        throw new Error('The configured AseDex PLAY pool was not returned.');
+      }
+
+      const playAddress = TOKEN_ADDRESS.toLowerCase().startsWith('ase1')
+        ? String(ase1ToHex(TOKEN_ADDRESS) || '').toLowerCase()
+        : TOKEN_ADDRESS.toLowerCase();
+      const token0 = String(pool.token0 || '').toLowerCase();
+      const token1 = String(pool.token1 || '').toLowerCase();
+      let playReserve;
+      let aseReserve;
+
+      if (token0 === playAddress && token1 === ASEDEX_NATIVE_TOKEN) {
+        playReserve = BigInt(String(pool.reserve0 || '0'));
+        aseReserve = BigInt(String(pool.reserve1 || '0'));
+      } else if (token1 === playAddress && token0 === ASEDEX_NATIVE_TOKEN) {
+        playReserve = BigInt(String(pool.reserve1 || '0'));
+        aseReserve = BigInt(String(pool.reserve0 || '0'));
+      } else {
+        throw new Error('AseDex pool #85170 does not match the configured PLAY/ASE pair.');
+      }
+
+      if (playReserve <= 0n || aseReserve <= 0n) {
+        throw new Error('The PLAY/ASE pool does not currently have usable reserves.');
+      }
+
+      // Both PLAY and native ASE use 18 decimals, so the reserve ratio is ASE per PLAY.
+      const price = Number(aseReserve) / Number(playReserve);
+      if (!Number.isFinite(price) || price <= 0) {
+        throw new Error('AseDex returned an invalid PLAY spot price.');
+      }
+
+      setMarket({ price, updatedAt: Date.now(), stale: false, unavailable: false });
+    } catch (error) {
+      console.warn('[ASE-PLAY] Live AseDex price read failed:', error);
+      setMarket((current) => ({
+        ...current,
+        stale: current.price !== null,
+        unavailable: current.price === null,
+      }));
+    } finally {
+      refreshInFlight.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => { void refresh(); }, 20000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  const updatedLabel = market.updatedAt
+    ? new Date(market.updatedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : '';
+
+  return (
+    <>
+      <div className="play-presale-promo-live-price">
+        {market.price === null ? '—' : formatAseSpotPrice(market.price)}
+        <span> ASE / PLAY</span>
+      </div>
+      <small className="play-presale-live-price-source">
+        {market.unavailable
+          ? 'AseDex price temporarily unavailable'
+          : `AseDex on-chain pool #${ASEDEX_PLAY_POOL_ID} · ${market.stale ? 'last good reading' : 'live spot'}${updatedLabel ? ` · ${updatedLabel}` : ''}`}
+      </small>
+    </>
+  );
+}
+
 export function PlayPresalePromo({ onOpen = () => {} }) {
   return (
     <section className="play-presale-promo play-presale-promo-live" aria-label="$PLAY token and claims are live">
@@ -59,9 +155,9 @@ export function PlayPresalePromo({ onOpen = () => {} }) {
       <div className="play-presale-promo-side play-presale-promo-side-live">
         <div className="play-presale-promo-live-row">
           <span className="play-presale-live-status"><i aria-hidden="true" /> TOKEN + CLAIMS LIVE</span>
-          <div className="play-presale-promo-count-label">MARKET LAUNCH PRICE</div>
+          <div className="play-presale-promo-count-label">LIVE ASEDEX SPOT PRICE</div>
         </div>
-        <div className="play-presale-promo-live-price">0.007 <span>ASE / PLAY</span></div>
+        <LivePlayMarketPrice />
         <a href={ASEDEX_BUY_URL} target="_blank" rel="noopener noreferrer">BUY $PLAY ON ASEDEX <span aria-hidden="true">↗</span></a>
         <button type="button" onClick={onOpen}>CLAIM YOUR PLAY <span aria-hidden="true">→</span></button>
         <small>Also listed on <a href={AURAS_TOKEN_URL} target="_blank" rel="noopener noreferrer">Auras Finance ↗</a></small>
