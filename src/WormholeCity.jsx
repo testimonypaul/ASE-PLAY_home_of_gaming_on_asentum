@@ -10,6 +10,7 @@ const LOBBY_COUNTDOWN_SECONDS = 60;
 const PRACTICE_ENTRY_ASE = 5;
 const LOBBY_ENTRY_ASE = 10;
 const LOBBY_MAINTENANCE = false;
+const LEADERBOARD_MAINTENANCE = true;
 const MIN_LOBBY_PLAYERS = 3;
 const WORMHOLE_REALTIME_URL = String(import.meta.env.VITE_WORMHOLE_REALTIME_URL || '').trim();
 const WEEKLY_LEADERBOARD_KEY = 'wormhole-city-weekly-top3-v1';
@@ -2666,6 +2667,10 @@ export default function WormholeCity({
   }, [contractConfigured, readChain, walletConnected, liveWalletAddress]);
 
   const refreshWeeklyLeaderboard = useCallback(async () => {
+    if (LEADERBOARD_MAINTENANCE) {
+      setWeeklyLeaderboardStatus('maintenance');
+      return;
+    }
     if (!contractConfigured) {
       setWeeklyLeaderboardStatus('unavailable');
       return;
@@ -4116,7 +4121,14 @@ export default function WormholeCity({
               <div className="wh-map-art"><img src="/cartoon-town-map.webp" alt="Cartoon Town map preview" loading="eager" /><span>MAP 01</span></div>
               <div className="wh-map-meta"><strong>Cartoon Town · Tree-Lined Coast</strong><small>Colourful city blocks · tree-lined streets · pocket parks<br />Coastal map · shared multiplayer arena · minimum 3 players</small></div>
             </div>
-            <section className="wh-weekly-panel" aria-label="Weekly top three high scores">
+            {LEADERBOARD_MAINTENANCE ? (
+              <section className="wh-weekly-panel" aria-label="Weekly leaderboard maintenance">
+                <div className="wh-weekly-panel-head"><div><small>STATUS</small><h3>WEEKLY LEADERBOARD</h3></div><span>MAINTENANCE</span></div>
+                <p className="wh-weekly-empty">The Wormhole City weekly leaderboard is temporarily offline while we review score and ranking inconsistencies.</p>
+                <p className="wh-weekly-disclaimer">Arena gameplay remains available. Rankings will return after the results have been checked.</p>
+              </section>
+            ) : (
+              <section className="wh-weekly-panel" aria-label="Weekly top three high scores">
               <div className="wh-weekly-panel-head"><div><small>THIS WEEK</small><h3>TOP 3 HIGH SCORES</h3></div><span>{contractConfigured ? (chainContractReady ? 'V12 ON-CHAIN' : 'CONNECTING V12') : 'LOCAL PREVIEW'}</span></div>
               {contractConfigured
                 ? (chainContractReady
@@ -4133,6 +4145,7 @@ export default function WormholeCity({
                 ? 'Weekly rankings reset every Monday at 00:00 Africa/Lagos. Each wallet’s best finalized competitive Lobby Play score is shown. Practice and flagged wallets are excluded. V12 testnet scores are submitted on-chain; gameplay scoring is not independently verified by the contract.'
                 : 'Local preview scores are saved only on this device and do not appear in the public weekly leaderboard.'}</p>
             </section>
+            )}
             <div className="wh-personal-best"><span>PREVIOUS PRACTICE PERSONAL BEST</span><strong>{currentPracticeBest.toLocaleString()}</strong><small>Saved on this device.</small></div>
             <div className="wh-menu-utility">
               <div><label htmlFor="wh-graphics">GRAPHICS QUALITY</label><select id="wh-graphics" className="wh-quality-select" value={graphicsQuality} onChange={(event) => setGraphicsQuality(event.target.value)}><option>High</option><option>Medium</option><option>Low</option></select></div>
