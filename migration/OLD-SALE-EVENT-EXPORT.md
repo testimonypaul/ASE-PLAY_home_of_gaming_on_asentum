@@ -1,15 +1,12 @@
-# Old $PLAY sale event export
+# Archived $PLAY sale event export
 
-The GitHub Actions workflow runs the official Asentum MCP read-only tools against the old sale contract and exports every indexed incoming transaction plus its finalized receipt events.
+This document describes a historical, read-only export of activity from an earlier $PLAY sale contract. It is retained for migration audit context only and is not the source of truth for current token balances, current presale allocations, or current claims.
 
-- Network: Asentum testnet, chain ID 1423.
-- Contract: ase1dt0h0zctll4tz8zuu5cav7xupmpccjgndztaqw.
-- Tools: get_chain_status, list_address_txs, get_receipt.
-- No Console token or wallet key is used.
-- ASENTUM_DISABLE_WRITES=1 is set; no state-changing methods, transfers, deployments or imports are performed.
+- Network used by the historical export: Asentum testnet, chain ID 1423.
+- The exporter used read-only Asentum MCP methods to inspect indexed incoming transactions and finalized receipt events.
+- The workflow set `ASENTUM_DISABLE_WRITES=1`; it did not submit state-changing methods, transfers, deployments, or imports.
+- Export artifacts were uploaded to GitHub Actions for a limited retention period.
 
-The artifact contains old-sale-purchase-events.json and summary.json. The exporter verifies the event sum against 30,906,326.8 PLAY and checks that the specified test wallet accounts for exactly 13 PLAY. It removes that wallet's entire 13 PLAY allocation from the genuine-buyer manifest.
+Historical exports may contain wallet-level transaction information and should be treated as restricted operational data. Do not publish individual wallet allocations, wallet identifiers, or buyer manifests in repository documentation. Do not import from a partial or unreconciled export.
 
-A failed or unreconciled run still uploads partial output for inspection. Do not import from an incomplete export.
-
-A push changing this workflow or exporter on branch migration/export-old-sale-events triggers the job.
+The export workflow and script are migration utilities only. Review their current configuration and output before running them; a successful export does not authorize token transfers or claims.
