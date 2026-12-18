@@ -1,0 +1,73 @@
+# ASE-PLAY
+
+**The Home of Gaming on Asentum.**
+
+This repository contains the ASE-PLAY web application and supporting testnet services. The frontend is built with React and Vite and includes ASE Flip, Wormhole City, the Asentum Names Marketplace UI, and the $PLAY token/claims interface.
+
+> **Testnet software.** Smart contracts and supporting services have not received an independent security audit. Do not use mainnet or real-value funds based on this code. Block-derived game outcomes are not provably fair.
+
+## Requirements
+
+- Node.js 22.12 or newer (Node.js 24 is also suitable).
+- npm.
+- An Asentum testnet wallet for interactive test flows.
+
+## Run the frontend locally
+
+From the repository root in PowerShell:
+
+```powershell
+npm install
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+Open the local URL printed by Vite (normally `http://localhost:5173`).
+
+The example file contains public network/contract configuration examples. Vite variables prefixed with `VITE_` are exposed to the browser bundle. **Never put private keys, seed phrases, passwords, populated keystores, or admin credentials in a `VITE_*` variable.**
+
+## Build and lint
+
+```powershell
+npm run build
+npm run lint
+```
+
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| `src/` | React application, wallet integration, game UI and styles |
+| `contracts/` | Contract source, interface notes and test plans |
+| `keeper/` | Optional ASE Flip automatic-settlement helper |
+| `realtime/` | Optional Wormhole City Cloudflare Worker / Durable Objects relay |
+| `backend/` | Legacy ASEBET V2 resolver retained for historical reference; not required for the current frontend flow |
+| `functions/` | Cloudflare Pages Functions |
+| `docs/` | $PLAY sale/claims release checklist |
+| `migration/` | Historical read-only sale-event migration notes |
+
+## Optional services
+
+### ASE Flip settlement keeper
+
+See [keeper/README.md](keeper/README.md). The keeper is optional, requires a dedicated low-balance testnet wallet, and uses a GitHub Actions secret for its signing keystore. It is disabled unless explicitly enabled and defaults to dry-run mode. Never commit the generated keystore.
+
+### Wormhole City realtime relay
+
+See [realtime/README.md](realtime/README.md). This Worker synchronizes visual gameplay state only. It does not authorize payments, settle matches, or determine prizes/refunds.
+
+### Legacy resolver
+
+The `backend/` directory contains an earlier ASEBET V2 resolver implementation. See [DEPLOYMENT_STEPS.md](DEPLOYMENT_STEPS.md) for the archive notice. Do not deploy the old resolver as part of the current ASE Flip frontend without a separate architecture and security review.
+
+## Security and contribution notes
+
+- Keep `.env`, `.env.local`, `.dev.vars`, `.wrangler/`, wallet keystores, and local state files out of Git.
+- Use GitHub Actions Secrets for automation signing material. Keep automation disabled until its configuration and dry-run output have been reviewed.
+- Verify contract addresses, ownership, fees, limits, and pause states from the deployed testnet contracts; documentation and browser UI are not authoritative.
+- Do not publish buyer-level wallet allocations or private operational exports.
+- Changes to game results, contract calls, payments, or settlement require separate review from visual/UI-only changes.
+
+## Third-party components
+
+Selected Sakuga VFX controls are vendored under `src/vendor/sakuga-vfx/`. Their original MIT license is retained in that directory.
