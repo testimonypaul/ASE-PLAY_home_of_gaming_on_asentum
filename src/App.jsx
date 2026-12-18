@@ -2106,9 +2106,9 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
 
           <div className="md:col-span-7 bg-[#0b0e1d]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl transition-all duration-300 hover:border-indigo-500/30 min-h-[380px]">
             <div className="flex-1 flex flex-col items-center justify-center space-y-4">
-              <div className={`relative asecflip-multiplier-stage ${multiplierAnimating ? 'is-counting' : ''} ${multiplierLanded ? 'is-landed' : ''}`}>
+              <div className={`relative aseflip-multiplier-stage ${multiplierAnimating ? 'is-counting' : ''} ${multiplierLanded ? 'is-landed' : ''}`}>
                 <div className={`aseflip-multiplier-aura absolute -inset-2 rounded-full bg-gradient-to-r ${glowColor} opacity-20 blur-xl animate-pulse transition-all duration-500`}></div>
-                <div className={`relative asecflip-multiplier-value text-6xl md:text-8xl font-black font-mono tracking-tighter drop-shadow-2xl transition-colors duration-300 ${numberColor}`}>{showRound ? bigText : idleBig}</div>
+                <div className={`relative aseflip-multiplier-value text-6xl md:text-8xl font-black font-mono tracking-tighter drop-shadow-2xl transition-colors duration-300 ${numberColor}`}>{showRound ? bigText : idleBig}</div>
               </div>
               {(showRound ? captionText : idleCaption) && <div className="text-[11px] font-mono text-slate-400">{showRound ? captionText : idleCaption}</div>}
               {statusText && <div aria-live="polite" className={`text-[11px] font-extrabold tracking-widest uppercase text-center ${statusColor}`}>{statusText}</div>}
