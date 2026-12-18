@@ -753,6 +753,8 @@ function AsePlayApp() {
   const [targetMultiplier, setTargetMultiplier] = useState(2.0);
 
   const [bigText, setBigText] = useState('—');
+  const [multiplierAnimating, setMultiplierAnimating] = useState(false);
+  const [multiplierLanded, setMultiplierLanded] = useState(false);
   const [captionText, setCaptionText] = useState('');
   const [statusText, setStatusText] = useState('READY TO FLIP');
   const [statusColor, setStatusColor] = useState('text-slate-400');
@@ -935,6 +937,15 @@ function AsePlayApp() {
   const [mousePos, setMousePos] = useState({ x: -1000, y: -1000 });
   const [isHovered, setIsHovered] = useState(false);
   const spinTimerRef = useRef(null);
+  const resultAnimationFrameRef = useRef(null);
+  const resultLandingTimerRef = useRef(null);
+  const spinningMultiplierRef = useRef(1);
+
+  useEffect(() => () => {
+    if (spinTimerRef.current) clearInterval(spinTimerRef.current);
+    if (resultAnimationFrameRef.current !== null) cancelAnimationFrame(resultAnimationFrameRef.current);
+    if (resultLandingTimerRef.current) clearTimeout(resultLandingTimerRef.current);
+  }, []);
 
   const formattedWalletBalance = balance === null ? '—' : formatWei(balance, 2);
   const presetFlips = flips.filter((f) => f.active && !f.custom);
@@ -1087,15 +1098,96 @@ function AsePlayApp() {
 
   function startSpin() {
     clearInterval(spinTimerRef.current);
+    if (resultAnimationFrameRef.current !== null) {
+      cancelAnimationFrame(resultAnimationFrameRef.current);
+      resultAnimationFrameRef.current = null;
+    }
+    if (resultLandingTimerRef.current) {
+      clearTimeout(resultLandingTimerRef.current);
+      resultLandingTimerRef.current = null;
+    }
+    setMultiplierAnimating(false);
+    setMultiplierLanded(false);
+    spinningMultiplierRef.current = 1;
+    setBigText('1.00x');
+
     spinTimerRef.current = setInterval(() => {
-      // Animation only: this never decides or confirms the result.
-      setBigText(`${(1 + Math.pow(Math.random(), 3) * 14).toFixed(2)}x`);
-    }, 55);
+      // This is presentation only; the contract remains the sole source of the result.
+      const nextValue = 1 + Math.pow(Math.random(), 2.35) * 18;
+      spinningMultiplierRef.current = nextValue;
+      setBigText(`${nextValue.toFixed(2)}x`);
+    }, 48);
   }
 
   function stopSpin() {
     if (spinTimerRef.current) clearInterval(spinTimerRef.current);
     spinTimerRef.current = null;
+  }
+
+  function animateMultiplierResult(targetHundredths) {
+    if (resultAnimationFrameRef.current !== null) {
+      cancelAnimationFrame(resultAnimationFrameRef.current);
+      resultAnimationFrameRef.current = null;
+    }
+    if (resultLandingTimerRef.current) {
+      clearTimeout(resultLandingTimerRef.current);
+      resultLandingTimerRef.current = null;
+    }
+
+    const target = Math.max(0, Number(targetHundredths) || 0);
+    const targetValue = target / 100;
+    const startValue = Number.isFinite(spinningMultiplierRef.current)
+      ? spinningMultiplierRef.current
+      : 1;
+    const distance = Math.abs(targetValue - startValue);
+    const duration = Math.min(2200, Math.max(1050, 950 + Math.log10(distance + 1) * 420));
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    setMultiplierLanded(false);
+    if (reduceMotion) {
+      setBigText(formatX(target));
+      setMultiplierAnimating(false);
+      setMultiplierLanded(true);
+      return;
+    }
+
+    setMultiplierAnimating(true);
+    const startedAt = performance.now();
+    let lastText = '';
+
+    const tick = (now) => {
+      const progress = Math.min(1, (now - startedAt) / duration);
+      // Ease out quintic: fast early movement, with a deliberate, smooth lock-on at the end.
+      const eased = 1 - Math.pow(1 - progress, 5);
+      const value = startValue + (targetValue - startValue) * eased;
+      const interimHundredths = Math.round(value * 100);
+      // Keep the capped 1000x+ label for the final landing frame, not during the count.
+      const displayHundredths = target >= 100000
+        ? Math.min(99999, Math.max(0, interimHundredths))
+        : Math.max(0, interimHundredths);
+      const nextText = formatX(displayHundredths);
+
+      if (nextText !== lastText) {
+        lastText = nextText;
+        setBigText(nextText);
+      }
+
+      if (progress < 1) {
+        resultAnimationFrameRef.current = requestAnimationFrame(tick);
+        return;
+      }
+
+      resultAnimationFrameRef.current = null;
+      setBigText(formatX(target));
+      setMultiplierAnimating(false);
+      setMultiplierLanded(true);
+      resultLandingTimerRef.current = window.setTimeout(() => {
+        setMultiplierLanded(false);
+        resultLandingTimerRef.current = null;
+      }, 720);
+    };
+
+    resultAnimationFrameRef.current = requestAnimationFrame(tick);
   }
 
   function storePending(round) {
@@ -1171,7 +1263,7 @@ function AsePlayApp() {
     const won = play.won === true;
     const multH = Number(play.multiplierHundredths);
     const shown = shownHundredths(roll, play.winChanceBps, multH);
-    setBigText(formatX(shown));
+    animateMultiplierResult(shown);
     setCaptionText(`Needed ${(multH / 100).toFixed(2)}x or more · Fee ${formatWei(play.feeWei, 3)} ASE`);
     setLastResult({ won, shown, target: multH, payoutWei: play.payoutWei, feeWei: play.feeWei, stakeWei: play.stakeWei });
     setPlayerStats((previous) => {
@@ -2014,9 +2106,9 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
 
           <div className="md:col-span-7 bg-[#0b0e1d]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl transition-all duration-300 hover:border-indigo-500/30 min-h-[380px]">
             <div className="flex-1 flex flex-col items-center justify-center space-y-4">
-              <div className="relative">
-                <div className={`absolute -inset-1 rounded-full bg-gradient-to-r ${glowColor} opacity-20 blur-xl animate-pulse transition-all duration-500`}></div>
-                <div className={`relative text-6xl md:text-8xl font-black font-mono tracking-tighter drop-shadow-2xl transition-colors duration-300 ${numberColor}`}>{showRound ? bigText : idleBig}</div>
+              <div className={`relative asecflip-multiplier-stage ${multiplierAnimating ? 'is-counting' : ''} ${multiplierLanded ? 'is-landed' : ''}`}>
+                <div className={`aseflip-multiplier-aura absolute -inset-2 rounded-full bg-gradient-to-r ${glowColor} opacity-20 blur-xl animate-pulse transition-all duration-500`}></div>
+                <div className={`relative asecflip-multiplier-value text-6xl md:text-8xl font-black font-mono tracking-tighter drop-shadow-2xl transition-colors duration-300 ${numberColor}`}>{showRound ? bigText : idleBig}</div>
               </div>
               {(showRound ? captionText : idleCaption) && <div className="text-[11px] font-mono text-slate-400">{showRound ? captionText : idleCaption}</div>}
               {statusText && <div aria-live="polite" className={`text-[11px] font-extrabold tracking-widest uppercase text-center ${statusColor}`}>{statusText}</div>}
