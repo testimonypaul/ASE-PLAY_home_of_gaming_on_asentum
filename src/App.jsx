@@ -77,23 +77,36 @@ function shownHundredths(roll, chanceBps, multH) {
 const formatX = (hundredths) => (hundredths >= 100000 ? '1000x+' : `${(hundredths / 100).toFixed(2)}x`);
 
 const ROUND_STEPS = ['Stake', 'Wait', 'Reveal', 'Result'];
-const PHASE_PROGRESS = { idle: -1, approve: 0, wait: 1, reveal: 2, done: 4 };
+const PHASE_PROGRESS = { idle: -1, approve: 0, wait: 1, reveal: 2, done: 3 };
 
-function RoundSteps({ phase }) {
+function RoundSteps({ phase, outcome }) {
   const progress = PHASE_PROGRESS[phase] ?? -1;
   if (progress < 0) return null;
+
   return (
-    <div className="flex items-center justify-center gap-2 pt-1" aria-label="Round progress">
+    <div className={`aseflip-round-steps ${phase === 'done' ? 'is-finished' : ''}`} role="group" aria-label="Round progress">
       {ROUND_STEPS.map((label, index) => {
-        const complete = index < progress;
-        const active = index === progress;
+        const isResult = phase === 'done' && index === 3;
+        const complete = index < progress || isResult;
+        const active = index === progress && phase !== 'done';
+        const resultClass = isResult ? (outcome === true ? 'is-win' : outcome === false ? 'is-loss' : 'is-neutral') : '';
+
         return (
           <React.Fragment key={label}>
-            <div className="flex items-center gap-1.5">
-              <span className={`h-2 w-2 rounded-full transition-colors duration-300 ${complete ? 'bg-emerald-400' : active ? 'bg-cyan-300 animate-pulse' : 'bg-slate-700'}`} />
-              <span className={`text-[10px] font-bold uppercase tracking-wider ${complete ? 'text-emerald-300' : active ? 'text-cyan-200' : 'text-slate-600'}`}>{label}</span>
+            <div
+              className={`aseflip-round-step ${complete ? 'is-complete' : ''} ${active ? 'is-active' : ''} ${isResult ? 'is-result' : ''} ${resultClass}`}
+              aria-current={active ? 'step' : undefined}
+            >
+              <span className="aseflip-round-step-marker" aria-hidden="true">
+                <span>{complete ? '✓' : index + 1}</span>
+              </span>
+              <span className="aseflip-round-step-label">{label}</span>
             </div>
-            {index < ROUND_STEPS.length - 1 && <span className={`h-px w-4 ${index < progress ? 'bg-emerald-500/50' : 'bg-slate-800'}`} />}
+            {index < ROUND_STEPS.length - 1 && (
+              <span className={`aseflip-round-connector ${index < progress ? 'is-complete' : ''}`} aria-hidden="true">
+                <span />
+              </span>
+            )}
           </React.Fragment>
         );
       })}
@@ -2112,7 +2125,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
               </div>
               {(showRound ? captionText : idleCaption) && <div className="text-[11px] font-mono text-slate-400">{showRound ? captionText : idleCaption}</div>}
               {statusText && <div aria-live="polite" className={`text-[11px] font-extrabold tracking-widest uppercase text-center ${statusColor}`}>{statusText}</div>}
-              <RoundSteps phase={phase} />
+              <RoundSteps phase={phase} outcome={lastResult ? lastResult.won : null} />
             </div>
 
             {lastResult?.won && <button type="button" onClick={shareLastWin} className="mt-4 self-center rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-emerald-200 hover:bg-emerald-500/20">Share your win ↗</button>}
