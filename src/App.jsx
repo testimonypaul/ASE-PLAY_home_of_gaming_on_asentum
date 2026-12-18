@@ -1817,9 +1817,8 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           )}
         </aside>
       )}
-      {connected && walletNativeAddress && (
-        <>
-          {showRewardInbox && (
+      <>
+        {showRewardInbox && (
             <section
               className="fixed bottom-[5.2rem] right-4 z-[120] flex max-h-[min(70vh,34rem)] w-[min(25rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-cyan-300/30 bg-[#081426]/[0.98] text-left shadow-[0_20px_70px_rgba(0,0,0,0.72),0_0_35px_rgba(34,211,238,0.13)] backdrop-blur-xl"
               aria-label="ASE-PLAY notification inbox"
@@ -1838,7 +1837,13 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                 >×</button>
               </div>
               <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-                {rewardNotifications.length ? rewardNotifications.map((item) => {
+                {!connected || !walletNativeAddress ? (
+                  <div className="px-4 py-8 text-center">
+                    <div className="text-2xl">🔐</div>
+                    <p className="mt-2 text-xs font-bold text-slate-200">Connect your wallet</p>
+                    <p className="mt-1 text-[10px] leading-5 text-slate-400">Connect your Asentum wallet using the button in the header to load your personal reward notifications.</p>
+                  </div>
+                ) : rewardNotifications.length ? rewardNotifications.map((item) => {
                   const expanded = expandedRewardId === String(item.id);
                   return (
                     <article key={item.id} className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.035]">
@@ -1889,7 +1894,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                   </div>
                 )}
               </div>
-              <div className="border-t border-white/10 px-4 py-2 text-[9px] text-slate-500">Saved on this browser for this connected wallet until removed.</div>
+              <div className="border-t border-white/10 px-4 py-2 text-[9px] text-slate-500">{connected && walletNativeAddress ? 'Saved on this browser for this connected wallet until removed.' : 'Your reward inbox is private to your connected wallet.'}</div>
             </section>
           )}
           <button
@@ -1927,8 +1932,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
               </span>
             )}
           </button>
-        </>
-      )}
+      </>
       <audio ref={musicRef} src={musicUrl || undefined} loop onPlay={() => setMusicPlaying(true)} onPause={() => setMusicPlaying(false)} />
       <div
         className="pointer-events-none absolute -inset-px transition-opacity duration-300 rounded-3xl"
