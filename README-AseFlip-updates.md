@@ -1,32 +1,23 @@
-# AseFlip frontend enhancements
+# Historical AseFlip frontend enhancement notes
 
-This update adds frontend-only features to the existing AseFlip app. It does not change the contract or betting/settlement calls.
+This file records an earlier frontend-only enhancement set. It is **not** an installation patch or a complete description of the current application.
 
-## Included
+The historical update included:
 - Browser-local play/win counts and best win streak
-- Local badges: First Flip, Hot Streak (5 consecutive wins), Big Hit (10x+), Double Digits (10 wins)
+- Local badges
 - Win sound toggle
-- Confetti on wins and a shake effect for 10x+ wins
-- Generated PNG share card for wins (native share where supported, otherwise downloads the PNG)
+- Confetti and a result shake effect
+- A generated PNG share card
 - Dark / Neon appearance toggle
 
-Stats and preferences are stored in this browser only. They are not on-chain, not synced across devices, and can be cleared with browser site data.
+Stats and preferences in that update were stored in the browser only. They were not on-chain, not synced across devices, and could be cleared with browser site data.
 
-## Apply
-Copy the `src` folder contents in this archive over the matching files in your project:
-- `src/App.jsx`
-- `src/index.css`
+The current source of truth is the application code in `src/`. Do not overwrite current files with an old archive or copy an old `src` folder over the project. For current local setup and checks, use [README.md](README.md).
 
-Then open PowerShell in your project folder and run:
+## Historical live-bets feed note
 
-```powershell
-npm run build
-```
-
-If the build succeeds, start locally with `npm run dev` and test a wallet connection, a completed play, sound mute/unmute, theme toggle, and share card. Do not deploy until the build and a local test pass.
-
-## Live public bets feed
-Not included in this patch. The contract emits events, and Asentum documents `eth_getLogs`, but the exact log encoding and event decoding need to be verified against actual testnet receipts before the UI can label activity as live on-chain data. This avoids inventing players or showing false wins.
+The original patch did not include a live public bets feed. A feed should only be labelled as on-chain activity after log encoding, event decoding, finality, and receipt reconciliation have been verified against actual testnet data.
 
 ## Safety note
-The existing contract's `settleAuto` policy uses block timestamp/number data and is not secure randomness. This patch leaves the contract untouched and does not make it suitable for real-value play.
+
+The historical contract's block-derived outcome design was not provably fair. Frontend effects do not change contract security and do not make the game suitable for real-value play.
