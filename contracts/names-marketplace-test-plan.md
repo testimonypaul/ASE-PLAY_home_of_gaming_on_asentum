@@ -1,16 +1,16 @@
 # Names Marketplace — testnet validation plan
 
-This is a test plan, not a record of tests already passed. Run it against the Asentum VM simulator first, then on testnet with disposable names and small ASE amounts. Do not configure the ASE-PLAY production environment or merge this PR until every applicable case passes.
+This is a test plan, not a record of tests already passed. Run it against the Asentum VM simulator first, then on testnet with disposable names and small ASE amounts. Do not configure the ASE-PLAY production environment or enable marketplace UI until every applicable case passes.
 
 ## 1. Deploy and initialize
 
 1. Open the Asentum IDE and create a JavaScript contract file from `contracts/names-marketplace.js`.
 2. Run the IDE's VM validation/simulator before deploying.
-3. Deploy from the ASE-PLAY authority wallet `0xc29f210ae9f15bc6a655ebdd926aa9751fa207ac` (the approved `ase1` account is `ase1c20jzzhf79dudfj4a0wey64fw506ypavyqu47f`).
+3. Deploy from the approved marketplace authority wallet recorded in the secure deployment notes. Do not place private wallet identifiers or key material in this public test plan.
 4. Confirm every non-init state-changing method rejects calls before initialization.
 5. Confirm a different wallet cannot call `init()` and cannot choose the treasury.
-6. From the authority wallet, call `init("0xc29f210ae9f15bc6a655ebdd926aa9751fa207ac")` to set the approved wallet as the treasury.
-7. Confirm `getConfig()` returns the expected owner, treasury, 500 bps fee, and registry address.
+6. From the approved authority wallet, call `init(treasuryAddress)` using the intended treasury address in the format required by the deployed VM.
+7. Confirm `getConfig()` returns the expected owner, treasury, fee basis points, and registry address.
 8. Confirm a second `init()` call reverts.
 
 ## 2. Name listing and escrow
@@ -50,7 +50,7 @@ Use a disposable registered name owned by wallet A and a separate buyer wallet B
 1. Cancel an active listing and confirm the name returns to the seller with no ASE fee.
 2. Create a listing intent but do not transfer the name; call `cancelListingIntent(name)` and confirm the intent clears while the seller keeps the name.
 3. Create another intent and transfer the name into escrow; cancel the intent and confirm the name returns to the seller.
-4. Transfer a disposable name directly to the marketplace without creating an intent. Confirm normal users cannot rescue it and the owner-only `rescueOrphanedName(name, recipientHex)` returns it only when no intent or active listing exists.
+4. Transfer a disposable name directly to the marketplace without creating an intent. Confirm normal users cannot rescue it and the owner-only `rescueOrphanedName(name, recipientAddress)` returns it only when no intent or active listing exists.
 5. Confirm the rescue method cannot move an active listing or a name with a pending seller intent, and a non-owner cannot call it.
 
 ## 6. UI and wallet acceptance
@@ -60,9 +60,9 @@ Use a disposable registered name owned by wallet A and a separate buyer wallet B
 3. Confirm wallet prompts are in the order prepare → registry transfer → activate.
 4. Reject each wallet prompt in turn and confirm the page shows a useful error and the seller can retry or recover the pending intent.
 5. Test resuming after the name reached escrow but activation was not completed.
-6. Confirm the dashboard reads the connected wallet's internal hex address while the UI displays the user's ase1 address.
+6. Confirm the dashboard reads the connected wallet's normalized address while the UI displays the user's native Asentum address.
 7. Confirm no listing, rejected offer, cancelled offer, or refunded transaction pays the 5% fee.
 
 ## Release gate
 
-Only after the simulator and testnet cases pass should the contract be deployed to the intended environment, initialized, and its address configured as `VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS`. The marketplace must remain disabled while the address is unset. Keep this PR in draft until the contract and wallet tests are recorded.
+Only after the simulator and testnet cases pass should the contract be deployed, initialized, and its address configured in the intended environment. The marketplace must remain disabled while the address is unset. Record the simulator output, testnet transaction references, wallet types tested, and outstanding issues in a separate test report. Never put wallet secrets or seed phrases in that report.
