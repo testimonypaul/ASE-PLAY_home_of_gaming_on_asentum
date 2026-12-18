@@ -887,7 +887,7 @@ function AsePlayApp() {
     const drag = notificationDragRef.current;
     if (!drag || (event && drag.pointerId !== event.pointerId)) return;
     if (drag.moved && drag.latestPosition) {
-      suppressNotificationClickRef.current = true;
+      if (event?.type !== 'pointercancel') suppressNotificationClickRef.current = true;
       setNotificationPosition(drag.latestPosition);
       try {
         window.localStorage.setItem('aseplay:notification-button-position:v1', JSON.stringify(drag.latestPosition));
