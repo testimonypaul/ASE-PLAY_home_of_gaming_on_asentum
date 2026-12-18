@@ -290,6 +290,44 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
   const [gameCategory, setGameCategory] = useState('all');
   const categoryTabsRef = useRef(null);
   const toastRef = useRef(null);
+  const [pageAnimating, setPageAnimating] = useState(false);
+  useEffect(() => {
+    setPageAnimating(true);
+    const timer = window.setTimeout(() => setPageAnimating(false), 420);
+    return () => window.clearTimeout(timer);
+  }, [page]);
+
+  const triggerSidebarFeedback = (event) => {
+    const button = event.currentTarget;
+    const icon = button?.querySelector(':scope > span:first-child');
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!reduceMotion && icon?.animate) {
+      icon.animate(
+        [
+          { transform: 'scale(1) rotate(0deg)' },
+          { transform: 'scale(.78) rotate(-9deg)' },
+          { transform: 'scale(1.16) rotate(5deg)' },
+          { transform: 'scale(1) rotate(0deg)' },
+        ],
+        { duration: 430, easing: 'cubic-bezier(.2,.8,.2,1)' },
+      );
+    }
+
+    const fx = window.SakugaFX;
+    if (!reduceMotion && fx && !fx.calm && typeof fx.ticks === 'function') {
+      const bounds = button.getBoundingClientRect();
+      const x = bounds.left + Math.min(25, bounds.width * 0.18);
+      const y = bounds.top + bounds.height / 2;
+      fx.ticks(x, y, { dir: -Math.PI / 2, n: 4, r: 2.2, len: 8, life: 0.24 });
+      fx.burst?.(x, y, { r: 18, spikes: 8, life: 0.25 });
+    }
+  };
+
+  const navigateFromSidebar = (event, nextPage, label) => {
+    triggerSidebarFeedback(event);
+    toastRef.current?.show(`${label} opened`);
+    onNavigate(nextPage);
+  };
   useEffect(() => { try { window.localStorage.setItem('asecasino:sidebar-collapsed', String(sidebarCollapsed)); } catch { /* local preference only */ } }, [sidebarCollapsed]);
   useEffect(() => {
     const tabs = categoryTabsRef.current;
@@ -371,22 +409,22 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
 
   return (
     <div className={`asecasino-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
-      <aside className={`asecasino-sidebar ${sidebarCollapsed ? 'is-collapsed' : ''}`} aria-label="ASE-PLAY navigation">
+      <aside id="aseplay-sidebar" className={`asecasino-sidebar ${sidebarCollapsed ? 'is-collapsed' : ''}`} aria-label="ASE-PLAY navigation">
         <div className="asecasino-sidebar-top">
           <div className="asecasino-sidebar-caption">PLATFORM</div>
-          <button type="button" className="asecasino-sidebar-toggle" onClick={() => setSidebarCollapsed((value) => !value)} aria-label={sidebarCollapsed ? 'Expand platform sidebar' : 'Collapse platform sidebar'} title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{sidebarCollapsed ? '»' : '«'}</button>
+          <button type="button" className="asecasino-sidebar-toggle" onClick={(event) => { triggerSidebarFeedback(event); setSidebarCollapsed((value) => !value); }} aria-controls="aseplay-sidebar" aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed ? 'Expand platform sidebar' : 'Collapse platform sidebar'} title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{sidebarCollapsed ? '»' : '«'}</button>
         </div>
         <div className="asecasino-nav-group">
-          <button type="button" title="Lobby" className={`asecasino-nav-item ${page === 'lobby' ? 'is-active' : ''}`} onClick={() => onNavigate('lobby')}>
+          <button type="button" title="Lobby" className={`asecasino-nav-item ${page === 'lobby' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'lobby', 'Lobby')}>
             <span aria-hidden="true">⌂</span><span>Lobby</span>
           </button>
-          <button type="button" title="All games" className={`asecasino-nav-item ${page === 'casino' ? 'is-active' : ''}`} onClick={() => onNavigate('casino')}>
+          <button type="button" title="All games" className={`asecasino-nav-item ${page === 'casino' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'casino', 'All games')}>
             <span aria-hidden="true">▦</span><span>All games</span>
           </button>
-          <button type="button" title="Names Marketplace" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={() => onNavigate('names')}>
+          <button type="button" title="Names Marketplace" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'names', 'Names Marketplace')}>
             <span aria-hidden="true">＠</span><span>Names Marketplace</span>
           </button>
-          <button type="button" title="$PLAY Token & Claims" className={`asecasino-nav-item play-presale-nav-item ${page === 'presale' ? 'is-active' : ''}`} onClick={() => onNavigate('presale')}>
+          <button type="button" title="$PLAY Token & Claims" className={`asecasino-nav-item play-presale-nav-item ${page === 'presale' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'presale', '$PLAY Token & Claims')}>
             <span className="play-presale-nav-flame" aria-hidden="true">
               <svg viewBox="0 0 24 30" focusable="false">
                 <path className="play-flame-aura" d="M12 1C10 7 4 10 4 18a8 8 0 0 0 16 0c0-5-3-8-5-11 0 5-2 7-3 8-1-5 1-9 0-14Z" />
@@ -401,6 +439,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
         <div className="asecasino-sidebar-caption">WHITEPAPER / ASE-PLAY PDFs</div>
         <div className="asecasino-nav-group">
           <a
+            onClick={triggerSidebarFeedback}
             className="asecasino-nav-item asecasino-whitepaper-link"
             href="/ASE-PLAY-Whitepaper-v1.0.pdf"
             target="_blank"
@@ -412,6 +451,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
             <span>Whitepaper</span>
           </a>
           <a
+            onClick={triggerSidebarFeedback}
             className="asecasino-nav-item asecasino-whitepaper-link"
             href="/ASE-PLAY-Project-Overview-final.pdf"
             target="_blank"
@@ -425,25 +465,25 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
         </div>
         <div className="asecasino-sidebar-caption">ASE-PLAY ORIGINALS</div>
         <div className="asecasino-nav-group">
-          <button type="button" title="ASE Flip" className="asecasino-nav-item" onClick={() => onNavigate('aseflip')}>
+          <button type="button" title="ASE Flip" className={`asecasino-nav-item ${page === 'aseflip' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'aseflip', 'ASE Flip')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">🪙</span><span>ASE Flip</span><span className="asecasino-nav-dot" />
           </button>
-          <button type="button" title="Wormhole City" className="asecasino-nav-item" onClick={() => onNavigate('wormhole')}>
+          <button type="button" title="Wormhole City" className={`asecasino-nav-item ${page === 'wormhole' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'wormhole', 'Wormhole City')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="asecasino-nav-dot" />
           </button>
         </div>
         <div className="asecasino-sidebar-caption">MARKETPLACE</div>
         <div className="asecasino-nav-group">
-          <button type="button" title="Names Marketplace" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={() => onNavigate('names')}>
+          <button type="button" title="Names Marketplace" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'names', 'Names Marketplace')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">◎</span>
             <span>Names Marketplace</span>
           </button>
         </div>
         <div className="asecasino-sidebar-caption asecasino-support-caption">DISCOVER & SUPPORT</div>
         <div className="asecasino-nav-group asecasino-support-nav">
-          <button type="button" title="Sponsorships" className="asecasino-nav-item" onClick={() => setUtilityPanel('sponsorships')}><span aria-hidden="true">✦</span><span>Sponsorships</span></button>
-          <button type="button" title="Responsible Gambling" className="asecasino-nav-item" onClick={() => setUtilityPanel('responsible')}><span aria-hidden="true">🛡</span><span>Responsible Gambling</span></button>
-          <button type="button" title="Live Support" className="asecasino-nav-item" onClick={() => setUtilityPanel('support')}><span aria-hidden="true">◉</span><span>Live Support</span></button>
+          <button type="button" title="Sponsorships" className={`asecasino-nav-item ${utilityPanel === 'sponsorships' ? 'is-active' : ''}`} onClick={(event) => { triggerSidebarFeedback(event); setUtilityPanel('sponsorships'); }}><span aria-hidden="true">✦</span><span>Sponsorships</span></button>
+          <button type="button" title="Responsible Gambling" className={`asecasino-nav-item ${utilityPanel === 'responsible' ? 'is-active' : ''}`} onClick={(event) => { triggerSidebarFeedback(event); setUtilityPanel('responsible'); }}><span aria-hidden="true">🛡</span><span>Responsible Gambling</span></button>
+          <button type="button" title="Live Support" className={`asecasino-nav-item ${utilityPanel === 'support' ? 'is-active' : ''}`} onClick={(event) => { triggerSidebarFeedback(event); setUtilityPanel('support'); }}><span aria-hidden="true">◉</span><span>Live Support</span></button>
         </div>
         <div className="asecasino-language-item" title="Current language: English"><span aria-hidden="true">文</span><span>Language: English</span></div>
         <SupportLinks compact />
@@ -453,7 +493,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
         </div>
       </aside>
 
-      <main className="asecasino-content">
+      <main className={`asecasino-content ${pageAnimating ? 'is-entering' : ''}`}>
         <div className={`asecasino-page-heading ${page === 'presale' ? 'play-presale-heading-hidden' : ''}`}>
           <div>
             <div className="asecasino-eyebrow">THE HOME OF GAMING ON ASENTUM</div>
