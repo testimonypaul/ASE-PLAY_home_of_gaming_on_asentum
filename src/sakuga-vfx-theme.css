@@ -1,0 +1,118 @@
+/* ASE-PLAY colour and layout overrides for the Sakuga VFX controls. */
+:root {
+  --sk-card: #071827;
+  --sk-ink: #d9f8ff;
+  --sk-dim: #91b7ca;
+  --sk-soft: #0b4564;
+  --sk-pri: #087ca5;
+  --sk-pri-ink: #04131e;
+  --sk-acc: #00dfff;
+  --sk-track: #17364b;
+  --sk-r: 12px;
+  --sk-bw: 2px;
+  --sk-sh: 0 8px 22px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(196, 240, 255, .08);
+  --sk-btn-sh: 0 0 18px rgba(0, 205, 255, .2), inset 0 1px 0 rgba(210, 248, 255, .13);
+  --sk-btn-line: rgba(69, 213, 255, .78);
+  --sk-alt-sh: 0 0 12px rgba(0, 174, 230, .08);
+  --sk-alt-line: rgba(74, 151, 183, .55);
+  --sk-tick: #d9fbff;
+  --sk-fill: #00cfee;
+  --sk-on-pri: #03131e;
+}
+
+.asecasino-sakuga-cta {
+  display: inline-block;
+  vertical-align: middle;
+}
+.asecasino-sakuga-cta::part(button) {
+  min-height: 43px;
+  padding: 11px 17px;
+  border-radius: 10px;
+  border: 1px solid rgba(65, 211, 255, .8);
+  background: linear-gradient(110deg, #09c9f1, #087bb8);
+  color: #03131e;
+  font-family: "Orbitron", "Rajdhani", sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  box-shadow: 0 0 20px rgba(0, 194, 255, .22), inset 0 1px 0 rgba(230, 251, 255, .28);
+}
+.asecasino-sakuga-cta.is-secondary::part(button) {
+  border-color: rgba(87, 164, 195, .56);
+  background: rgba(6, 24, 39, .9);
+  color: #c8f5ff;
+  box-shadow: inset 0 1px 0 rgba(207, 243, 255, .07);
+}
+
+.asecasino-game-filters {
+  max-width: 100%;
+  margin: 0 0 16px;
+  overflow: visible;
+}
+.asecasino-game-filters sakuga-tabs {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin: 0;
+}
+.asecasino-game-filters sakuga-tabs::part(tabs) {
+  max-width: 100%;
+  border-color: rgba(61, 181, 220, .48);
+  border-radius: 11px;
+  background: rgba(5, 17, 30, .96);
+  box-shadow: 0 7px 20px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(190, 241, 255, .06);
+}
+.asecasino-game-filters sakuga-tabs::part(tab) {
+  padding: 9px 12px;
+  color: #9ebacc;
+  font-family: "Rajdhani", sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .075em;
+}
+.asecasino-game-filters sakuga-tabs::part(tab):hover {
+  color: #e2faff;
+}
+.asecasino-game-filters sakuga-tabs::part(indicator) {
+  border-color: #11d9ff;
+  background: linear-gradient(180deg, rgba(3, 116, 161, .46), rgba(4, 47, 75, .96));
+  box-shadow: 0 0 15px rgba(0, 203, 255, .17);
+}
+
+.asecasino-sakuga-toast {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 110;
+  width: 236px;
+  height: 56px;
+  pointer-events: auto;
+}
+.asecasino-sakuga-toast::part(toast) {
+  border-color: rgba(47, 201, 241, .76);
+  border-radius: 11px;
+  background: linear-gradient(110deg, #071b2b, #0a2940);
+  color: #ddfaff;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .42), 0 0 20px rgba(0, 191, 255, .16);
+}
+.asecasino-sakuga-toast::part(close) {
+  color: #9dd8e9;
+}
+
+@media (max-width: 520px) {
+  .asecasino-sakuga-toast {
+    right: 12px;
+    bottom: 12px;
+  }
+  .asecasino-game-filters sakuga-tabs::part(tab) {
+    padding: 8px 9px;
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .asecasino-sakuga-cta::part(button) {
+    transition: none;
+  }
+}
