@@ -1,14 +1,34 @@
-# Wormhole City contract notes
+# Contract and chain notes
 
-- The Asentum team has confirmed the deployed Wormhole City V12 testnet contract at `ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805`.
-- The frontend uses this existing contract; reactivation does not deploy, initialize, migrate, or replace it.
-- The frontend policy guard expects 10 ASE arena entry, 5 ASE practice entry, a minimum of 3 players, and a 120-second score-submission window. The frontend checks the deployed contract's on-chain minimum and uses it for lobby guidance; the contract's on-chain policy remains authoritative.
-- Existing matches, scores, entry balances, prizes, and refunds remain governed by V12.
+This directory contains Asentum contract source and test material used by the ASE-PLAY project. The notes below describe project boundaries; the deployed contract state remains authoritative.
 
-## Concurrent lobbies
+## Network
 
-V12 maintains one shared *waiting* lobby at a time. Once its countdown expires, that match continues under its own match ID and a new waiting lobby can open while the earlier match is playing. The frontend deliberately allows only one unresolved paid match per wallet, so a wallet already playing must finish or resolve its active match before entering another.
+- Development and validation target: **Asentum testnet, chain ID 1423**.
+- Do not use mainnet or real-value wagers while the contracts and outcome design remain unaudited.
+- Confirm deployed addresses, owner settings, fees, and limits from the relevant on-chain read methods before every test campaign. Do not copy wallet identifiers from old runbooks.
 
-## Realtime relay
+## ASE Flip
 
-The Cloudflare Worker synchronizes visual match state only. It does not authorise ASE payments, settle matches, or determine prizes/refunds. The Asentum V12 contract remains authoritative for all paid gameplay and claims.
+- The current frontend integrates with the ASE Flip contract from the application.
+- The game flow includes a stake transaction followed by a settlement/reveal stage. The displayed result must always come from the confirmed contract response; visual animations are presentation only.
+- The optional off-chain settlement helper is in `keeper/`. It only submits the public automatic-settlement call when configured. It does not supply randomness or make the contract provably fair.
+- The contract's block-derived outcome mechanism is not provably fair. Keep testing on testnet until the outcome design receives an independent security review.
+
+## Wormhole City V12
+
+- The existing V12 testnet contract is `ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805`.
+- The paid arena uses the deployed contract's policy as the source of truth. Current frontend guidance expects a 10 ASE entry and a minimum of three human players; verify the live contract reads before changing those values.
+- The real-time Worker synchronizes visual match state only. It does not authorize ASE payments, settle matches, or determine prizes/refunds. See [realtime/README.md](../realtime/README.md).
+- Do not rely on older practice-play settings in archived UI or deployment notes; use only the currently enabled game flow.
+
+## Names Marketplace
+
+The files `names-marketplace.js` and `names-marketplace.md` describe a testnet implementation draft and its intended interface. Treat it as a prototype until the Asentum VM, registry interactions, transfer semantics, rollback behavior, and wallet-specific receipts have passed the test plan in [names-marketplace-test-plan.md](names-marketplace-test-plan.md). Do not infer production availability from the presence of the source file.
+
+## Security baseline
+
+- Never commit wallet private keys, seed phrases, resolver keystores, keeper keystores, or populated `.env` files.
+- Frontend `VITE_*` variables are public at runtime. Only public network/contract configuration belongs there.
+- Use GitHub Actions Secrets for CI signing material and keep automation disabled until the configured wallet, limits, and dry-run report have been reviewed.
+- Contract source, testnet deployments, and local tests are not a substitute for an independent audit.
