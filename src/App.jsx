@@ -287,7 +287,22 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
   const [search, setSearch] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('asecasino:sidebar-collapsed') === 'true'; } catch { return false; } });
   const [utilityPanel, setUtilityPanel] = useState('');
+  const [gameCategory, setGameCategory] = useState('all');
+  const categoryTabsRef = useRef(null);
+  const toastRef = useRef(null);
   useEffect(() => { try { window.localStorage.setItem('asecasino:sidebar-collapsed', String(sidebarCollapsed)); } catch { /* local preference only */ } }, [sidebarCollapsed]);
+  useEffect(() => {
+    const tabs = categoryTabsRef.current;
+    if (!tabs) return undefined;
+    const handleCategoryChange = (event) => {
+      const nextCategory = String(event.detail?.value || 'all');
+      const label = String(event.detail?.label || 'Game category changed');
+      setGameCategory(nextCategory);
+      toastRef.current?.show(`Showing ${label}`);
+    };
+    tabs.addEventListener('change', handleCategoryChange);
+    return () => tabs.removeEventListener('change', handleCategoryChange);
+  }, []);
   const searchRef = useRef(null);
   useEffect(() => {
     const handleSlashShortcut = (event) => {
@@ -345,7 +360,14 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
     },
   ];
   const query = search.trim().toLowerCase();
-  const filteredGames = games.filter((game) => `${game.title} ${game.type} ${game.description} ${game.tags.join(' ')}`.toLowerCase().includes(query));
+  const filteredGames = games.filter((game) => {
+    const isOriginal = game.id === 'aseflip' || game.id === 'wormhole';
+    const matchesCategory = gameCategory === 'all'
+      || (gameCategory === 'originals' && isOriginal)
+      || (gameCategory === 'more' && !isOriginal);
+    const matchesSearch = `${game.title} ${game.type} ${game.description} ${game.tags.join(' ')}`.toLowerCase().includes(query);
+    return matchesCategory && matchesSearch;
+  });
 
   return (
     <div className={`asecasino-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
@@ -464,8 +486,8 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
               <h3>Your next game<br /><em>starts here.</em></h3>
               <p>ASE-PLAY is building the home of gaming on Asentum. We develop original games and are expanding into casino-style experiences, prediction markets and a growing catalogue of games from other developers.</p>
               <div className="asecasino-hero-actions">
-                <button type="button" className="asecasino-primary-button" onClick={() => onNavigate('aseflip')}>Play ASE Flip <span aria-hidden="true">→</span></button>
-                <button type="button" className="asecasino-secondary-button" onClick={() => onNavigate('casino')}>Explore games</button>
+                <sakuga-button className="asecasino-sakuga-cta" onClick={() => onNavigate('aseflip')}>Play ASE Flip</sakuga-button>
+                <sakuga-button variant="secondary" className="asecasino-sakuga-cta is-secondary" onClick={() => onNavigate('casino')}>Explore games</sakuga-button>
               </div>
             </div>
             <div className="asecasino-hero-art" aria-hidden="true">
@@ -527,6 +549,13 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
         ) : (
         <section className="asecasino-games-section" aria-labelledby="asecasino-games-title">
           <div className="asecasino-section-heading"><div><div className="asecasino-eyebrow">{page === 'casino' ? 'GAME CATALOGUE' : 'PICK YOUR GAME'}</div><h3 id="asecasino-games-title">{page === 'casino' ? 'All Games' : 'ASE-PLAY Originals'}</h3></div><span>{filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}</span></div>
+          <div className="asecasino-game-filters">
+            <sakuga-tabs ref={categoryTabsRef} label="Game categories" selected="0">
+              <option value="all">ALL GAMES</option>
+              <option value="originals">ASE ORIGINALS</option>
+              <option value="more">MORE GAMES</option>
+            </sakuga-tabs>
+          </div>
           <div className="asecasino-game-grid">
             {filteredGames.map((game) => (
               <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : game.id === 'minebet' ? 'minebet-card' : game.id === 'chickenroad' ? 'chickenroad-card' : 'flip-card'}`} onClick={() => game.externalPath ? window.location.assign(game.externalPath) : onNavigate(game.id)}>
@@ -609,6 +638,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           </section>
         </div>
       )}
+      <sakuga-toast ref={toastRef} className="asecasino-sakuga-toast" duration="2.2" />
     </div>
   );
 }
