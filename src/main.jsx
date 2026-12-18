@@ -1,6 +1,11 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import './vendor/sakuga-vfx/button.js';
+import './vendor/sakuga-vfx/tabs.js';
+import './vendor/sakuga-vfx/toast.js';
+import './sakuga-vfx-theme.js';
 import App from './App.jsx';
+import './sakuga-vfx-theme.css';
 import { AsentumProvider } from '@asentum/connect';
 import './index.css';
 
