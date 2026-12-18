@@ -1,56 +1,51 @@
-# $PLAY Presale — launch gates and contract plan
+# $PLAY Presale and Claims — release gates
 
-## Current branch status
+This document is a **release checklist**, not a live sale-status page. It must not be used to infer whether the sale, claims, or trading are currently open. Always verify the deployed contracts and current Cloudflare Pages environment before communicating status.
 
-The $PLAY page and homepage campaign banner are a **front-end preview only**. Purchases are deliberately disabled. No token, presale contract, treasury or inventory address is configured, and the UI must not imply that the sale is open.
+## Project setup
 
-The page supports these deployment-time variables:
+ASE-PLAY uses its own $PLAY token and dedicated sale/claims contracts on Asentum testnet. Do not substitute an AsePad factory token or another project's contract. The repository's `.env.example` contains public testnet configuration examples; public frontend variables are not signing secrets.
 
-- `VITE_PLAY_PRESALE_STARTS_AT` — ISO 8601 launch date/time, preferably with an explicit timezone.
-- `VITE_PLAY_PRESALE_ENDS_AT` — ISO 8601 close date/time, preferably with an explicit timezone.
-- `VITE_PLAY_TOKEN_ADDRESS` — deployed $PLAY token contract.
-- `VITE_PLAY_PRESALE_CONTRACT_ADDRESS` — dedicated presale contract.
-- `VITE_PLAY_TOKEN_PRICE_ASE` — final price expressed as ASE per PLAY (must be fixed and published).
-- `VITE_PLAY_PRESALE_ALLOCATION` — planned sale allocation for display only; live remaining supply must come from contract reads.
+The current testnet project plan has included:
+- 100,000,000 PLAY total supply;
+- a 65,000,000 PLAY presale allocation at a planned fixed rate of 0.005 ASE per PLAY;
+- an 8% purchase fee charged on top of the purchase amount;
+- separate team, liquidity, and future-activities allocations;
+- staged post-launch claims controlled by global and per-tranche admin switches.
 
-Environment variables are not a substitute for on-chain state. Once contracts are deployed, the public page must read price, sale status, sold amount and remaining inventory from the chain. Do not set a hand-maintained “sold” number in production.
+Treat these as project parameters that must be checked against the final approved tokenomics and deployed contract reads before they are described as live guarantees. Do not calculate live sold supply, available inventory, claimable balances, or claim status from browser-side estimates.
 
-## Token creation on Asentum
+## Environment and on-chain verification
 
-Use the AsePad **Token Factory** to create a standard ARC-20 token, then use AseDex for exchange pools/swaps as required. The token factory and exchange are separate AsePad components.
+Before enabling any sale or claim UI:
 
-Before using the token in the presale, verify the deployed token contract address and its actual methods against the current ARC-20 interface: `name`, `symbol`, `decimals`, `totalSupply`, `balanceOf`, `approve`, `allowance`, `transfer`, and `transferFrom`. ARC-20 is currently marked **Draft** in Asentum's standards list, so do not assume every third-party contract has identical behavior without checking it.
+1. Verify the token, sale, and claims contract addresses on Asentum testnet (chain ID 1423).
+2. Confirm token name, symbol, decimals, total supply, and balances using the deployed token's actual read methods.
+3. Confirm the sale contract's price, fee, wallet cap, start/end configuration, pause state, inventory, and treasury destination from contract reads.
+4. Confirm the claims manager is initialized with the intended token and authority, and that its funded claim balance matches the published allocation.
+5. Confirm public status labels reflect the actual global switch and individual tranche switches. A timestamp alone must never make a tranche appear open when an admin switch is closed.
+6. Confirm transaction receipts and emitted events before showing a purchase or claim as successful.
 
-## Recommended purchase flow
+## Sale acceptance tests
 
-1. Create the $PLAY token and verify its total supply, decimals, ownership/mint controls and transfer behavior.
-2. Deploy a dedicated presale contract after the token address and sale parameters are fixed.
-3. Transfer the presale allocation into that contract (not merely to an ordinary wallet address).
-4. Verify that the sale contract can atomically accept the selected payment asset, deliver the exact $PLAY amount and account for the sale in one successful transaction.
-5. Read inventory from the presale contract's actual $PLAY balance and sale accounting. Never subtract browser-side estimates to display the live supply remaining.
+Test successful and failed purchases, exact ASE attached value, fee arithmetic, wallet caps, sold-out behavior, start/end boundaries, pause/unpause, treasury withdrawal permissions, inventory accounting, and unsold-token handling. Verify that a failed purchase cannot transfer payment or consume inventory.
 
-A manual flow where users send ASE to a normal wallet and then wait for a separate token transfer is not recommended: it creates a reconciliation burden, makes the “remaining supply” figure unreliable, and can leave a buyer waiting on a manual fulfilment step. The contract must be validated and simulated on testnet before any live launch. In particular, test successful purchases, failed/underfunded purchases, sold-out behavior, start/end boundaries, wallet caps, pause/unpause, treasury withdrawal and inventory withdrawal rules.
+## Claims acceptance tests
 
-## Token utility presented by the UI
+Test the launch claim schedule, the initial claim tranche, all later weekly tranches, and the interaction between global and tranche-level switches. Verify that closing the global switch blocks claims even after a scheduled timestamp has passed. Test the admin's ability to pause and manually open/close each tranche, including after its nominal schedule time. Confirm duplicate claims are impossible and claimed totals never exceed funded allocation.
 
-The page currently describes these as proposed benefits, not guaranteed entitlements:
+## Liquidity and communications
 
-- discounts on eligible ASE-PLAY NFT sales (discount rate and eligible collections to be published);
-- weekly community pools for qualifying $PLAY holders and NFT buyers (eligibility, funding, selection and distribution rules to be published);
-- priority access to selected future ASE-PLAY programmes.
+Before announcing trading:
+- Verify the actual liquidity pair, token/ASE amounts, and transaction receipts.
+- Publish the LP lock evidence separately; do not imply that liquidity is locked until it is verifiable.
+- Publish final sale terms, fees, wallet cap, claim schedule, risk disclosure, and jurisdiction/eligibility restrictions.
+- Keep testnet wording visible until the intended production network and contracts have been independently verified.
 
-The proposed 5%+ holder tier still needs an exact definition. Confirm whether 5% means 5% of total supply, circulating supply or a dedicated eligible supply denominator, and define the snapshot time, wallet aggregation rules, excluded contract/exchange balances and minimum holding duration. The UI intentionally labels the rule as proposed until those points are final.
+## Security and release controls
 
-## Information required before purchase integration
-
-- token contract address, confirmed token decimals and final total supply;
-- sale allocation and how much is reserved for liquidity, rewards, team, treasury and other purposes;
-- price (ASE per PLAY), payment asset(s), minimum/maximum purchase and per-wallet limits;
-- start and end date/time with timezone, hard cap and soft cap (if any);
-- whether tokens are delivered immediately or vested/claimed later;
-- presale proceeds recipient and withdrawal policy;
-- pause, cancellation, refund and unsold-token rules;
-- final holder threshold and exact NFT / weekly-pool benefit rules;
-- published sale terms, risk disclosure and any jurisdiction/eligibility restrictions.
-
-No token creation, contract deployment, wallet transfer, treasury change or purchase transaction is performed by this branch.
+- Do not put private keys, seed phrases, keystore contents, or admin credentials in source code, frontend variables, documentation, or commits.
+- Keep signing material in a managed secret store and use least-privilege access.
+- Keep the public UI read-only for contract state; do not treat client-side labels as authority for sale or claim availability.
+- Contract source and testnet testing are not a substitute for an independent security review.
+- No deployment, token transfer, sale opening, claim opening, or liquidity action is authorized by this checklist.
