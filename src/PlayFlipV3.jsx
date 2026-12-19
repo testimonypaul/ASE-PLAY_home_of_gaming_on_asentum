@@ -107,13 +107,14 @@ export default function PlayFlipV3({
   }, [pending, storageKey]);
 
   const refresh = useCallback(async () => {
-    if (!walletConnected || !walletHex) return;
-    const tokenReads = await Promise.allSettled([
-      tokenContract.view('balanceOf', [walletHex]),
-      configured ? tokenContract.view('allowance', [walletHex, gameAddressHex]) : Promise.resolve('0'),
-    ]);
-    if (tokenReads[0].status === 'fulfilled') setTokenBalance(String(tokenReads[0].value || '0'));
-    if (tokenReads[1].status === 'fulfilled') setAllowance(String(tokenReads[1].value || '0'));
+    if (walletConnected && walletHex) {
+      const tokenReads = await Promise.allSettled([
+        tokenContract.view('balanceOf', [walletHex]),
+        configured ? tokenContract.view('allowance', [walletHex, gameAddressHex]) : Promise.resolve('0'),
+      ]);
+      if (tokenReads[0].status === 'fulfilled') setTokenBalance(String(tokenReads[0].value || '0'));
+      if (tokenReads[1].status === 'fulfilled') setAllowance(String(tokenReads[1].value || '0'));
+    }
 
     if (!configured) return;
     const reads = await Promise.allSettled([
@@ -129,15 +130,14 @@ export default function PlayFlipV3({
     if (reads[3].status === 'fulfilled') setPeriod(String(reads[3].value || '0'));
     if (reads[4].status === 'fulfilled') setOwner(String(reads[4].value || ''));
     const p = reads[3].status === 'fulfilled' ? String(reads[3].value || '0') : period;
-    const boardRead = await Promise.allSettled([
-      gameContract.view('leaderboard', [p, '0', '10']),
-      gameContract.view('getPeriodVolume', [p, walletHex]),
-    ]);
+    const boardCalls = [gameContract.view('leaderboard', [p, '0', '10'])];
+    if (walletConnected && walletHex) boardCalls.push(gameContract.view('getPeriodVolume', [p, walletHex]));
+    const boardRead = await Promise.allSettled(boardCalls);
     if (boardRead[0].status === 'fulfilled') {
       const value = parseResult(boardRead[0].value);
       setLeaderboard(Array.isArray(value?.rows) ? value.rows : []);
     }
-    if (boardRead[1].status === 'fulfilled') setMyVolume(String(boardRead[1].value || '0'));
+    if (boardRead[1]?.status === 'fulfilled') setMyVolume(String(boardRead[1].value || '0'));
   }, [walletConnected, walletHex, tokenContract, configured, gameAddressHex, gameContract, period]);
 
   useEffect(() => {
@@ -176,11 +176,14 @@ export default function PlayFlipV3({
   }, [stake]);
   const maxPayout = selectedAmount * BigInt(Math.round(multiplier * 100)) / 100n;
   const approvalReady = configured && BigInt(allowance || '0') >= selectedAmount && selectedAmount > 0n;
+  const seedQueueReady = Boolean(queue
+    && BigInt(queue.queued || '0') > 0n
+    && BigInt(queue.currentBlock || '0') >= BigInt(queue.nextMatureAtBlock || '0'));
   const isOwner = Boolean(walletHex && owner && owner.toLowerCase() === walletHex);
   const canBet = configured && walletConnected && !busy && !pending && !accounting?.paused
-    && queue && BigInt(queue.queued || '0') > 0n
-    && BigInt(queue.nextMatureAtBlock || '0') > 0n
+    && seedQueueReady
     && selectedAmount >= UNIT && selectedAmount <= MAX_STAKE
+    && BigInt(tokenBalance || '0') >= selectedAmount
     && maxPayout <= 5000n * UNIT
     && approvalReady
     && accounting?.accountingInvariantOk === true;
@@ -220,8 +223,8 @@ export default function PlayFlipV3({
       setMessageTone('warning');
       return;
     }
-    if (BigInt(queue.nextMatureAtBlock) > 0n) {
-      setMessage('The next committed seed has not matured yet. No wager was sent.');
+    if (BigInt(queue.currentBlock || '0') < BigInt(queue.nextMatureAtBlock || '0')) {
+      setMessage(`The next committed seed matures at block ${queue.nextMatureAtBlock}. Current block: ${queue.currentBlock || 'unknown'}. No wager was sent.`);
       setMessageTone('warning');
       return;
     }
@@ -282,7 +285,7 @@ export default function PlayFlipV3({
       ? 'WAGERING PAUSED'
       : !queue || BigInt(queue.queued || '0') === 0n
         ? 'HOUSE SEED QUEUE EMPTY'
-        : BigInt(queue.nextMatureAtBlock || '0') > 0n
+        : BigInt(queue.currentBlock || '0') < BigInt(queue.nextMatureAtBlock || '0')
           ? 'WAITING FOR MATURE SEED'
           : 'TESTNET QUEUE READY';
   const toneClass = messageTone === 'error' ? 'border-rose-400/30 bg-rose-400/10 text-rose-200'
@@ -349,7 +352,7 @@ export default function PlayFlipV3({
                 <div className="flex justify-between gap-3"><dt className="text-slate-400">PLAY token</dt><dd className="max-w-[65%] truncate font-mono text-slate-200" title={tokenAddress}>{shortAddress(tokenAddress)}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-slate-400">Game contract</dt><dd className="max-w-[65%] truncate font-mono text-slate-200" title={gameAddress}>{gameAddress ? shortAddress(gameAddress) : 'Not deployed / configured'}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-slate-400">House seed queue</dt><dd className="font-mono font-bold text-slate-200">{queue?.queued ?? '—'}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-slate-400">Next mature block</dt><dd className="font-mono text-slate-200">{queue?.nextMatureAtBlock ?? '—'}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-slate-400">Current / mature block</dt><dd className="font-mono text-slate-200">{queue ? `${queue.currentBlock} / ${queue.nextMatureAtBlock}` : '—'}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-slate-400">Bankroll</dt><dd className="font-mono text-slate-200">{accounting ? formatPlay(accounting.bank) : '—'} PLAY</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-slate-400">Reserved payouts</dt><dd className="font-mono text-slate-200">{accounting ? formatPlay(accounting.reserved) : '—'} PLAY</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-slate-400">Your 14-day volume</dt><dd className="font-mono font-bold text-cyan-200">{formatPlay(myVolume)} PLAY</dd></div>
