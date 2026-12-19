@@ -2275,7 +2275,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                     <div className="flex justify-between items-center text-xs">
                       <span className="text-slate-400 font-medium">Wager Amount <span className="ml-1 text-cyan-300">{wagerCurrency}</span></span>
                       {playMode && <span className="text-[9px] font-mono text-cyan-200">Balance {formatWei(BigInt(playController.tokenBalance || '0'), 3)} PLAY</span>}
-                      <button onClick={() => setBetAmount(formatWei(maxStakeForMultiplier, 4))} disabled={displayBusy} className="text-cyan-400 hover:text-cyan-300 font-extrabold cursor-pointer text-[11px] disabled:opacity-40">MAX</button>
+                      <button onClick={() => setBetAmount(formatWei(maxStakeForMultiplier, 4))} disabled={displayBusy || Boolean(displayPending)} className="text-cyan-400 hover:text-cyan-300 font-extrabold cursor-pointer text-[11px] disabled:opacity-40">MAX</button>
                     </div>
                     <div className="relative">
                       <input
@@ -2320,7 +2320,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                     />
                     <div className="flex flex-wrap gap-1.5">
                       {MULTIPLIER_CHIPS.filter((c) => c * 100 >= minMultH && c * 100 <= maxMultH).map((chip) => (
-                        <Chip key={chip} active={targetMultiplier === chip} disabled={busy} onClick={() => setTargetMultiplier(chip)}>{chip}x</Chip>
+                        <Chip key={chip} active={targetMultiplier === chip} disabled={displayBusy || Boolean(displayPending)} onClick={() => setTargetMultiplier(chip)}>{chip}x</Chip>
                       ))}
                     </div>
                   </div>
@@ -2372,22 +2372,24 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                     </div>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-400">Fee on every completed play:</span>
-                    <span className="font-mono text-amber-300 font-bold">{formatWei(shownMath.fee, 4)} ASE</span>
+                    <span className="text-slate-400">{playMode ? 'Game fee (0%):' : 'Fee on every completed play:'}</span>
+                    <span className="font-mono text-amber-300 font-bold">{formatWei(shownMath.fee, 4)} {wagerCurrency}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-slate-400">Paid if you win:</span>
-                    <span className="font-mono text-cyan-400 font-bold">{formatWei(shownMath.net, 3)} ASE</span>
+                    <span className="font-mono text-cyan-400 font-bold">{formatWei(shownMath.net, 3)} {wagerCurrency}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-slate-400">Profit if you win:</span>
-                    <span className="font-mono text-emerald-400 font-bold">{shownMath.profit >= 0n ? '+' : ''}{formatWei(shownMath.profit, 3)} ASE</span>
+                    <span className="font-mono text-emerald-400 font-bold">{shownMath.profit >= 0n ? '+' : ''}{formatWei(shownMath.profit, 3)} {wagerCurrency}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-slate-400">Return to player:</span>
                     <span className="font-mono text-slate-200 font-bold">{shownMath.rtp.toFixed(2)}%</span>
                   </div>
-                  <p className="text-[10px] text-slate-500">The fee is 10% of your stake on both wins and losses. A full refund has no fee. You confirm two wallet transactions per round: stake, then settlement.</p>
+                  <p className="text-[10px] text-slate-500">{playMode
+                    ? 'PLAY wagers use 0% game fees and 0% configured house edge. Approve PLAY once; after approval each wager is one wallet transaction, with settlement handled by the house reveal service.'
+                    : 'A full refund has no fee. The ASE wager follows the existing ASE contract fee and settlement rules.'}</p>
                 </div>
               )}
             </div>
@@ -2426,6 +2428,31 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       </main>
 
+      <div className="relative z-10 mx-auto -mt-3 mb-5 flex w-[calc(100%-2rem)] max-w-4xl flex-wrap items-center justify-center gap-2 text-[10px]">
+        <span className="text-slate-500">{playMode ? 'Playing with $PLAY' : 'Want to wager with $PLAY instead?'}</span>
+        <button
+          type="button"
+          onClick={() => {
+            setLastResult(null);
+            setPhase('idle');
+            setStatusText('READY TO FLIP');
+            setStatusColor('text-slate-400');
+            if (playMode) {
+              setFlipAsset('ase');
+              if (Number(betAmount) < 2.5 || Number(betAmount) > 200) setBetAmount('2.5');
+            } else {
+              setFlipAsset('play');
+              if (Number(betAmount) < 1 || Number(betAmount) > 100) setBetAmount('1');
+            }
+          }}
+          className="rounded-lg border border-cyan-300/30 bg-cyan-300/[.06] px-3 py-2 font-black tracking-wider text-cyan-200 transition hover:border-cyan-200/70 hover:bg-cyan-300/10"
+        >
+          {playMode ? 'PAY WITH $ASE' : 'PAY WITH $PLAY'}
+        </button>
+        {!playMode && <a href={PLAY_BUY_URL} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-2 font-bold text-slate-400 underline underline-offset-4 transition hover:text-cyan-200">Buy $PLAY now ↗</a>}
+        {playMode && playController.configured && <span className="text-slate-500">14-day volume: <strong className="font-mono text-cyan-200">{formatWei(BigInt(playController.myVolume || '0'), 2)} PLAY</strong></span>}
+        {playMode && playController.isOwner && playController.configured && <button type="button" onClick={playController.emergencyRecover} disabled={playController.busy} className="rounded-lg border border-rose-400/30 px-2.5 py-2 font-bold text-rose-200 hover:bg-rose-400/10 disabled:opacity-50">Emergency recover</button>}
+      </div>
 
       <footer className="relative z-10 text-center px-4 py-4 text-[11px] text-slate-500 border-t border-slate-900/80 bg-[#070914]/80 backdrop-blur-md space-y-1">
         <div>
@@ -2438,7 +2465,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           )}
         </div>
         <div className="text-indigo-400 font-medium">
-          ASE Flip and Wormhole City use Asentum testnet ASE
+          ASE Flip supports ASE and $PLAY wagering; Wormhole City uses Asentum testnet ASE
           {' · '}
           <button onClick={() => setShowInfo(true)} className="underline hover:text-indigo-300 cursor-pointer">How results work</button>
         </div>
