@@ -71,3 +71,14 @@ The `backend/` directory contains an earlier ASEBET V2 resolver implementation. 
 ## Third-party components
 
 Selected Sakuga VFX controls are vendored under `src/vendor/sakuga-vfx/`. Their original MIT license is retained in that directory.
+
+## $PLAY Flip V3 testnet preview
+
+The isolated $PLAY wager experiment lives at `/play-flip-v3` on the preview branch. It does not replace the existing ASE-funded ASE Flip or Wormhole City V12 deployments.
+
+- Token: `ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp`
+- Game contract source: `contracts/ase-flip-play-v3.js`
+- Test command: `npm run test:play-v3`
+- Preview deployment setting: `VITE_PLAY_FLIP_V3_CONTRACT_ADDRESS` (set only after deploying the contract to Asentum testnet)
+
+The draft uses matured SHA-256 commit–reveal, not a VRF proof. Keep it testnet-only until a compatible VRF verifier, automated reveal service, live VM validation, and independent review are complete. The 1,000,000 PLAY competition allocation is tracked separately and distributed manually; no prize transfer is automated by this game contract.
