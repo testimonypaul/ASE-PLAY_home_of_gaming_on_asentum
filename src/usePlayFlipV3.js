@@ -230,7 +230,7 @@ export function usePlayFlipV3({
       return false;
     }
     if (!approvalReady) {
-      setMessage('Approve PLAY once for ASE Flip first. After approval, each wager uses one wallet transaction.');
+      setMessage('Approve a PLAY allowance for ASE Flip. Wagers use one wallet transaction until the allowance is spent.');
       setMessageTone('warning');
       return false;
     }
@@ -267,7 +267,7 @@ export function usePlayFlipV3({
       if (!receipt?.success) throw new Error(`PLAY wager did not confirm: ${receipt?.error || txHash}`);
       setPending({ id: playId, txHash, stake: amount.toString(), multiplier: multHundredths, submittedAt: Date.now() });
       setLastRound(null);
-      setMessage('Wager confirmed. Waiting for the house reveal; you do not need to sign a second settlement transaction.');
+      setMessage('Wager confirmed. Waiting for a house relayer to submit the reveal; you do not need to sign a second settlement transaction.');
       setMessageTone('success');
       await refresh();
       return true;
