@@ -1582,6 +1582,64 @@ function AsePlayApp() {
   }
 
   async function playSelected() {
+    if (playMode) {
+      if (playController.busy) return;
+      if (!connected) { openConnect(); return; }
+      if (!playController.configured) {
+        setStatusText('PLAY TESTNET CONTRACT NOT CONFIGURED');
+        setStatusColor('text-amber-400 font-bold');
+        return;
+      }
+      if (playController.pending) {
+        setStatusText('PREVIOUS PLAY ROUND STILL PENDING');
+        setStatusColor('text-amber-400 font-bold');
+        return;
+      }
+      if (customProblem) {
+        setStatusText(customProblem.toUpperCase().slice(0, 140));
+        setStatusColor('text-rose-400 font-bold');
+        return;
+      }
+      if (!playController.queue || !playController.accounting) {
+        setStatusText('LOADING PLAY CONTRACT STATE…');
+        setStatusColor('text-amber-400 font-bold');
+        playController.refresh().catch(() => {});
+        return;
+      }
+      if (!playController.approvalReady) {
+        setPhase('approve');
+        setStatusText('APPROVE $PLAY ONCE IN YOUR WALLET…');
+        setStatusColor('text-purple-400 font-bold');
+        const approved = await playController.approveGame();
+        setPhase('idle');
+        setStatusText(approved ? 'PLAY APPROVED · PRESS FLIP TO WAGER' : 'PLAY APPROVAL NOT CONFIRMED');
+        setStatusColor(approved ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold');
+        return;
+      }
+      if (!playController.canBet) {
+        setStatusText((playController.message || 'PLAY WAGER IS NOT READY').toUpperCase().slice(0, 140));
+        setStatusColor('text-amber-400 font-bold');
+        return;
+      }
+      setLastResult(null);
+      setPhase('approve');
+      setCaptionText('');
+      setStatusText('CONFIRM YOUR PLAY WAGER IN THE WALLET…');
+      setStatusColor('text-purple-400 font-bold');
+      startSpin();
+      const accepted = await playController.play();
+      if (accepted) {
+        setPhase('wait');
+        setStatusText('PLAY WAGER CONFIRMED · WAITING FOR HOUSE REVEAL…');
+        setStatusColor('text-cyan-300 font-bold');
+      } else {
+        stopSpin();
+        setPhase('idle');
+        setStatusText((playController.message || 'PLAY WAGER WAS NOT SUBMITTED').toUpperCase().slice(0, 140));
+        setStatusColor('text-rose-400 font-bold');
+      }
+      return;
+    }
     if (busy) return;
     if (pending) {
       await resumePending();
@@ -1748,12 +1806,28 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
   };
   const numberColor = outcome === 'win' ? 'text-emerald-300' : outcome === 'loss' ? 'text-rose-300' : 'text-white';
   const glowColor = outcome === 'win' ? 'from-emerald-400 to-cyan-400' : outcome === 'loss' ? 'from-rose-500 to-orange-400' : 'from-indigo-500 to-cyan-500';
-  const showRound = busy || lastResult;
-  const playDisabled = busy || (!pending && (!CONTRACT_ADDRESS || (connected && Boolean(activeProblem))));
-  const buttonLabel = busy
-    ? (phase === 'reveal' ? 'Settling...' : phase === 'approve' ? 'Confirm in wallet...' : 'Flipping...')
-    : pending ? 'Continue Round'
-      : !connected ? 'Connect Wallet' : 'Flip & Win';
+  const displayBusy = playMode ? playController.busy : busy;
+  const displayPending = playMode ? playController.pending : pending;
+  const showRound = displayBusy || Boolean(displayPending) || lastResult;
+  const playDisabled = playMode
+    ? displayBusy || Boolean(displayPending) || (connected && (!playController.configured || Boolean(activeProblem)))
+    : busy || (!pending && (!CONTRACT_ADDRESS || (connected && Boolean(activeProblem))));
+  const buttonLabel = playMode
+    ? displayBusy
+      ? 'Confirming...'
+      : displayPending
+        ? 'PLAY Round Pending'
+        : !connected
+          ? 'Connect Wallet'
+          : !playController.configured
+            ? 'PLAY Testnet Not Ready'
+            : !playController.approvalReady
+              ? 'Approve $PLAY'
+              : 'Flip & Win with $PLAY'
+    : busy
+      ? (phase === 'reveal' ? 'Settling...' : phase === 'approve' ? 'Confirm in wallet...' : 'Flipping...')
+      : pending ? 'Continue Round'
+        : !connected ? 'Connect Wallet' : 'Flip & Win';
 
   return (
     <div
