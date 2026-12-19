@@ -15,6 +15,7 @@ const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || 
 const WORMHOLE_CONTRACT_ADDRESS = 'ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805';
 const PLAY_TOKEN_CONTRACT_ADDRESS = 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp';
 const PLAY_FLIP_V3_CONTRACT_ADDRESS = String(import.meta.env.VITE_PLAY_FLIP_V3_CONTRACT_ADDRESS || '').trim();
+const PLAY_FLIP_V3_RELAYER_READY = String(import.meta.env.VITE_PLAY_FLIP_V3_RELAYER_READY || '').trim().toLowerCase() === 'true';
 const NAMES_MARKETPLACE_CONTRACT_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || 'ase10d2gjp9kyme40ynfsesm9xwpntnjs42m3zzfuk').trim(); // testnet Names Marketplace deployment
 const NAME_REGISTRY_CONTRACT_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
 const DAILY_REWARD_WINS_URL = String(import.meta.env.VITE_DAILY_REWARD_API_URL || '').trim();
@@ -860,6 +861,7 @@ function AsePlayApp() {
     gameContract: playFlipV3Contract,
     tokenContract: playTokenContract,
     contractAddress: PLAY_FLIP_V3_CONTRACT_ADDRESS,
+    relayerReady: PLAY_FLIP_V3_RELAYER_READY,
     walletConnected: connected,
     walletAddress: marketplaceWalletAddress,
     stakeInput: betAmount,
@@ -1203,6 +1205,7 @@ function AsePlayApp() {
     customProblem = `House bankroll can't cover this payout right now (max profit available: ${formatWei(freeBankroll, 2)} ${wagerCurrency}).`;
   } else if (customChance < 1n) customProblem = 'Multiplier too high.';
   else if (playMode && !playController.configured) customProblem = 'The PLAY testnet game contract is not configured yet.';
+  else if (playMode && !playController.relayerReady) customProblem = 'The PLAY house reveal relayer is not configured yet. Wagers are disabled until it is ready.';
   else if (playMode && playController.pending) customProblem = 'Your previous PLAY round is still pending. Wait for settlement before starting another.';
   else if (playMode && playController.accounting?.paused) customProblem = 'PLAY wagering is paused.';
   else if (playMode && playController.queue && !playController.queueReady) customProblem = BigInt(playController.queue.queued || '0') === 0n ? 'The house randomness queue is empty. Try again later.' : `Waiting for a mature house seed at block ${playController.queue.nextMatureAtBlock}.`;
@@ -1830,7 +1833,9 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           ? 'Connect Wallet'
           : !playController.configured
             ? 'PLAY Testnet Not Ready'
-            : !playController.approvalReady
+            : !playController.relayerReady
+              ? 'PLAY Reveal Service Not Ready'
+              : !playController.approvalReady
               ? 'Approve $PLAY'
               : 'Flip & Win with $PLAY'
     : busy
