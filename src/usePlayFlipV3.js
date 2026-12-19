@@ -68,20 +68,28 @@ export function usePlayFlipV3({
   const [leaderboard, setLeaderboard] = useState([]);
   const [myVolume, setMyVolume] = useState('0');
   const [owner, setOwner] = useState('');
-  const [pending, setPending] = useState(null);
+  const [pending, setPending] = useState(() => {
+    try { return JSON.parse(window.localStorage.getItem(storageKey) || 'null'); }
+    catch { return null; }
+  });
+  const [pendingStorageKey, setPendingStorageKey] = useState(storageKey);
   const [lastRound, setLastRound] = useState(null);
 
   useEffect(() => {
     try { setPending(JSON.parse(window.localStorage.getItem(storageKey) || 'null')); }
     catch { setPending(null); }
+    setPendingStorageKey(storageKey);
   }, [storageKey]);
 
   useEffect(() => {
+    // Don't write the previous wallet's pending round into a newly selected
+    // wallet's storage slot while the key-change read is still being applied.
+    if (pendingStorageKey !== storageKey) return;
     try {
       if (pending) window.localStorage.setItem(storageKey, JSON.stringify(pending));
       else window.localStorage.removeItem(storageKey);
     } catch { /* local storage is only a recovery convenience */ }
-  }, [pending, storageKey]);
+  }, [pending, pendingStorageKey, storageKey]);
 
   const refresh = useCallback(async () => {
     if (walletConnected && walletHex) {
