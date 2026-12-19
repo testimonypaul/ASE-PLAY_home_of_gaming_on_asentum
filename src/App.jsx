@@ -2189,41 +2189,6 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} connected={connected} walletAddress={walletNativeAddress || address} openConnect={openConnect} onOpenClaims={openPlayClaims} />
       ) : (
       <>
-      <section className="relative z-20 mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-6xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-300/20 bg-[#071321]/95 px-3 py-3 shadow-lg sm:px-4" aria-label="Choose ASE Flip wager token">
-        <div className="min-w-0">
-          <p className="text-[9px] font-black tracking-[.22em] text-cyan-300">ASE FLIP · WAGER TOKEN</p>
-          <p className="mt-1 text-[11px] text-slate-400">Choose the asset you want to play with.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Wager token" className="inline-flex rounded-xl border border-slate-700 bg-[#050a12] p-1">
-            <button
-              type="button"
-              aria-pressed={flipAsset === 'play'}
-              onClick={() => setFlipAsset('play')}
-              className={`rounded-lg px-4 py-2.5 text-[11px] font-black tracking-wider transition ${flipAsset === 'play' ? 'border border-cyan-300/50 bg-cyan-300/15 text-cyan-100 shadow-[0_0_18px_rgba(34,211,238,.12)]' : 'text-slate-400 hover:text-white'}`}
-            >
-              $PLAY <span className="ml-1 text-[8px] text-emerald-300">0% FEE</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={flipAsset === 'ase'}
-              onClick={() => setFlipAsset('ase')}
-              className={`rounded-lg px-4 py-2.5 text-[11px] font-black tracking-wider transition ${flipAsset === 'ase' ? 'border border-indigo-300/50 bg-indigo-300/15 text-indigo-100 shadow-[0_0_18px_rgba(99,102,241,.12)]' : 'text-slate-400 hover:text-white'}`}
-            >
-              $ASE
-            </button>
-          </div>
-          <a href={PLAY_BUY_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-200/50 bg-gradient-to-r from-cyan-300 to-sky-400 px-4 py-2.5 text-[10px] font-black tracking-[.12em] text-[#031321] shadow-[0_8px_24px_rgba(34,211,238,.16)] transition hover:-translate-y-0.5 hover:brightness-110">
-            BUY $PLAY NOW <span aria-hidden="true">↗</span>
-          </a>
-        </div>
-      </section>
-      {pending && flipAsset === 'play' && (
-        <div className="relative z-10 mx-auto mt-3 flex w-[calc(100%-2rem)] max-w-6xl flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/25 bg-amber-300/[.06] px-4 py-3 text-[11px] text-amber-100">
-          <span>An ASE Flip round is still pending. Switch to $ASE to continue or refund that round.</span>
-          <button type="button" onClick={() => setFlipAsset('ase')} className="font-black text-amber-200 underline underline-offset-4">RETURN TO $ASE</button>
-        </div>
-      )}
       <nav className="relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
         <div role="tablist" aria-label="AseFlip games" className="inline-flex max-w-full flex-wrap gap-2 rounded-2xl border border-slate-800 bg-[#090b18] p-1.5 shadow-lg">
           <button
@@ -2249,13 +2214,6 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       </nav>
 
-      {flipAsset === 'play' && (
-        <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 items-start justify-center p-2 sm:p-4">
-          <PlayFlipV3 client={client} gameContract={playFlipV3Contract} tokenContract={playTokenContract} contractAddress={PLAY_FLIP_V3_CONTRACT_ADDRESS} tokenAddress={PLAY_TOKEN_CONTRACT_ADDRESS} walletConnected={connected} walletAddress={marketplaceWalletAddress} walletDisplayAddress={walletNativeAddress || address} openConnect={openConnect} waitForReceipt={waitForWormholeReceipt} refreshNativeBalance={refresh} />
-        </main>
-      )}
-      {flipAsset === 'ase' && (
-        <>
       <section className="relative z-10 max-w-6xl w-[calc(100%-2rem)] mx-auto mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Your local play stats">
         <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Your wins</p><p className="text-lg font-black text-emerald-300">{playerStats.wins}</p></div>
         <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Your losses</p><p className="text-lg font-black text-rose-300">{playerStats.losses}</p></div>
@@ -2475,8 +2433,6 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       </footer>
 
       {showInfo && <InfoModal onClose={() => setShowInfo(false)} />}
-        </>
-      )}
       <span className="sr-only" aria-live="polite">{musicPlaying ? `Music playing: ${musicName}` : 'Music paused'}</span>
         </>
       )}
