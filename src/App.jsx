@@ -149,8 +149,8 @@ function InfoModal({ onClose, asset = 'ASE', contractAddress = CONTRACT_ADDRESS 
         <ol className="space-y-3 text-xs text-slate-300 leading-relaxed list-decimal list-inside marker:text-indigo-400 marker:font-bold">
           <li><span className="font-bold text-white">Choose your stake and target multiplier.</span> The higher the target, the lower your win chance. Your {asset} wager is handled by the selected on-chain game contract.</li>
           {isPlay ? <>
-            <li><span className="font-bold text-white">Approve PLAY once.</span> After the one-time allowance, each wager uses one wallet transaction.</li>
-            <li><span className="font-bold text-white">Automatic house reveal.</span> The house reveal service settles the round; you do not sign a second settlement transaction.</li>
+            <li><span className="font-bold text-white">Approve a PLAY allowance.</span> After approval, wagers use one wallet transaction until the allowance is spent.</li>
+            <li><span className="font-bold text-white">House reveal settlement.</span> A house relayer must submit the reveal; the player does not sign a second settlement transaction. The relayer still needs to be deployed and tested.</li>
             <li><span className="font-bold text-white">Zero configured game fees and house edge.</span> Every completed PLAY wager is recorded toward the current 14-day volume competition.</li>
           </> : <>
             <li><span className="font-bold text-white">Wait a few blocks.</span> The ASE contract only allows the result to be drawn after a short delay.</li>
@@ -2253,7 +2253,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       )}
       {playMode && playController.pending && (
         <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-          <span>PLAY round <code>{String(playController.pending.id).slice(0, 12)}…</code> is pending. The house reveal service will settle it automatically; no second player settlement signature is required.</span>
+          <span>PLAY round <code>{String(playController.pending.id).slice(0, 12)}…</code> is pending. A house relayer must submit the reveal; no second player settlement signature is required. The reveal service still needs to be deployed and tested.</span>
         </div>
       )}
 
@@ -2299,7 +2299,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                         aria-label={`Wager amount in ${wagerCurrency}`}
                         className="w-full bg-[#050711] border border-slate-800/90 rounded-xl px-4 py-3 text-white font-mono text-sm font-bold focus:outline-none focus:border-indigo-500 transition shadow-inner disabled:opacity-60"
                       />
-                      <div className="absolute right-4 top-3.5 text-xs text-indigo-400 font-bold">ASE</div>
+                      <div className="absolute right-4 top-3.5 text-xs text-indigo-400 font-bold">{wagerCurrency}</div>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {stakeChips.filter((chip) => {
@@ -2397,7 +2397,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                     <span className="font-mono text-slate-200 font-bold">{shownMath.rtp.toFixed(2)}%</span>
                   </div>
                   <p className="text-[10px] text-slate-500">{playMode
-                    ? 'PLAY wagers use 0% game fees and 0% configured house edge. Approve PLAY once; after approval each wager is one wallet transaction, with settlement handled by the house reveal service.'
+                    ? 'PLAY wagers use 0% game fees and 0% configured house edge. Approve a PLAY allowance; wagers then use one wallet transaction until the allowance is spent. A house relayer must submit the reveal.'
                     : 'A full refund has no fee. The ASE wager follows the existing ASE contract fee and settlement rules.'}</p>
                 </div>
               )}
