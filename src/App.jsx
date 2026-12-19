@@ -130,7 +130,7 @@ function Chip({ active = false, onClick, children, disabled = false }) {
   );
 }
 
-function InfoModal({ onClose, asset = 'ASE' }) {
+function InfoModal({ onClose, asset = 'ASE', contractAddress = CONTRACT_ADDRESS }) {
   const isPlay = asset === 'PLAY';
   useEffect(() => {
     const onKeyDown = (event) => { if (event.key === 'Escape') onClose(); };
@@ -167,10 +167,10 @@ function InfoModal({ onClose, asset = 'ASE' }) {
 
         <div className="text-[11px] text-slate-400 leading-relaxed">
           You can check the bankroll and every round yourself on the Asentum explorer
-          {CONTRACT_ADDRESS && (
+          {contractAddress && (
             <>
               {': '}
-              <a href={`${EXPLORER_BASE}/address/${CONTRACT_ADDRESS}`} target="_blank" rel="noreferrer" className="text-cyan-300 underline hover:text-cyan-200">view the contract</a>
+              <a href={`${EXPLORER_BASE}/address/${contractAddress}`} target="_blank" rel="noreferrer" className="text-cyan-300 underline hover:text-cyan-200">view the contract</a>
             </>
           )}
           .
@@ -2469,7 +2469,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           {CONTRACT_ADDRESS && (
             <>
               {' · '}
-              <a href={`${EXPLORER_BASE}/address/${CONTRACT_ADDRESS}`} target="_blank" rel="noreferrer" className="text-slate-400 underline hover:text-cyan-300">View ASE Flip contract</a>
+              <a href={`${EXPLORER_BASE}/address/${playMode ? PLAY_FLIP_V3_CONTRACT_ADDRESS : CONTRACT_ADDRESS}`} target="_blank" rel="noreferrer" className="text-slate-400 underline hover:text-cyan-300">View {playMode ? '$PLAY' : '$ASE'} Flip contract</a>
             </>
           )}
         </div>
@@ -2480,7 +2480,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       </footer>
 
-      {showInfo && <InfoModal onClose={() => setShowInfo(false)} asset={playMode ? 'PLAY' : 'ASE'} />}
+      {showInfo && <InfoModal onClose={() => setShowInfo(false)} asset={playMode ? 'PLAY' : 'ASE'} contractAddress={playMode ? PLAY_FLIP_V3_CONTRACT_ADDRESS : CONTRACT_ADDRESS} />}
       <span className="sr-only" aria-live="polite">{musicPlaying ? `Music playing: ${musicName}` : 'Music paused'}</span>
         </>
       )}
