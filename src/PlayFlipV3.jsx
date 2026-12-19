@@ -299,9 +299,9 @@ export default function PlayFlipV3({
         <div className="border-b border-cyan-400/15 bg-[radial-gradient(ellipse_at_top_right,rgba(34,211,238,.14),transparent_55%)] p-5 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-[10px] font-black tracking-[.28em] text-cyan-300">ASE-PLAY / TOKEN WAGERING LAB</div>
-              <h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">$PLAY Flip <span className="text-cyan-300">V3</span></h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Test the PLAY-only wager flow, zero explicit fees, zero configured house edge and 14-day wagering-volume tracking.</p>
+              <div className="text-[10px] font-black tracking-[.28em] text-cyan-300">ASE-PLAY / ASE FLIP · $PLAY MODE</div>
+              <h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">ASE Flip <span className="text-cyan-300">· $PLAY MODE</span></h1>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Wager with $PLAY directly. Settled volume counts toward the 14-day competition; no wager or referral fee is deducted.</p>
             </div>
             <div className="rounded-2xl border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-right">
               <div className="text-[9px] font-black tracking-[.2em] text-amber-200">TESTNET ONLY</div>
@@ -318,7 +318,7 @@ export default function PlayFlipV3({
         <div className="grid gap-5 p-4 sm:p-6 lg:grid-cols-[1.15fr_.85fr]">
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-sm font-black uppercase tracking-widest text-white">Place a PLAY wager</h2>
+              <h2 className="text-sm font-black uppercase tracking-widest text-white">Place a $PLAY wager</h2>
               <span className="rounded-full border border-cyan-400/20 px-2.5 py-1 text-[9px] font-bold text-cyan-200">{walletConnected ? shortAddress(walletDisplayAddress || walletAddress) : 'WALLET DISCONNECTED'}</span>
             </div>
             {!walletConnected && <button type="button" onClick={openConnect} className="w-full rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-4 py-3 text-sm font-extrabold text-cyan-100 hover:bg-cyan-300/15">Connect wallet to continue</button>}
