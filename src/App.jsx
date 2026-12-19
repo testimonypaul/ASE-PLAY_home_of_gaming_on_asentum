@@ -2222,13 +2222,18 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       </section>
       {musicUrl && <div className="relative z-10 max-w-6xl w-[calc(100%-2rem)] mx-auto mt-2 flex flex-wrap items-center gap-3 text-[10px] text-slate-400"><span className="max-w-[220px] truncate">♫ {musicName}</span><label className="flex items-center gap-2">Volume <input type="range" min="0" max="1" step="0.05" value={musicVolume} onChange={(e) => { const value = Number(e.target.value); setMusicVolume(value); if (musicRef.current) musicRef.current.volume = value; }} /></label></div>}
 
-      {!CONTRACT_ADDRESS && (
+      {!playMode && !CONTRACT_ADDRESS && (
         <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
           Contract address not configured. Set <code>VITE_ASEBET_CONTRACT_ADDRESS</code> to your deployed AseFlip contract.
         </div>
       )}
+      {playMode && !playController.configured && (
+        <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+          $PLAY mode uses this same ASE Flip screen. The PLAY testnet game contract still needs to be deployed and configured before wagers can be sent.
+        </div>
+      )}
 
-      {pending && (
+      {!playMode && pending && (
         <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-3">
           <span className="flex-1">You have an unfinished round ({pending.name || 'flip'}, {String(pending.playId).slice(0, 8)}…). Continue to settle it. {refundReady ? 'The refund deadline has passed; you may claim the full stake instead.' : pendingPlay?.refundAvailableAtBlock ? `Refund eligibility starts at block ${pendingPlay.refundAvailableAtBlock}.` : ''}</span>
           <div className="flex items-center gap-3">
@@ -2237,8 +2242,13 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           </div>
         </div>
       )}
+      {playMode && playController.pending && (
+        <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+          <span>PLAY round <code>{String(playController.pending.id).slice(0, 12)}…</code> is pending. The house reveal service will settle it automatically; no second player settlement signature is required.</span>
+        </div>
+      )}
 
-      {loadError && CONTRACT_ADDRESS && (
+      {!playMode && loadError && CONTRACT_ADDRESS && (
         <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
           Could not load the contract: {loadError}
         </div>
@@ -2251,7 +2261,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-[11px] font-black uppercase tracking-widest text-indigo-400">{effectiveMode === 'custom' ? 'Your Flip' : 'Quick Flips'}</h2>
-                {customAvailable && presetFlips.length > 0 && (
+                {!playMode && customAvailable && presetFlips.length > 0 && (
                   <div className="flex rounded-lg border border-slate-800 overflow-hidden text-[10px] font-extrabold uppercase tracking-wider">
                     <button type="button" disabled={busy} onClick={() => setMode('custom')} className={`px-2.5 py-1 cursor-pointer ${effectiveMode === 'custom' ? 'bg-indigo-500/25 text-indigo-200' : 'bg-[#050711] text-slate-500 hover:text-slate-300'}`}>Custom</button>
                     <button type="button" disabled={busy} onClick={() => setMode('presets')} className={`px-2.5 py-1 cursor-pointer ${effectiveMode === 'presets' ? 'bg-indigo-500/25 text-indigo-200' : 'bg-[#050711] text-slate-500 hover:text-slate-300'}`}>Presets</button>
@@ -2263,8 +2273,9 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                 <>
                   <div className="space-y-2">
                     <div className="flex justify-between items-center text-xs">
-                      <span className="text-slate-400 font-medium">Wager Amount</span>
-                      <button onClick={() => setBetAmount(formatWei(maxStakeForMultiplier, 4))} disabled={busy} className="text-cyan-400 hover:text-cyan-300 font-extrabold cursor-pointer text-[11px] disabled:opacity-40">MAX</button>
+                      <span className="text-slate-400 font-medium">Wager Amount <span className="ml-1 text-cyan-300">{wagerCurrency}</span></span>
+                      {playMode && <span className="text-[9px] font-mono text-cyan-200">Balance {formatWei(BigInt(playController.tokenBalance || '0'), 3)} PLAY</span>}
+                      <button onClick={() => setBetAmount(formatWei(maxStakeForMultiplier, 4))} disabled={displayBusy} className="text-cyan-400 hover:text-cyan-300 font-extrabold cursor-pointer text-[11px] disabled:opacity-40">MAX</button>
                     </div>
                     <div className="relative">
                       <input
@@ -2273,20 +2284,20 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                         onChange={(event) => setBetAmount(event.target.value)}
                         min={formatWei(minStakeWei, 1)}
                         max={formatWei(maxStakeWei, 0)}
-                        step="0.1"
+                        step={playMode ? '0.01' : '0.1'}
                         inputMode="decimal"
-                        disabled={busy}
-                        aria-label="Wager amount in ASE"
+                        disabled={displayBusy || Boolean(displayPending)}
+                        aria-label={`Wager amount in ${wagerCurrency}`}
                         className="w-full bg-[#050711] border border-slate-800/90 rounded-xl px-4 py-3 text-white font-mono text-sm font-bold focus:outline-none focus:border-indigo-500 transition shadow-inner disabled:opacity-60"
                       />
                       <div className="absolute right-4 top-3.5 text-xs text-indigo-400 font-bold">ASE</div>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {STAKE_CHIPS.filter((chip) => {
+                      {stakeChips.filter((chip) => {
                         const v = parseAseToWei(chip);
                         return v >= minStakeWei && v <= maxStakeWei;
                       }).map((chip) => (
-                        <Chip key={chip} active={Number(betAmount) === Number(chip)} disabled={busy} onClick={() => setBetAmount(chip)}>{chip}</Chip>
+                        <Chip key={chip} active={Number(betAmount) === Number(chip)} disabled={displayBusy || Boolean(displayPending)} onClick={() => setBetAmount(chip)}>{chip}</Chip>
                       ))}
                     </div>
                   </div>
@@ -2303,7 +2314,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                       step="0.05"
                       value={targetMultiplier}
                       onChange={(event) => setTargetMultiplier(Number.parseFloat(event.target.value))}
-                      disabled={busy}
+                      disabled={displayBusy || Boolean(displayPending)}
                       aria-label="Target multiplier"
                       className="w-full accent-indigo-500 cursor-pointer bg-[#050711] h-2 rounded-lg disabled:opacity-60"
                     />
@@ -2316,7 +2327,8 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
 
                   {customProblem
                     ? <p className="text-[10px] text-rose-400 leading-snug">{customProblem}</p>
-                    : <p className="text-[10px] text-slate-500">{formatWei(minStakeWei, 1)}–{formatWei(maxStakeWei, 0)} ASE stake · Gross payout cap {maxGross !== null ? formatWei(maxGross, 0) : '10,000'} ASE</p>}
+                    : <p className="text-[10px] text-slate-500">{formatWei(minStakeWei, 1)}–{formatWei(maxStakeWei, 0)} {wagerCurrency} stake · Gross payout cap {maxGross !== null ? formatWei(maxGross, 0) : (playMode ? '5,000' : '10,000')} {wagerCurrency}</p>}
+                  {playMode && playController.message && <p className="text-[10px] leading-snug text-cyan-300/80">{playController.message}</p>}
                 </>
               ) : (
                 <div className="space-y-2">
