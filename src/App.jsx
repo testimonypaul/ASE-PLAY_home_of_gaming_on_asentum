@@ -2466,7 +2466,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       <footer className="relative z-10 text-center px-4 py-4 text-[11px] text-slate-500 border-t border-slate-900/80 bg-[#070914]/80 backdrop-blur-md space-y-1">
         <div>
           ASE-PLAY · The Home of Gaming on Asentum · Testnet environment
-          {CONTRACT_ADDRESS && (
+          {(playMode ? PLAY_FLIP_V3_CONTRACT_ADDRESS : CONTRACT_ADDRESS) && (
             <>
               {' · '}
               <a href={`${EXPLORER_BASE}/address/${playMode ? PLAY_FLIP_V3_CONTRACT_ADDRESS : CONTRACT_ADDRESS}`} target="_blank" rel="noreferrer" className="text-slate-400 underline hover:text-cyan-300">View {playMode ? '$PLAY' : '$ASE'} Flip contract</a>
