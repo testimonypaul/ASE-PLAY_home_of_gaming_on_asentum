@@ -382,15 +382,13 @@ function _finish(round, status, payout, outcome) {
     assert(nativeAmount >= 0n, 'invalid ASE amount');
     const actualPlay = _playBalance();
     const reserve = _big('reserved');
-    const bank = _big('bank');
-    // Pause even if the token balance/accounting is already impaired. In an
-    // insolvency state, recover zero PLAY rather than blocking the emergency.
-    const tokenSurplus = actualPlay > reserve ? actualPlay - reserve : 0n;
-    const bankSurplus = bank > reserve ? bank - reserve : 0n;
-    const recoverPlay = tokenSurplus < bankSurplus ? tokenSurplus : bankSurplus;
+    // The actual ARC-20 balance is authoritative for recovery. This also
+    // catches PLAY sent directly to the game without a bankroll deposit call.
+    // Never transfer the amount reserved for outstanding player payouts.
+    const recoverPlay = actualPlay > reserve ? actualPlay - reserve : 0n;
     storage.set('paused', '1');
+    if (actualPlay >= reserve) _setBig('bank', reserve);
     if (recoverPlay > 0n) {
-      _setBig('bank', bank - recoverPlay);
       assert(E(PLAY_TOKEN).transfer(destination, recoverPlay.toString()) === true, 'PLAY emergency recovery failed');
     }
     if (nativeAmount > 0n) transfer(destination, nativeAmount.toString());
