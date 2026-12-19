@@ -6,7 +6,7 @@ const MAX_APPROVAL = 100n * UNIT;
 
 function parsePlayAmount(value) {
   const raw = String(value ?? '').trim();
-  if (!/^\\d+(?:\\.\\d{1,16})?$/.test(raw)) throw new Error('Enter a PLAY amount with up to 16 decimal places.');
+  if (!/^\d+(?:\.\d{1,18})?$/.test(raw)) throw new Error('Enter a PLAY amount with up to 18 decimal places.');
   const [whole, fraction = ''] = raw.split('.');
   const amount = BigInt(whole) * UNIT + BigInt((fraction + '0'.repeat(18)).slice(0, 18));
   if (amount % 100n !== 0n) throw new Error('PLAY amount must be divisible by 100 base units (up to 16 decimal places).');
