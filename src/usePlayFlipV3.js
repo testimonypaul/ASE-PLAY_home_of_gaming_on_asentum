@@ -37,6 +37,7 @@ export function usePlayFlipV3({
   gameContract,
   tokenContract,
   contractAddress = '',
+  relayerReady = false,
   walletConnected = false,
   walletAddress = '',
   stakeInput = '1',
@@ -168,7 +169,7 @@ export function usePlayFlipV3({
     && BigInt(queue.queued || '0') > 0n
     && BigInt(queue.currentBlock || '0') >= BigInt(queue.nextMatureAtBlock || '0'));
   const isOwner = Boolean(walletHex && owner && owner.toLowerCase() === walletHex);
-  const canBet = configured && walletConnected && enabled && !busy && !pending
+  const canBet = configured && relayerReady && walletConnected && enabled && !busy && !pending
     && !accounting?.paused && queueReady
     && selectedAmount >= UNIT && selectedAmount <= 100n * UNIT
     && maxPayout > 0n && maxPayout <= 5000n * UNIT
@@ -208,6 +209,11 @@ export function usePlayFlipV3({
     if (!walletConnected) { openConnect(); return false; }
     if (!configured) {
       setMessage('The $PLAY ASE Flip contract is not deployed/configured in this preview yet. No wager was sent.');
+      setMessageTone('warning');
+      return false;
+    }
+    if (!relayerReady) {
+      setMessage('The PLAY house reveal relayer is not configured yet. Wagers are disabled to protect pending rounds.');
       setMessageTone('warning');
       return false;
     }
@@ -315,7 +321,7 @@ export function usePlayFlipV3({
           : 'TESTNET READY';
 
   return {
-    configured, busy, message, messageTone, tokenBalance, allowance, config,
+    configured, relayerReady, busy, message, messageTone, tokenBalance, allowance, config,
     accounting, queue, period, leaderboard, myVolume, owner, pending, lastRound,
     isOwner, approvalReady, queueReady, canBet, readiness,
     refresh, approveGame, play, emergencyRecover,
