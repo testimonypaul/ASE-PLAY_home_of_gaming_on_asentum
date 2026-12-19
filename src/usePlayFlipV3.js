@@ -58,7 +58,7 @@ export function usePlayFlipV3({
   const storageKey = `aseplay:playflip-v3:pending:${walletHex || 'unconnected'}`;
 
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('Choose Pay with $PLAY below ASE Flip to load the PLAY wager flow.');
+  const [message, setMessage] = useState('PLAY wagering is locked until the game contract and house reveal service are configured.');
   const [messageTone, setMessageTone] = useState('info');
   const [tokenBalance, setTokenBalance] = useState('0');
   const [allowance, setAllowance] = useState('0');
