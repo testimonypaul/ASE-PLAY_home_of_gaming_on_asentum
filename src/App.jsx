@@ -130,7 +130,8 @@ function Chip({ active = false, onClick, children, disabled = false }) {
   );
 }
 
-function InfoModal({ onClose }) {
+function InfoModal({ onClose, asset = 'ASE' }) {
+  const isPlay = asset === 'PLAY';
   useEffect(() => {
     const onKeyDown = (event) => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKeyDown);
@@ -146,14 +147,22 @@ function InfoModal({ onClose }) {
         </div>
 
         <ol className="space-y-3 text-xs text-slate-300 leading-relaxed list-decimal list-inside marker:text-indigo-400 marker:font-bold">
-          <li><span className="font-bold text-white">Choose your stake and target multiplier.</span> The higher the target, the lower your win chance. Your ASE goes straight to the smart contract; the website does not need a game server.</li>
-          <li><span className="font-bold text-white">Wait a few blocks.</span> The contract only allows the result to be drawn after a short delay.</li>
-          <li><span className="font-bold text-white">Reveal the result.</span> You submit a second transaction to request settlement. Anyone can also call the permissionless settlement method once it is available.</li>
-          <li><span className="font-bold text-white">Fee on each completed play.</span> The fee is 10% of your stake on both wins and losses. Unresolved plays that are refunded do not pay a fee.</li>
+          <li><span className="font-bold text-white">Choose your stake and target multiplier.</span> The higher the target, the lower your win chance. Your {asset} wager is handled by the selected on-chain game contract.</li>
+          {isPlay ? <>
+            <li><span className="font-bold text-white">Approve PLAY once.</span> After the one-time allowance, each wager uses one wallet transaction.</li>
+            <li><span className="font-bold text-white">Automatic house reveal.</span> The house reveal service settles the round; you do not sign a second settlement transaction.</li>
+            <li><span className="font-bold text-white">Zero configured game fees and house edge.</span> Every completed PLAY wager is recorded toward the current 14-day volume competition.</li>
+          </> : <>
+            <li><span className="font-bold text-white">Wait a few blocks.</span> The ASE contract only allows the result to be drawn after a short delay.</li>
+            <li><span className="font-bold text-white">Settle the result.</span> The current ASE flow uses a separate settlement transaction after the wait period.</li>
+            <li><span className="font-bold text-white">ASE game fees.</span> The configured ASE contract fee applies to completed rounds. Eligible unresolved plays can be refunded under the contract rules.</li>
+          </>}
         </ol>
 
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-[11px] text-amber-200/90 leading-relaxed">
-          <span className="font-bold">Testnet warning:</span> results use block timestamp/number data. A technical player may predict or grind outcomes, and refunding an unresolved play after the deadline creates an opt-out risk. This is not provably fair and is not safe for real-value play.
+          <span className="font-bold">Testnet warning:</span> {isPlay
+            ? 'PLAY currently uses matured SHA-256 commit–reveal, not a cryptographic VRF. Keep it on testnet until a compatible VRF verifier, reliable reveal service, live VM tests and independent review are complete.'
+            : 'ASE results use block timestamp/number data. A technical player may predict or grind outcomes, and refunding an unresolved play after the deadline creates an opt-out risk. This is not provably fair and is not safe for real-value play.'}
         </div>
 
         <div className="text-[11px] text-slate-400 leading-relaxed">
@@ -2449,7 +2458,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         >
           {playMode ? 'PAY WITH $ASE' : 'PAY WITH $PLAY'}
         </button>
-        {!playMode && <a href={PLAY_BUY_URL} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-2 font-bold text-slate-400 underline underline-offset-4 transition hover:text-cyan-200">Buy $PLAY now ↗</a>}
+        <a href={PLAY_BUY_URL} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-2 font-bold text-slate-400 underline underline-offset-4 transition hover:text-cyan-200">Buy $PLAY now ↗</a>
         {playMode && playController.configured && <span className="text-slate-500">14-day volume: <strong className="font-mono text-cyan-200">{formatWei(BigInt(playController.myVolume || '0'), 2)} PLAY</strong></span>}
         {playMode && playController.isOwner && playController.configured && <button type="button" onClick={playController.emergencyRecover} disabled={playController.busy} className="rounded-lg border border-rose-400/30 px-2.5 py-2 font-bold text-rose-200 hover:bg-rose-400/10 disabled:opacity-50">Emergency recover</button>}
       </div>
@@ -2471,7 +2480,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       </footer>
 
-      {showInfo && <InfoModal onClose={() => setShowInfo(false)} />}
+      {showInfo && <InfoModal onClose={() => setShowInfo(false)} asset={playMode ? 'PLAY' : 'ASE'} />}
       <span className="sr-only" aria-live="polite">{musicPlaying ? `Music playing: ${musicName}` : 'Music paused'}</span>
         </>
       )}
