@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ase1ToHex } from '@asentum/connect';
 
 const UNIT = 10n ** 18n;
 const MAX_APPROVAL = 100n * UNIT;
@@ -46,9 +47,11 @@ export function usePlayFlipV3({
   refreshNativeBalance = () => {},
 }) {
   const gameAddress = String(contractAddress || '').trim();
-  const gameAddressHex = useMemo(() => gameAddress.toLowerCase().startsWith('ase1')
-    ? gameAddress // contract wrapper accepts the canonical bech32 address
-    : gameAddress.toLowerCase(), [gameAddress]);
+  const gameAddressHex = useMemo(() => {
+    if (!gameAddress) return '';
+    try { return gameAddress.toLowerCase().startsWith('ase1') ? ase1ToHex(gameAddress).toLowerCase() : gameAddress.toLowerCase(); }
+    catch { return ''; }
+  }, [gameAddress]);
   const walletHex = String(walletAddress || '').toLowerCase();
   const configured = Boolean(gameAddress && gameContract?.view && gameContract?.call);
   const storageKey = `aseplay:playflip-v3:pending:${walletHex || 'unconnected'}`;
