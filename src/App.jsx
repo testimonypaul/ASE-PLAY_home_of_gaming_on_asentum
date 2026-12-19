@@ -4,7 +4,7 @@ import { AseVaultWalletProvider, WalletChooser, shortAddress, useAseVault } from
 import './aseplay-cyber.css';
 import NamesMarketplace from './NamesMarketplace.jsx';
 import PlayPresale, { PlayPresalePromo } from './PlayPresale.jsx';
-import PlayFlipV3 from './PlayFlipV3.jsx';
+import { usePlayFlipV3 } from './usePlayFlipV3.js';
 
 const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
@@ -812,7 +812,7 @@ function AsePlayApp() {
     catch { return true; }
   });
   const [activeGame, setActiveGame] = useState(() => pageFromPath(window.location.pathname) === 'wormhole' ? 'wormhole' : 'flip');
-  const [flipAsset, setFlipAsset] = useState('play');
+  const [flipAsset, setFlipAsset] = useState('ase');
   const [neonTheme, setNeonTheme] = useState(() => window.localStorage.getItem('aseflip:neon') === 'true');
   const [muted, setMuted] = useState(() => window.localStorage.getItem('aseflip:muted') === 'true');
   const [playerStats, setPlayerStats] = useState(() => {
@@ -843,6 +843,57 @@ function AsePlayApp() {
   const [shakeResult, setShakeResult] = useState(false);
   const musicRef = useRef(null);
   const musicObjectUrlRef = useRef(null);
+  const lastHandledPlayIdRef = useRef('');
+
+  const playMode = flipAsset === 'play';
+  const playController = usePlayFlipV3({
+    client,
+    gameContract: playFlipV3Contract,
+    tokenContract: playTokenContract,
+    contractAddress: PLAY_FLIP_V3_CONTRACT_ADDRESS,
+    walletConnected: connected,
+    walletAddress: marketplaceWalletAddress,
+    stakeInput: betAmount,
+    multiplier: targetMultiplier,
+    enabled: activePage === 'aseflip' && playMode,
+    openConnect,
+    waitForReceipt: waitForWormholeReceipt,
+    refreshNativeBalance: refresh,
+  });
+
+  useEffect(() => {
+    const round = playController.lastRound;
+    if (!playMode || !round?.id || lastHandledPlayIdRef.current === String(round.id)) return;
+    lastHandledPlayIdRef.current = String(round.id);
+    const won = round.status === 'won' || round.status === 'forced' || round.outcome === 'win' || round.outcome === 'house-non-reveal';
+    const multH = Number(round.multiplierHundredths || Math.round(targetMultiplier * 100));
+    const roll = Math.max(0, Number(round.roll || 0));
+    const shown = multH > 0 ? Math.floor((100 * multH) / (roll + 1)) : 0;
+    stopSpin();
+    animateMultiplierResult(shown);
+    setCaptionText(`Needed ${(multH / 100).toFixed(2)}x or more · PLAY fee 0%`);
+    setLastResult({ won, shown, target: multH, payoutWei: round.payout || '0', feeWei: '0', stakeWei: round.stake || '0' });
+    setPlayerStats((previous) => {
+      const nextStreak = won ? Math.max(0, previous.streak) + 1 : 0;
+      const next = { wins: previous.wins + (won ? 1 : 0), losses: previous.losses + (won ? 0 : 1), streak: nextStreak, bestStreak: Math.max(previous.bestStreak, nextStreak) };
+      try { window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
+    playOutcomeSound(won);
+    if (won) {
+      setShowConfetti(true);
+      window.setTimeout(() => setShowConfetti(false), 2600);
+      if (shown >= 1000) {
+        setShakeResult(true);
+        window.setTimeout(() => setShakeResult(false), 900);
+      }
+    }
+    setPhase('done');
+    setStatusText(won ? `🎉 YOU WON · PAID ${formatWei(round.payout || '0', 3)} PLAY` : 'ROUND LOST · NO PLAY FEE DEDUCTED');
+    setStatusColor(won ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold');
+    setRecent((previous) => [{ id: String(round.id), label: formatX(shown), won }, ...previous.filter((entry) => entry.id !== String(round.id))].slice(0, 6));
+    refresh();
+  }, [playMode, playController.lastRound, targetMultiplier, refresh]);
 
   const navigateTo = (page) => {
     const target = PAGE_PATHS[page] || '/';
