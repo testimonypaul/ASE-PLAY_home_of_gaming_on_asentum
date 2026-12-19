@@ -1121,18 +1121,21 @@ function AsePlayApp() {
   const formattedWalletBalance = balance === null ? '—' : formatWei(balance, 2);
   const presetFlips = flips.filter((f) => f.active && !f.custom);
   const customAvailable = Boolean(customCfg && customCfg.active);
-  const effectiveMode = customAvailable && (mode === 'custom' || presetFlips.length === 0) ? 'custom'
-    : (presetFlips.length > 0 ? 'presets' : 'custom');
+  const effectiveMode = playMode ? 'custom' : (customAvailable && (mode === 'custom' || presetFlips.length === 0) ? 'custom'
+    : (presetFlips.length > 0 ? 'presets' : 'custom'));
 
   let freeBankroll = null;
   try {
-    if (accounting?.availableSurplusWei !== undefined) freeBankroll = BigInt(String(accounting.availableSurplusWei));
+    if (playMode && playController.accounting?.freeBankroll !== undefined) freeBankroll = BigInt(String(playController.accounting.freeBankroll));
+    else if (!playMode && accounting?.availableSurplusWei !== undefined) freeBankroll = BigInt(String(accounting.availableSurplusWei));
   } catch {
     freeBankroll = null;
   }
   let maxGross = null;
   try {
-    if (accounting?.maxGrossPayoutWei) maxGross = BigInt(String(accounting.maxGrossPayoutWei));
+    if (playMode && playController.config?.maxGrossPayout) maxGross = BigInt(String(playController.config.maxGrossPayout));
+    else if (!playMode && accounting?.maxGrossPayoutWei) maxGross = BigInt(String(accounting.maxGrossPayoutWei));
+    else if (playMode) maxGross = 5000n * WEI_PER_ASE;
   } catch {
     maxGross = null;
   }
@@ -1141,21 +1144,28 @@ function AsePlayApp() {
   const coversProfit = (stake, gross) => freeBankroll === null || gross - stake <= freeBankroll;
 
   // ----- plan for CUSTOM mode (stake + multiplier chosen by player) -----
-  const minMultH = customCfg ? Number(customCfg.minMultiplierHundredths) : 105;
-  const maxMultH = customCfg ? Number(customCfg.maxMultiplierHundredths) : 5000;
-  const minStakeWei = customCfg ? BigInt(customCfg.minStakeWei) : 25n * WEI_PER_ASE / 10n;
-  const maxStakeWei = customCfg ? BigInt(customCfg.maxStakeWei) : 200n * WEI_PER_ASE;
-  const edgeBps = customCfg ? BigInt(customCfg.edgeBps) : 200n;
-  const customFeeBps = customCfg ? BigInt(customCfg.feeBps) : 100n;
+  const minMultH = playMode ? 101 : (customCfg ? Number(customCfg.minMultiplierHundredths) : 105);
+  const maxMultH = playMode ? 5000 : (customCfg ? Number(customCfg.maxMultiplierHundredths) : 5000);
+  const minStakeWei = playMode ? WEI_PER_ASE : (customCfg ? BigInt(customCfg.minStakeWei) : 25n * WEI_PER_ASE / 10n);
+  const maxStakeWei = playMode ? 100n * WEI_PER_ASE : (customCfg ? BigInt(customCfg.maxStakeWei) : 200n * WEI_PER_ASE);
+  const edgeBps = playMode ? 0n : (customCfg ? BigInt(customCfg.edgeBps) : 200n);
+  const customFeeBps = playMode ? 0n : (customCfg ? BigInt(customCfg.feeBps) : 100n);
+  const wagerCurrency = playMode ? 'PLAY' : 'ASE';
+  const stakeChips = playMode ? ['1', '2', '5', '10', '25', '50', '100'] : STAKE_CHIPS;
 
   const customMultH = BigInt(Math.round(targetMultiplier * 100));
   let stakeParsed = false;
   let customStakeWei = 0n;
+  let stakeParseProblem = '';
   try {
     customStakeWei = parseAseToWei(betAmount);
     stakeParsed = true;
+    if (playMode && customStakeWei % 100n !== 0n) {
+      stakeParsed = false;
+      stakeParseProblem = 'PLAY stakes must be divisible by 100 base units (up to 16 decimal places).';
+    }
   } catch {
-    // the problem is shown inline below the input
+    stakeParseProblem = playMode ? 'Enter a valid PLAY amount with up to 16 decimal places.' : 'Enter a valid ASE amount.';
   }
   const customChance = customMultH > 0n ? (100n * (10000n - edgeBps)) / customMultH : 0n;
   const customGross = (customStakeWei * customMultH) / 100n;
@@ -1176,13 +1186,19 @@ function AsePlayApp() {
   })();
 
   let customProblem = '';
-  if (!stakeParsed) customProblem = 'Enter a valid ASE amount.';
-  else if (customStakeWei < minStakeWei) customProblem = `Minimum stake is ${formatWei(minStakeWei, 2)} ASE.`;
-  else if (customStakeWei > maxStakeWei) customProblem = `Maximum stake is ${formatWei(maxStakeWei, 0)} ASE.`;
-  else if (maxGross !== null && customGross > maxGross) customProblem = `Gross payout cap is ${formatWei(maxGross, 0)} ASE. Lower your stake or multiplier.`;
+  if (!stakeParsed) customProblem = stakeParseProblem || `Enter a valid ${wagerCurrency} amount.`;
+  else if (customStakeWei < minStakeWei) customProblem = `Minimum stake is ${formatWei(minStakeWei, 2)} ${wagerCurrency}.`;
+  else if (customStakeWei > maxStakeWei) customProblem = `Maximum stake is ${formatWei(maxStakeWei, 0)} ${wagerCurrency}.`;
+  else if (maxGross !== null && customGross > maxGross) customProblem = `Gross payout cap is ${formatWei(maxGross, 0)} ${wagerCurrency}. Lower your stake or multiplier.`;
   else if (!coversProfit(customStakeWei, customGross)) {
-    customProblem = `House bankroll can't cover this payout right now (max profit available: ${formatWei(freeBankroll, 2)} ASE).`;
+    customProblem = `House bankroll can't cover this payout right now (max profit available: ${formatWei(freeBankroll, 2)} ${wagerCurrency}).`;
   } else if (customChance < 1n) customProblem = 'Multiplier too high.';
+  else if (playMode && !playController.configured) customProblem = 'The PLAY testnet game contract is not configured yet.';
+  else if (playMode && playController.pending) customProblem = 'Your previous PLAY round is still pending. Wait for settlement before starting another.';
+  else if (playMode && playController.accounting?.paused) customProblem = 'PLAY wagering is paused.';
+  else if (playMode && playController.queue && !playController.queueReady) customProblem = BigInt(playController.queue.queued || '0') === 0n ? 'The house randomness queue is empty. Try again later.' : `Waiting for a mature house seed at block ${playController.queue.nextMatureAtBlock}.`;
+  else if (playMode && playController.accounting && playController.accounting.accountingInvariantOk !== true) customProblem = 'PLAY bankroll cannot cover reserved payouts right now.';
+  else if (playMode && BigInt(playController.tokenBalance || '0') < customStakeWei) customProblem = 'Your PLAY balance is too low for this wager.';
 
   // ----- plan for PRESETS mode -----
   const selectedPreset = presetFlips.find((f) => f.id === selectedId) || null;
