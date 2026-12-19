@@ -108,6 +108,7 @@ const initialQueue = as(OWNER, 'getCommitQueue');
 assert.equal(initialQueue.head, '0');
 assert.equal(initialQueue.tail, '1');
 assert.equal(initialQueue.queued, '1');
+assert.equal(initialQueue.currentBlock, '1');
 assert.equal(initialQueue.nextMatureAtBlock, '11');
 assert.throws(() => as(BOB, 'commitSeedHashes', [[commitFor('8'.repeat(64))]]), /house only/);
 assert.throws(() => as(ALICE, 'betToken', [winId, winClientSeed, '200', (10n * PLAY).toString()]), /not mature/);
@@ -150,7 +151,7 @@ const forced = as(BOB, 'forceSettle', [forcedId]);
 assert.equal(forced.status, 'forced');
 assert.equal(BigInt(forced.payout), 15n * PLAY);
 
-// Wager 4: emergency recovery pauses entries and recovers only funds above pending reserves.
+// Wager 4: emergency recovery pauses entries and recovers all PLAY above pending reserves, including stray transfers.
 const pendingId = '1'.repeat(32);
 const pendingClientSeed = '2'.repeat(32);
 const pendingSeed = '8'.repeat(64);
@@ -160,12 +161,15 @@ approve(BOB, 100n * PLAY);
 balances.set(BOB, 100n * PLAY);
 const openedPending = as(BOB, 'betToken', [pendingId, pendingClientSeed, '5000', (1n * PLAY).toString()]);
 const accountingBefore = JSON.parse(as(OWNER, 'getAccounting'));
+// Simulate 7 PLAY sent directly to the contract, outside the tracked bankroll.
+balances.set(CONTRACT, BigInt(token.balanceOf(CONTRACT)) + 7n * PLAY);
 const recovered = as(OWNER, 'emergencyRecover', [OWNER, PLAY.toString()]);
 assert.equal(recovered.paused, true);
 assert.equal(BigInt(recovered.reserved), 50n * PLAY);
+assert.equal(BigInt(recovered.playRecovered), 8n * PLAY);
 assert.equal(BigInt(token.balanceOf(CONTRACT)), 50n * PLAY);
 assert.equal(transfers.at(-1).to, OWNER);
-assert.equal(transfers.at(-1).amount, PLAY);
+assert.equal(transfers.at(-1).amount, 8n * PLAY);
 assert.equal(BigInt(JSON.parse(as(OWNER, 'getAccounting')).reserved), 50n * PLAY);
 assert.equal(as(OWNER, 'getPaused'), true);
 assert.throws(() => as(ALICE, 'betToken', ['3'.repeat(32), '4'.repeat(32), '200', PLAY.toString()]), /paused/);
