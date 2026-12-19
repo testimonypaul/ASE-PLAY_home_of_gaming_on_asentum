@@ -4,6 +4,7 @@ import { AseVaultWalletProvider, WalletChooser, shortAddress, useAseVault } from
 import './aseplay-cyber.css';
 import NamesMarketplace from './NamesMarketplace.jsx';
 import PlayPresale, { PlayPresalePromo } from './PlayPresale.jsx';
+import PlayFlipV3 from './PlayFlipV3.jsx';
 
 const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
@@ -12,6 +13,8 @@ const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 // Set VITE_ASEBET_CONTRACT_ADDRESS to the contract you deployed from contracts/ase-flip.js.
 const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || '').trim();
 const WORMHOLE_CONTRACT_ADDRESS = 'ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805';
+const PLAY_TOKEN_CONTRACT_ADDRESS = 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp';
+const PLAY_FLIP_V3_CONTRACT_ADDRESS = String(import.meta.env.VITE_PLAY_FLIP_V3_CONTRACT_ADDRESS || '').trim();
 const NAMES_MARKETPLACE_CONTRACT_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || 'ase10d2gjp9kyme40ynfsesm9xwpntnjs42m3zzfuk').trim(); // testnet Names Marketplace deployment
 const NAME_REGISTRY_CONTRACT_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
 const DAILY_REWARD_WINS_URL = String(import.meta.env.VITE_DAILY_REWARD_API_URL || '').trim();
@@ -262,6 +265,7 @@ function pageFromPath(pathname) {
   if (path === '/Games/wormhole-city' || path === '/game/wormhole-city' || path === '/casino/game/wormhole-city') return 'wormhole';
   if (path === '/game/minebet' || path === '/casino/game/minebet') return 'minebet';
   if (path === '/play-presale' || path === '/presale') return 'presale';
+  if (path === '/play-flip-v3') return 'playflip';
   if (path === '/names' || path === '/marketplace/names') return 'names';
   return 'lobby';
 }
@@ -274,6 +278,7 @@ const PAGE_PATHS = {
   minebet: '/game/minebet',
   names: '/names',
   presale: '/play-presale',
+  playflip: '/play-flip-v3',
 };
 
 const SUPPORT_LINKS = {
@@ -705,6 +710,8 @@ function AsePlayApp() {
   const wormholeAsentumContract = useContract(WORMHOLE_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
   const namesMarketplaceAsentumContract = useContract(NAMES_MARKETPLACE_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
   const nameRegistryAsentumContract = useContract(NAME_REGISTRY_CONTRACT_ADDRESS);
+  const playTokenAsentumContract = useContract(PLAY_TOKEN_CONTRACT_ADDRESS);
+  const playFlipV3AsentumContract = useContract(PLAY_FLIP_V3_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
   const asentumWallet = useWallet();
   const vault = useAseVault();
   const vaultActive = Boolean(vault.address);
@@ -746,6 +753,26 @@ function AsePlayApp() {
       ? vault.call(NAME_REGISTRY_CONTRACT_ADDRESS, method, args, value)
       : nameRegistryAsentumContract.call(method, args, value, { gasLimit: 300000 }),
   }), [vaultActive, nameRegistryAsentumContract, vault.call]);
+
+  const playTokenContract = useMemo(() => ({
+    view: (method, args = []) => playTokenAsentumContract.view(method, args),
+    call: (method, args = [], value = '0') => vaultActive
+      ? vault.call(PLAY_TOKEN_CONTRACT_ADDRESS, method, args, value)
+      : playTokenAsentumContract.call(method, args, value),
+  }), [vaultActive, playTokenAsentumContract, vault.call]);
+
+  const playFlipV3Contract = useMemo(() => ({
+    view: (method, args = []) => {
+      if (!PLAY_FLIP_V3_CONTRACT_ADDRESS) throw new Error('PLAY Flip V3 contract is not configured for this preview.');
+      return playFlipV3AsentumContract.view(method, args);
+    },
+    call: (method, args = [], value = '0') => {
+      if (!PLAY_FLIP_V3_CONTRACT_ADDRESS) throw new Error('PLAY Flip V3 contract is not configured for this preview.');
+      return vaultActive
+        ? vault.call(PLAY_FLIP_V3_CONTRACT_ADDRESS, method, args, value)
+        : playFlipV3AsentumContract.call(method, args, value);
+    },
+  }), [vaultActive, playFlipV3AsentumContract, vault.call]);
 
   const waitForWormholeReceipt = useCallback(async (txHash, timeoutMs = 60000) => {
     const receipt = await clientRef.current.waitReceipt(txHash, timeoutMs);
@@ -1999,7 +2026,11 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>}
       </header>
 
-      {activePage === 'names' ? (
+      {activePage === 'playflip' ? (
+        <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 items-start justify-center p-2 sm:p-4">
+          <PlayFlipV3 client={client} gameContract={playFlipV3Contract} tokenContract={playTokenContract} contractAddress={PLAY_FLIP_V3_CONTRACT_ADDRESS} tokenAddress={PLAY_TOKEN_CONTRACT_ADDRESS} walletConnected={connected} walletAddress={marketplaceWalletAddress} walletDisplayAddress={walletNativeAddress || address} openConnect={openConnect} waitForReceipt={waitForWormholeReceipt} refreshNativeBalance={refresh} />
+        </main>
+      ) : activePage === 'names' ? (
         <NamesMarketplace client={client} marketplaceContract={namesMarketplaceContract} registryContract={nameRegistryContract} connected={connected} walletAddress={marketplaceWalletAddress} walletDisplayAddress={walletNativeAddress || address} rpcUrl={activeRpcUrl} openConnect={openConnect} />
       ) : activePage === 'wormhole' ? (
         <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 items-stretch justify-center p-2 sm:p-4">
@@ -2042,6 +2073,16 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             className={`rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition ${activeGame === 'wormhole' ? 'border border-cyan-400/40 bg-gradient-to-r from-cyan-500/20 to-violet-500/20 text-cyan-100 shadow-md' : 'border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}`}
           >
             🕳️ Wormhole City <span className="ml-1 rounded-md border border-emerald-400/30 bg-emerald-400/10 px-1.5 py-0.5 text-[9px] text-emerald-200">TESTNET</span>
+          </button>
+          <button
+            id="aseflip-tab-play-v3"
+            type="button"
+            role="tab"
+            aria-selected={activePage === 'playflip'}
+            onClick={() => navigateTo('playflip')}
+            className={`rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition ${activePage === 'playflip' ? 'border border-cyan-300/50 bg-cyan-400/15 text-cyan-100 shadow-md' : 'border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}`}
+          >
+            $PLAY Flip V3 <span className="ml-1 rounded-md border border-amber-300/30 bg-amber-300/10 px-1.5 py-0.5 text-[9px] text-amber-100">PREVIEW</span>
           </button>
         </div>
       </nav>
