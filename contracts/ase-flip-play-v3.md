@@ -32,7 +32,7 @@ For a multiplier `M` expressed in hundredths, the contract samples uniformly fro
 4. A permissionless `settle(playId, seed)` call verifies the house's pre-committed SHA-256 seed and settles the outcome. A keeper/house service should submit this call; the player does not need to sign a settlement transaction.
 5. If no valid reveal is submitted before the 10-minute deadline, anyone can call `forceSettle(playId)`. The player receives the full reserved maximum payout. This deliberately penalizes house non-reveal and ensures a pending wager is not indefinitely locked.
 
-A seed commitment must be on-chain for at least 10 blocks before a wager can consume it. Commits are consumed in FIFO order. The contract will not let the house pick a commitment after the player's wager data is visible on-chain. The read method `getCommitQueue()` exposes the next queue index, queued count and next maturity block for the house service and UI.
+A seed commitment must be on-chain for at least 10 blocks before a wager can consume it. Commits are consumed in FIFO order, and consumed queue payloads are deleted while used-hash markers remain to prevent reuse. The contract will not let the house pick a commitment after the player's wager data is visible on-chain. The read method `getCommitQueue()` exposes the next queue index, queued count and next maturity block for the house service and UI.
 
 ## Randomness classification
 
@@ -42,7 +42,7 @@ The supplied Chicken Road sample is not copied verbatim. In particular, its defa
 
 ## Emergency recovery
 
-`emergencyRecover(to, aseAmount)` is one owner action. It pauses new PLAY wagers, recovers only the lesser of (a) actual PLAY balance above outstanding reserved player liabilities and (b) tracked bank balance above those liabilities, then transfers the explicitly supplied native ASE amount. If the contract is already undercollateralized, it still pauses but recovers zero PLAY. Reveals and forced settlements remain available while paused. There is no method to sweep reserved player payouts.
+`emergencyRecover(to, aseAmount)` is one owner action. It pauses new PLAY wagers and recovers only the actual PLAY token balance above outstanding reserved player liabilities, then transfers the explicitly supplied native ASE amount. The stored bankroll figure is synchronized to the real token balance after recovery. If the contract is already undercollateralized, it still pauses but recovers zero PLAY. Reveals and forced settlements remain available while paused. There is no method to sweep reserved player payouts.
 
 The frontend must read the contract's native ASE balance before calling `emergencyRecover`, and pass no more than that balance. The test harness records the native transfer call, but does not model a real chain native-balance check. Foreign ARC-20 tokens sent to this contract by mistake can be handled through `rescueForeignToken`; the PLAY token itself cannot use that bypass.
 
@@ -61,7 +61,7 @@ node contracts/test/ase-flip-play-v3.test.mjs
 node --check contracts/ase-flip-play-v3.js
 ```
 
-The local harness checks the SHA-256 test vector, seed maturity, token allowance/pull, win/loss settlement, reserve accounting, volume tracking, force settlement, emergency pause/recovery, and that pending player liabilities remain protected. This is a local mock-token harness, not a substitute for an Asentum VM test or a live testnet campaign.
+The local harness checks the SHA-256 test vector, seed maturity, token allowance/pull, win/loss settlement, physical-balance solvency, bankroll synchronization, reserve accounting, volume tracking, force settlement, emergency pause/recovery, and that pending player liabilities remain protected. This is a local mock-token harness, not a substitute for an Asentum VM test or a live testnet campaign.
 
 ## Before deployment
 
