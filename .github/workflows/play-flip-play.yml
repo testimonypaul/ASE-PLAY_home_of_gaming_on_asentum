@@ -12,6 +12,7 @@ on:
   push:
     branches:
       - preview/play-token-wager-v3
+      - preview/aseplay-uiux-redesign
 
 permissions:
   contents: read
