@@ -14,7 +14,7 @@
 //   - On a loss, the fee is accounted from the stake retained by the house.
 //
 // Custom defaults: stake 2.5-200 ASE; multiplier 1.05x-50x; fee 1% of stake;
-// house edge 2%; max gross payout 10,000 ASE. The contract still checks that
+// house edge 2%; max gross payout 1,000 ASE. The contract still checks that
 // available collateral can cover the maximum payout liability for each play.
 //
 // Refund note:
@@ -23,6 +23,9 @@
 // caller settles, but with block-based randomness it also creates a selective
 // refund option for an unresolved play. That is another reason this contract is
 // for testnet only until a secure, verifiable randomness design is added.
+
+// ── fixed safety limits ──────────────────────────────────────────────────
+const MAX_GROSS_PAYOUT_WEI = 1000n * 10n ** 18n;
 
 // ── helpers ──────────────────────────────────────────────────────────────
 // sha256 (pure JS, SES-safe). Input: string -> 64-char lowercase hex.
@@ -200,7 +203,7 @@ function _openPlay(f, id, seed, stake, mult, chance, fee) {
     });
     storage.set('refundDelayBlocks', '60');
     storage.set('autoSettleBlocks', '3');
-    storage.set('maxGrossPayoutWei', '10000000000000000000000'); // 10,000 ASE
+    storage.set('maxGrossPayoutWei', String(MAX_GROSS_PAYOUT_WEI)); // 1,000 ASE
     storage.set('totalPlays', '0');
     storage.set('totalSettled', '0');
     emit('AseFlipInitialized', { owner, resolver: storage.get('resolver'), policy: 'auto-settle-testnet-v3-stake-fee' });
@@ -365,7 +368,7 @@ function _openPlay(f, id, seed, stake, mult, chance, fee) {
   setMaxGrossPayout(amountWei) {
     _requireOwner();
     const a = _bi(amountWei, 'amountWei');
-    if (a <= 0n) throw new Error('must be positive');
+    if (a <= 0n || a > MAX_GROSS_PAYOUT_WEI) throw new Error('max gross payout must be between 1 wei and 1,000 ASE');
     storage.set('maxGrossPayoutWei', String(a));
     emit('MaxGrossPayoutChanged', { amountWei: String(a) });
     return String(a);
@@ -651,6 +654,7 @@ function _openPlay(f, id, seed, stake, mult, chance, fee) {
       refundDelayBlocks: storage.get('refundDelayBlocks') || '300',
       autoSettleBlocks: storage.get('autoSettleBlocks') || '0',
       maxGrossPayoutWei: storage.get('maxGrossPayoutWei') || '0',
+      hardMaxGrossPayoutWei: String(MAX_GROSS_PAYOUT_WEI),
     };
   },
 
