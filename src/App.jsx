@@ -2324,7 +2324,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                             className={`rounded-md px-2.5 py-1.5 text-[10px] font-black transition disabled:opacity-40 ${!playMode ? 'border border-indigo-300/50 bg-indigo-300/15 text-indigo-100' : 'text-slate-400 hover:text-white'}`}
                           >$ASE</button>
                         </div>
-                        <button onClick={() => setBetAmount(formatWei(maxStakeForMultiplier, 0))} disabled={displayBusy || Boolean(displayPending)} className="rounded-md px-2 py-1.5 text-cyan-400 hover:text-cyan-300 font-extrabold cursor-pointer text-[11px] disabled:opacity-40">MAX</button>
+                        <button onClick={() => setBetAmount(formatWei(maxStakeForMultiplier, playMode ? 0 : 4))} disabled={displayBusy || Boolean(displayPending)} className="rounded-md px-2 py-1.5 text-cyan-400 hover:text-cyan-300 font-extrabold cursor-pointer text-[11px] disabled:opacity-40">MAX</button>
                       </div>
                     </div>
                     {playMode && (
