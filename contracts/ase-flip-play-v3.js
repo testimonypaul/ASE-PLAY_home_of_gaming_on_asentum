@@ -29,11 +29,13 @@
 const PLAY_TOKEN = '0x2bda01c4e1d6d61652a1646734c9035fdd5d9783';
 const PLAY_TOKEN_ASE1 = 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp';
 const PLAY_UNIT = 10n ** 18n;
-const MIN_STAKE = 1n * PLAY_UNIT;
-const MAX_STAKE = 100n * PLAY_UNIT; // current testnet campaign cap
-const MIN_MULTIPLIER = 101n; // 1.01x
-const MAX_MULTIPLIER = 5000n; // 50.00x
-const MAX_GROSS_PAYOUT = 5000n * PLAY_UNIT;
+const MIN_HOLDING = 5000n * PLAY_UNIT;
+const MIN_STAKE = 500n * PLAY_UNIT;
+const MAX_STAKE = 10000n * PLAY_UNIT;
+const ALLOWED_MULTIPLIERS = [150n, 200n, 250n, 300n, 450n, 500n]; // 1.5x, 2x, 2.5x, 3x, 4.5x, 5x
+const MIN_MULTIPLIER = 150n;
+const MAX_MULTIPLIER = 500n;
+const MAX_GROSS_PAYOUT = 50000n * PLAY_UNIT;
 const DAY_MS = 86_400_000n;
 const PERIOD_MS = 14n * DAY_MS;
 const DEFAULT_REVEAL_TIMEOUT_MS = 600_000n;
@@ -291,6 +293,7 @@ function _finish(round, status, payout, outcome) {
     assert(storage.get('paused') !== '1', 'new PLAY wagers are paused');
     assert(BigInt(msg.value || 0n) === 0n, 'this method accepts PLAY only; do not attach ASE');
     const p = _normAddr(msg.sender);
+    assert(BigInt(E(PLAY_TOKEN).balanceOf(p)) >= MIN_HOLDING, 'wallet must hold at least 5,000 PLAY before wagering');
     const id = String(playId || '');
     const seed = lc(playerSeed);
     assert(/^[0-9a-f]{32,64}$/.test(id), 'playId must be 32..64 lowercase hex');
@@ -304,8 +307,8 @@ function _finish(round, status, payout, outcome) {
     }
     const mult = BigInt(multiplierHundredths);
     const stake = BigInt(amount);
-    assert(mult >= MIN_MULTIPLIER && mult <= MAX_MULTIPLIER, 'multiplier must be 1.01x..50.00x');
-    assert(stake >= MIN_STAKE && stake <= MAX_STAKE, 'PLAY stake must be between 1 and 100 PLAY');
+    assert(mult >= MIN_MULTIPLIER && mult <= MAX_MULTIPLIER && ALLOWED_MULTIPLIERS.includes(mult), 'multiplier must be one of 1.5x, 2x, 2.5x, 3x, 4.5x or 5x');
+    assert(stake >= MIN_STAKE && stake <= MAX_STAKE, 'PLAY stake must be between 500 and 10,000 PLAY');
     assert(stake % 100n === 0n, 'stake must be divisible by 100 base units for exact payout accounting');
     const maxPayout = (stake * mult) / 100n;
     assert(maxPayout > 0n && maxPayout <= MAX_GROSS_PAYOUT, 'maximum payout exceeds the contract cap');
@@ -460,7 +463,9 @@ function _finish(round, status, payout, outcome) {
   },
   getConfig() {
     return JSON.stringify({
-      token: PLAY_TOKEN_ASE1, minStake: MIN_STAKE.toString(), maxStake: MAX_STAKE.toString(),
+      token: PLAY_TOKEN_ASE1, minimumHolding: MIN_HOLDING.toString(),
+      minStake: MIN_STAKE.toString(), maxStake: MAX_STAKE.toString(),
+      allowedMultipliersHundredths: ALLOWED_MULTIPLIERS.map((value) => value.toString()),
       minMultiplierHundredths: MIN_MULTIPLIER.toString(), maxMultiplierHundredths: MAX_MULTIPLIER.toString(),
       maxGrossPayout: MAX_GROSS_PAYOUT.toString(), revealTimeoutMs: storage.get('revealTimeoutMs'),
       seedMaturityBlocks: SEED_MATURITY_BLOCKS.toString(), periodStart: storage.get('periodStart'),
