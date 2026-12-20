@@ -215,6 +215,7 @@ assert.equal(accountingBefore.houseEdgeBps, '0');
 // Even with a simulated token deficit, the emergency action must still pause
 // and must not attempt to remove the outstanding player liability.
 as(OWNER, 'setPaused', [false]);
+approve(OWNER, 2500n * PLAY);
 as(OWNER, 'fundBankroll', [(2500n * PLAY).toString()]);
 const deficitId = '5'.repeat(32);
 const deficitSeed = '6'.repeat(32);
