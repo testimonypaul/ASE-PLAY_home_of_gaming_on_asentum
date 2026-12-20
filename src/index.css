@@ -1600,3 +1600,142 @@ a.asecasino-nav-item:focus-visible { outline: 2px solid #65dff4; outline-offset:
 .aseflip-app[data-theme="light"] .play-v2-connected-wallet { border-color: rgba(15, 23, 42, .1); background: #f8fafc; color: #334155; }
 .aseflip-app[data-theme="light"] .play-v2-footer,
 .aseflip-app[data-theme="light"] .play-v2-contract-footer { border-color: rgba(15, 23, 42, .09); color: #64748b; }
+
+
+/* Header buttons and the original ASE Flip surface now respect the app theme. */
+.aseplay-vault-button {
+  border: 1px solid rgba(14, 165, 233, .25);
+  background: rgba(15, 22, 35, .86);
+  color: #a5f3fc;
+}
+.aseplay-vault-button:hover { border-color: rgba(14, 165, 233, .5); }
+.aseflip-tools button,
+.aseflip-tools label {
+  border-color: var(--ase-border);
+  background: var(--ase-panel);
+  color: var(--ase-text-soft);
+  border-radius: 9px;
+}
+.aseflip-tools button:hover,
+.aseflip-tools label:hover { border-color: var(--ase-border-strong); }
+.aseflip-game-nav > div[role="tablist"] {
+  border-color: var(--ase-border);
+  background: var(--ase-panel);
+  backdrop-filter: blur(14px);
+}
+.aseflip-player-stats > div {
+  border-color: var(--ase-border);
+  background: var(--ase-panel);
+  box-shadow: var(--ase-card-shadow);
+}
+.aseflip-game-main { align-items: stretch; }
+.aseflip-control-card,
+.aseflip-result-card {
+  border-color: var(--ase-border);
+  border-radius: 18px;
+  background: var(--ase-panel);
+  box-shadow: var(--ase-shadow);
+}
+.aseflip-control-card .aseflip-chip {
+  border-color: var(--ase-border);
+  background: rgba(4, 12, 24, .5);
+  color: var(--ase-muted);
+}
+.aseflip-control-card .aseflip-chip.is-active {
+  border-color: rgba(14, 165, 233, .5);
+  background: rgba(14, 165, 233, .15);
+  color: #b9f5ff;
+}
+.aseflip-play-button {
+  border: 1px solid rgba(125, 231, 255, .35);
+  background: linear-gradient(100deg, #0284c7, #0ea5e9 70%, #00c6ef);
+  box-shadow: 0 8px 24px rgba(14, 165, 233, .19);
+}
+.aseflip-play-button:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 12px 28px rgba(14, 165, 233, .25);
+}
+.aseflip-game-footer { border-top-color: var(--ase-border) !important; background: var(--ase-panel) !important; color: var(--ase-muted) !important; }
+
+.aseflip-app[data-theme="light"] .aseplay-vault-button {
+  border-color: rgba(2, 132, 199, .18);
+  background: #fff;
+  color: #075985;
+}
+.aseflip-app[data-theme="light"] .aseflip-tools button,
+.aseflip-app[data-theme="light"] .aseflip-tools label {
+  border-color: rgba(15, 23, 42, .1);
+  background: #fff;
+  color: #475569;
+}
+.aseflip-app[data-theme="light"] .aseflip-game-nav > div[role="tablist"] {
+  border-color: rgba(15, 23, 42, .1);
+  background: rgba(255, 255, 255, .9);
+  box-shadow: 0 7px 22px rgba(15, 23, 42, .045);
+}
+.aseflip-app[data-theme="light"] .aseflip-game-nav button[aria-selected="true"] {
+  border-color: rgba(2, 132, 199, .22);
+  background: linear-gradient(100deg, rgba(14, 165, 233, .17), rgba(0, 210, 255, .08));
+  color: #075985;
+  box-shadow: 0 4px 13px rgba(14, 165, 233, .08);
+}
+.aseflip-app[data-theme="light"] .aseflip-game-nav button[aria-selected="false"] { color: #64748b; }
+.aseflip-app[data-theme="light"] .aseflip-player-stats > div {
+  border-color: rgba(15, 23, 42, .09);
+  background: #fff;
+  box-shadow: 0 7px 22px rgba(15, 23, 42, .045);
+}
+.aseflip-app[data-theme="light"] .aseflip-player-stats p.text-slate-500,
+.aseflip-app[data-theme="light"] .aseflip-player-stats p.text-slate-400 { color: #64748b !important; }
+.aseflip-app[data-theme="light"] .aseflip-control-card,
+.aseflip-app[data-theme="light"] .aseflip-result-card {
+  border-color: rgba(15, 23, 42, .09);
+  background: #fff;
+  color: #0f172a;
+  box-shadow: 0 12px 38px rgba(15, 23, 42, .07);
+}
+.aseflip-app[data-theme="light"] .aseflip-control-card .text-white,
+.aseflip-app[data-theme="light"] .aseflip-result-card .text-white { color: #0f172a !important; }
+.aseflip-app[data-theme="light"] .aseflip-control-card .text-slate-300,
+.aseflip-app[data-theme="light"] .aseflip-control-card .text-slate-400,
+.aseflip-app[data-theme="light"] .aseflip-control-card .text-slate-500,
+.aseflip-app[data-theme="light"] .aseflip-result-card .text-slate-300,
+.aseflip-app[data-theme="light"] .aseflip-result-card .text-slate-400,
+.aseflip-app[data-theme="light"] .aseflip-result-card .text-slate-500 { color: #64748b !important; }
+.aseflip-app[data-theme="light"] .aseflip-control-card input:not([type="range"]),
+.aseflip-app[data-theme="light"] .aseflip-control-card [role="group"] {
+  border-color: rgba(15, 23, 42, .11);
+  background: #f8fafc;
+  color: #0f172a;
+}
+.aseflip-app[data-theme="light"] .aseflip-control-card input:not([type="range"])::placeholder { color: #94a3b8; }
+.aseflip-app[data-theme="light"] .aseflip-control-card .aseflip-chip {
+  border-color: rgba(15, 23, 42, .12);
+  background: #f8fafc;
+  color: #475569;
+}
+.aseflip-app[data-theme="light"] .aseflip-control-card .aseflip-chip.is-active {
+  border-color: rgba(2, 132, 199, .35);
+  background: rgba(14, 165, 233, .12);
+  color: #075985;
+}
+.aseflip-app[data-theme="light"] .aseflip-control-card .text-indigo-400,
+.aseflip-app[data-theme="light"] .aseflip-control-card .text-indigo-300 { color: #0284c7 !important; }
+.aseflip-app[data-theme="light"] .aseflip-control-card .border-slate-800,
+.aseflip-app[data-theme="light"] .aseflip-result-card .border-slate-800 { border-color: rgba(15, 23, 42, .1) !important; }
+.aseflip-app[data-theme="light"] .aseflip-result-card .aseflip-round-steps {
+  border-color: rgba(15, 23, 42, .1);
+  background: #f8fafc;
+}
+.aseflip-app[data-theme="light"] .aseflip-result-card .aseflip-round-step-marker {
+  border-color: rgba(100, 116, 139, .25);
+  background: #fff;
+  color: #64748b;
+}
+.aseflip-app[data-theme="light"] .aseflip-result-card .aseflip-round-step-label { color: #64748b; }
+.aseflip-app[data-theme="light"] .aseflip-game-footer {
+  border-top-color: rgba(15, 23, 42, .09) !important;
+  background: rgba(255, 255, 255, .88) !important;
+  color: #64748b !important;
+}
+.aseflip-app[data-theme="light"] .aseflip-game-footer .text-indigo-400 { color: #0284c7 !important; }
