@@ -96,6 +96,8 @@ assert.equal(as(OWNER, 'sha256', ['abc']), 'ba7816bf8f01cfea414140de5dae2223b003
 balances.set(OWNER, 2_100_000n * PLAY);
 approve(OWNER, 2_000_000n * PLAY);
 assert.equal(as(OWNER, 'init', [HOUSE]), 'initialized');
+assert.throws(() => as(OWNER, 'setHouse', [CONTRACT]), /game contract/);
+assert.throws(() => as(OWNER, 'setHouse', ['0x' + '00'.repeat(20)]), /zero address/);
 as(OWNER, 'fundBankroll', [(2_000_000n * PLAY).toString()]);
 assert.equal(BigInt(JSON.parse(as(OWNER, 'getAccounting')).bank), 2_000_000n * PLAY);
 const playConfig = JSON.parse(as(OWNER, 'getConfig'));
@@ -134,6 +136,8 @@ chain.blockNumber += 10n;
 const openedWin = as(ALICE, 'betToken', [winId, winClientSeed, '200', (500n * PLAY).toString()]);
 assert.equal(openedWin.status, 'pending');
 assert.equal(BigInt(JSON.parse(as(OWNER, 'getAccounting')).reserved), 1000n * PLAY);
+assert.equal(storageMap.get('commit:0'), undefined);
+assert.equal(storageMap.get('commitBlock:0'), undefined);
 const settledWin = as(BOB, 'settle', [winId, winSeed]);
 assert.equal(settledWin.status, 'won');
 assert.equal(BigInt(settledWin.payout), 1000n * PLAY);
@@ -180,6 +184,11 @@ const accountingBefore = JSON.parse(as(OWNER, 'getAccounting'));
 // Simulate 7 PLAY sent directly to the contract, outside the tracked bankroll.
 const balanceBeforeRecovery = BigInt(token.balanceOf(CONTRACT)) + 7n * PLAY;
 balances.set(CONTRACT, balanceBeforeRecovery);
+const donationAccounting = JSON.parse(as(ALICE, 'getAccounting'));
+assert.equal(BigInt(donationAccounting.actualBalance), balanceBeforeRecovery);
+assert.equal(BigInt(donationAccounting.trackedBank), BigInt(accountingBefore.trackedBank));
+assert.equal(as(BOB, 'syncBankroll'), balanceBeforeRecovery.toString());
+assert.equal(BigInt(JSON.parse(as(OWNER, 'getAccounting')).trackedBank), balanceBeforeRecovery);
 const expectedRecovery = balanceBeforeRecovery - 2500n * PLAY;
 const ownerBalanceBeforeRecovery = BigInt(token.balanceOf(OWNER));
 const recovered = as(OWNER, 'emergencyRecover', [OWNER, PLAY.toString()]);
@@ -191,6 +200,7 @@ assert.equal(BigInt(token.balanceOf(OWNER)), ownerBalanceBeforeRecovery + expect
 assert.equal(transfers.at(-1).to, OWNER);
 assert.equal(transfers.at(-1).amount, PLAY);
 assert.equal(BigInt(JSON.parse(as(OWNER, 'getAccounting')).reserved), 2500n * PLAY);
+assert.equal(BigInt(JSON.parse(as(OWNER, 'getAccounting')).bank), 2500n * PLAY);
 assert.equal(as(OWNER, 'getPaused'), true);
 assert.throws(() => as(ALICE, 'betToken', ['3'.repeat(32), '4'.repeat(32), '200', PLAY.toString()]), /paused/);
 // Existing pending liabilities remain settleable while the contract is paused.
@@ -223,12 +233,48 @@ as(HOUSE, 'commitSeedHashes', [[commitFor('7'.repeat(64))]]);
 chain.blockNumber += 10n;
 approve(BOB, 10_000n * PLAY);
 balances.set(BOB, 10_000n * PLAY);
-as(BOB, 'betToken', [deficitId, deficitSeed, '500', (500n * PLAY).toString()]);
-balances.set(CONTRACT, 2499n * PLAY); // one PLAY base unit below the outstanding 2,500 PLAY reserve
+const openedDeficit = as(BOB, 'betToken', [deficitId, deficitSeed, '500', (500n * PLAY).toString()]);
+
+// A balance that is below the stale tracked value but still covers current
+// reserves must not be treated as enough to accept a new maximum payout.
+balances.set(CONTRACT, 2600n * PLAY);
+const mismatch = JSON.parse(as(OWNER, 'getAccounting'));
+assert.equal(BigInt(mismatch.actualBalance), 2600n * PLAY);
+assert.equal(BigInt(mismatch.trackedBank), 3000n * PLAY);
+assert.equal(as(ALICE, 'syncBankroll'), (2600n * PLAY).toString());
+assert.equal(BigInt(JSON.parse(as(OWNER, 'getAccounting')).trackedBank), 2600n * PLAY);
+as(HOUSE, 'commitSeedHashes', [[commitFor('8'.repeat(64))]]);
+chain.blockNumber += 10n;
+approve(ALICE, 500n * PLAY);
+const aliceBeforeRejectedBet = BigInt(token.balanceOf(ALICE));
+assert.throws(() => as(ALICE, 'betToken', ['9'.repeat(32), 'a'.repeat(32), '150', (500n * PLAY).toString()]), /PLAY bankroll cannot cover this maximum payout/);
+assert.equal(BigInt(token.balanceOf(ALICE)), aliceBeforeRejectedBet);
+
+const mismatchRecovery = as(OWNER, 'emergencyRecover', [OWNER, '0']);
+assert.equal(mismatchRecovery.paused, true);
+assert.equal(BigInt(mismatchRecovery.playRecovered), 100n * PLAY);
+assert.equal(BigInt(token.balanceOf(CONTRACT)), 2500n * PLAY);
+
+// Even with a one-base-unit deficit against the pending reserve, recovery
+// cannot sweep anything and accounting cannot be synced until recapitalized.
+balances.set(CONTRACT, 2499n * PLAY);
+assert.throws(() => as(BOB, 'syncBankroll'), /below outstanding player reserves/);
 const deficitEmergency = as(OWNER, 'emergencyRecover', [OWNER, '0']);
 assert.equal(deficitEmergency.paused, true);
 assert.equal(deficitEmergency.playRecovered, '0');
 assert.equal(BigInt(deficitEmergency.reserved), 2500n * PLAY);
 assert.equal(as(OWNER, 'getPaused'), true);
+assert.equal(JSON.parse(as(OWNER, 'getAccounting')).accountingInvariantOk, false);
+
+// A one-unit top-up repairs the backing shortfall; the pending player can
+// then claim the full protected maximum through force settlement.
+approve(OWNER, 1n);
+as(OWNER, 'fundBankroll', ['1']);
+assert.equal(JSON.parse(as(OWNER, 'getAccounting')).accountingInvariantOk, true);
+chain.blockTimestamp = BigInt(openedDeficit.revealDeadline) + 1n;
+const repairedSettlement = as(ALICE, 'forceSettle', [deficitId]);
+assert.equal(repairedSettlement.status, 'forced');
+assert.equal(BigInt(repairedSettlement.payout), 2500n * PLAY);
+assert.equal(BigInt(token.balanceOf(CONTRACT)), 0n);
 
 console.log('PASS: SHA-256, 5,000 PLAY wallet-hold gate, 500..10,000 PLAY stake bounds, exact multiplier allow-list, 50,000 PLAY payout cap, commit maturity, token transferFrom, fair no-fee settlement, 14-day volume leaderboard, force settlement, emergency pause/recovery and pending-liability protection.');
