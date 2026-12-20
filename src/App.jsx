@@ -323,8 +323,8 @@ const FEATURED_SLIDES = [
     title: 'ASECYBER GUARDIANS',
     description: 'A new digital collectible experience for the Asentum gaming community.',
     status: 'COMING SOON',
-    action: 'Explore marketplace',
-    page: 'names',
+    action: 'View collection preview',
+    page: null,
     index: '01 / 04',
   },
   {
@@ -365,7 +365,7 @@ const FEATURED_SLIDES = [
   },
 ];
 
-function FeaturedCarousel({ onNavigate }) {
+function FeaturedCarousel({ onNavigate, onOpenCollections }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const activeSlide = FEATURED_SLIDES[activeIndex];
@@ -403,7 +403,7 @@ function FeaturedCarousel({ onNavigate }) {
         <h3>{activeSlide.title}</h3>
         <p>{activeSlide.description}</p>
         <div className="ase-feature-carousel-actions">
-          <button type="button" onClick={() => onNavigate(activeSlide.page)}>{activeSlide.action} <span aria-hidden="true">↗</span></button>
+          <button type="button" onClick={() => activeSlide.page ? onNavigate(activeSlide.page) : onOpenCollections?.()}>{activeSlide.action} <span aria-hidden="true">↗</span></button>
           <span className="ase-feature-carousel-status">{activeSlide.status}</span>
         </div>
       </div>
@@ -627,6 +627,9 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
             <span className="asecasino-nav-emoji" aria-hidden="true">◎</span>
             <span>Names Marketplace</span>
           </button>
+          <button type="button" title="NFT Collections" className={`asecasino-nav-item ${utilityPanel === 'collections' ? 'is-active' : ''}`} onClick={(event) => { triggerSidebarFeedback(event); setUtilityPanel('collections'); }}>
+            <span className="asecasino-nav-emoji" aria-hidden="true">◇</span><span>NFT Collections</span>
+          </button>
         </div>
         <div className="asecasino-sidebar-caption asecasino-support-caption">DISCOVER & SUPPORT</div>
         <div className="asecasino-nav-group asecasino-support-nav">
@@ -634,7 +637,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           <button type="button" title="Responsible Gambling" className={`asecasino-nav-item ${utilityPanel === 'responsible' ? 'is-active' : ''}`} onClick={(event) => { triggerSidebarFeedback(event); setUtilityPanel('responsible'); }}><span aria-hidden="true">🛡</span><span>Responsible Gambling</span></button>
           <button type="button" title="Live Support" className={`asecasino-nav-item ${utilityPanel === 'support' ? 'is-active' : ''}`} onClick={(event) => { triggerSidebarFeedback(event); setUtilityPanel('support'); }}><span aria-hidden="true">◉</span><span>Live Support</span></button>
         </div>
-        <div className="asecasino-language-item" title="Current language: English"><span aria-hidden="true">文</span><span>Language: English</span></div>
+        <button type="button" className="asecasino-language-item" title="Language settings" onClick={() => setUtilityPanel('language')}><span aria-hidden="true">文</span><span>Language: English</span></button>
         <SupportLinks compact />
         <div className="asecasino-sidebar-foot">
           <span className="asecasino-network-dot" />
@@ -669,7 +672,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
         {page === 'lobby' && (
           <>
             <PlayPresalePromo onOpen={onOpenClaims} />
-            <FeaturedCarousel onNavigate={onNavigate} />
+            <FeaturedCarousel onNavigate={onNavigate} onOpenCollections={() => setUtilityPanel('collections')} />
           </>
         )}
 
@@ -748,7 +751,16 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
         <div className="asecasino-utility-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setUtilityPanel(''); }}>
           <section className="asecasino-utility-dialog" role="dialog" aria-modal="true" aria-labelledby="asecasino-utility-title">
             <button type="button" className="asecasino-utility-close" onClick={() => setUtilityPanel('')} aria-label="Close panel">×</button>
-            {utilityPanel === 'sponsorships' ? <>
+            {utilityPanel === 'collections' ? <>
+              <div className="asecasino-eyebrow">ASE-PLAY / NFT COLLECTIONS</div>
+              <h3 id="asecasino-utility-title">ASECYBER GUARDIANS</h3>
+              <p>The first featured collection is being prepared for the Asentum ecosystem. Collection details and marketplace access will be published when the launch is ready.</p>
+              <div className="asecasino-utility-callout"><strong>Collection status</strong><span>Coming soon · Follow ASE-PLAY announcements for launch details.</span></div>
+            </> : utilityPanel === 'language' ? <>
+              <div className="asecasino-eyebrow">PREFERENCES</div>
+              <h3 id="asecasino-utility-title">Language</h3>
+              <p>English is currently the available interface language. Additional languages will appear here when translations are ready.</p>
+            </> : utilityPanel === 'sponsorships' ? <>
               <div className="asecasino-eyebrow">PARTNER WITH ASE-PLAY</div>
               <h3 id="asecasino-utility-title">Sponsorships & game partners</h3>
               <p>We welcome conversations with game studios, ecosystem projects, brands and creators who want to reach the Asentum community.</p>
