@@ -609,7 +609,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
             <span>$PLAY Project Overview</span>
           </a>
         </div>
-        <div className="asecasino-sidebar-caption">ASE-PLAY ORIGINALS</div>
+        <div className="asecasino-sidebar-caption">GAMES & PARTNERS</div>
         <div className="asecasino-nav-group">
           <button type="button" title="ASE Flip" className={`asecasino-nav-item ${page === 'aseflip' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'aseflip', 'ASE Flip')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">🪙</span><span>ASE Flip</span><span className="asecasino-nav-dot" />
@@ -1014,6 +1014,8 @@ function AsePlayApp() {
     } catch {
       // Theme remains available for the current session when storage is restricted.
     }
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.setAttribute('content', theme === 'light' ? '#F4F7FB' : '#080C14');
   }, [theme]);
 
   const toggleTheme = () => setTheme((current) => current === 'dark' ? 'light' : 'dark');
