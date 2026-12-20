@@ -43,6 +43,7 @@ const SEED_MATURITY_BLOCKS = 10n;
 const MAX_COMMIT_BATCH = 100;
 const MAX_LEADERBOARD = 100;
 const MAX_UINT256 = 1n << 256n;
+const ZERO_ADDRESS = '0x' + '0'.repeat(40);
 
 function _sha256hex(ascii) {
   const K = [
@@ -131,6 +132,12 @@ function _big(key) { return BigInt(storage.get(key) || '0'); }
 function _setBig(key, value) { storage.set(key, BigInt(value).toString()); }
 function _now() { return BigInt(chain.blockTimestamp); }
 function _owner() { assert(_normAddr(msg.sender) === storage.get('owner'), 'owner only'); }
+function _externalWallet(value, label = 'wallet', selfAddress = storage.get('self')) {
+  const address = _normAddr(value);
+  assert(address !== ZERO_ADDRESS, label + ' cannot be the zero address');
+  assert(address !== selfAddress, label + ' cannot be the game contract');
+  return address;
+}
 function _house() { const caller = _normAddr(msg.sender); assert(caller === storage.get('house') || caller === storage.get('owner'), 'house only'); }
 function _round(id) {
   const raw = storage.get('round:' + String(id));
@@ -185,10 +192,16 @@ function _payPlay(to, amount) {
 function _finish(round, status, payout, outcome) {
   const reserve = BigInt(round.maxPayout);
   const paid = BigInt(payout);
-  assert(_big('reserved') >= reserve, 'reserved liability underflow');
-  assert(_big('bank') >= paid, 'bank accounting underflow');
-  _setBig('reserved', _big('reserved') - reserve);
-  _setBig('bank', _big('bank') - paid);
+  const totalReserved = _big('reserved');
+  assert(totalReserved >= reserve, 'reserved liability underflow');
+  assert(paid <= reserve, 'payout exceeds this round reserve');
+  assert(_big('pendingCount') > 0n, 'pending round count underflow');
+  const actualBefore = _playBalance();
+  assert(actualBefore >= totalReserved, 'actual PLAY balance is below pending player reserves');
+  const remainingReserved = totalReserved - reserve;
+  assert(actualBefore - paid >= remainingReserved, 'payout would breach other pending player reserves');
+  _setBig('reserved', remainingReserved);
+  _setBig('bank', actualBefore - paid);
   _setBig('pendingCount', _big('pendingCount') - 1n);
   storage.delete('open:' + round.player);
   round.status = status;
@@ -210,10 +223,14 @@ function _finish(round, status, payout, outcome) {
 ({
   init(house) {
     assert(!storage.get('initialized'), 'already initialized');
+    const owner = _normAddr(msg.sender);
+    const self = _normAddr(msg.contractAddress);
+    assert(owner !== ZERO_ADDRESS && self !== ZERO_ADDRESS, 'invalid owner or game contract address');
+    const houseAddress = _externalWallet(house || msg.sender, 'house', self);
     storage.set('initialized', '1');
-    storage.set('owner', _normAddr(msg.sender));
-    storage.set('house', _normAddr(house || msg.sender));
-    storage.set('self', _normAddr(msg.contractAddress));
+    storage.set('owner', owner);
+    storage.set('house', houseAddress);
+    storage.set('self', self);
     storage.set('paused', '0');
     storage.set('periodStart', _now().toString());
     storage.set('rounds', '0');
@@ -255,19 +272,32 @@ function _finish(round, status, payout, outcome) {
   fundBankroll(amount) {
     _owner();
     const value = BigInt(amount);
-    assert(value > 0n && value % 100n === 0n, 'fund amount must be positive and divisible by 100 base units');
+    assert(value > 0n, 'fund amount must be positive');
     _pullPlay(msg.sender, value);
-    _setBig('bank', _big('bank') + value);
-    emit('BankrollFunded', { from: _normAddr(msg.sender), amount: value.toString(), bank: _big('bank').toString() });
-    return _big('bank').toString();
+    const actual = _playBalance();
+    _setBig('bank', actual);
+    emit('BankrollFunded', { from: _normAddr(msg.sender), amount: value.toString(), bank: actual.toString() });
+    return actual.toString();
   },
 
   setHouse(nextHouse) {
     _owner();
-    const next = _normAddr(nextHouse);
+    const next = _externalWallet(nextHouse, 'house');
     storage.set('house', next);
     emit('HouseChanged', { house: next });
     return next;
+  },
+
+  // Permissionless accounting sync. It cannot withdraw funds or reduce reserves.
+  // It only mirrors the real token balance after confirming every pending
+  // player liability is still fully backed.
+  syncBankroll() {
+    const actual = _playBalance();
+    const reserve = _big('reserved');
+    assert(actual >= reserve, 'PLAY balance is below outstanding player reserves');
+    _setBig('bank', actual);
+    emit('BankrollSynced', { actualBalance: actual.toString(), reserved: reserve.toString() });
+    return actual.toString();
   },
 
   setPaused(paused) {
@@ -319,10 +349,14 @@ function _finish(round, status, payout, outcome) {
     const seedHash = storage.get('commit:' + head);
     assert(seedHash, 'missing seed commitment');
 
+    const currentReserved = _big('reserved');
+    const nextReserved = currentReserved + maxPayout;
+    const actualBefore = _playBalance();
+    assert(actualBefore >= currentReserved, 'actual PLAY balance is below existing player reserves');
+    assert(actualBefore + stake >= nextReserved, 'PLAY bankroll cannot cover this maximum payout');
     _pullPlay(p, stake);
-    const nextBank = _big('bank') + stake;
-    const nextReserved = _big('reserved') + maxPayout;
-    assert(nextBank >= nextReserved, 'PLAY bankroll cannot cover this maximum payout');
+    const nextBank = _playBalance();
+    assert(nextBank >= nextReserved, 'actual PLAY balance cannot cover this maximum payout');
 
     const idNum = _big('rounds') + 1n;
     const createdAt = _now();
@@ -336,6 +370,8 @@ function _finish(round, status, payout, outcome) {
     };
     _setBig('rounds', idNum);
     _setBig('commitHead', head + 1n);
+    storage.delete('commit:' + head.toString());
+    storage.delete('commitBlock:' + head.toString());
     _setBig('bank', nextBank);
     _setBig('reserved', nextReserved);
     _setBig('pendingCount', _big('pendingCount') + 1n);
@@ -380,7 +416,7 @@ function _finish(round, status, payout, outcome) {
   // Reserved player liabilities remain in the contract and cannot be swept.
   emergencyRecover(to, aseAmount) {
     _owner();
-    const destination = _normAddr(to || msg.sender);
+    const destination = _externalWallet(to || msg.sender, 'recovery destination');
     const nativeAmount = BigInt(aseAmount || '0');
     assert(nativeAmount >= 0n, 'invalid ASE amount');
     const actualPlay = _playBalance();
@@ -395,6 +431,7 @@ function _finish(round, status, payout, outcome) {
       assert(E(PLAY_TOKEN).transfer(destination, recoverPlay.toString()) === true, 'PLAY emergency recovery failed');
     }
     if (nativeAmount > 0n) transfer(destination, nativeAmount.toString());
+    _setBig('bank', _playBalance());
     emit('EmergencyRecovered', {
       to: destination, playAmount: recoverPlay.toString(), aseAmount: nativeAmount.toString(),
       reservedPlayerLiabilities: reserve.toString(), paused: true,
@@ -409,7 +446,7 @@ function _finish(round, status, payout, outcome) {
     assert(tokenAddress !== PLAY_TOKEN, 'use emergencyRecover for PLAY');
     const value = BigInt(amount);
     assert(value > 0n, 'amount must be positive');
-    const destination = _normAddr(to || msg.sender);
+    const destination = _externalWallet(to || msg.sender, 'rescue destination');
     assert(E(tokenAddress).transfer(destination, value.toString()) === true, 'foreign-token rescue failed');
     emit('ForeignTokenRescued', { token: tokenAddress, to: destination, amount: value.toString() });
     return value.toString();
@@ -453,12 +490,13 @@ function _finish(round, status, payout, outcome) {
     const bank = _big('bank');
     const reserved = _big('reserved');
     return JSON.stringify({
-      token: PLAY_TOKEN_ASE1, actualBalance: actual.toString(), bank: bank.toString(),
-      reserved: reserved.toString(), freeBankroll: (bank >= reserved ? bank - reserved : 0n).toString(),
+      token: PLAY_TOKEN_ASE1, actualBalance: actual.toString(), bank: actual.toString(),
+      trackedBank: bank.toString(), reserved: reserved.toString(),
+      freeBankroll: (actual >= reserved ? actual - reserved : 0n).toString(),
       recoverableNow: (actual >= reserved ? actual - reserved : 0n).toString(),
       pendingCount: _big('pendingCount').toString(), rounds: _big('rounds').toString(),
       feeBps: '0', houseEdgeBps: '0', paused: storage.get('paused') === '1',
-      accountingInvariantOk: actual >= reserved && bank >= reserved,
+      accountingInvariantOk: actual >= reserved,
     });
   },
   getConfig() {
