@@ -266,10 +266,10 @@ assert.equal(BigInt(deficitEmergency.reserved), 2500n * PLAY);
 assert.equal(as(OWNER, 'getPaused'), true);
 assert.equal(JSON.parse(as(OWNER, 'getAccounting')).accountingInvariantOk, false);
 
-// A one-unit top-up repairs the backing shortfall; the pending player can
+// A one-PLAY top-up repairs the backing shortfall; the pending player can
 // then claim the full protected maximum through force settlement.
-approve(OWNER, 1n);
-as(OWNER, 'fundBankroll', ['1']);
+approve(OWNER, PLAY);
+as(OWNER, 'fundBankroll', [PLAY.toString()]);
 assert.equal(JSON.parse(as(OWNER, 'getAccounting')).accountingInvariantOk, true);
 chain.blockTimestamp = BigInt(openedDeficit.revealDeadline) + 1n;
 const repairedSettlement = as(ALICE, 'forceSettle', [deficitId]);
