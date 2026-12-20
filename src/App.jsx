@@ -504,7 +504,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
       id: 'aseflip',
       title: 'ASE Flip',
       preview: '/Ase_flip.png',
-      status: 'AVAILABLE',
+      status: 'LIVE',
       type: 'ASE-PLAY ORIGINAL',
       description: 'A quick native-ASE flip game. Choose your stake and target multiplier, then follow the on-chain round flow.',
       action: 'Play now',
@@ -514,7 +514,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
       id: 'wormhole',
       title: 'Wormhole City',
       preview: '/worm_hole_city.png',
-      status: 'AVAILABLE',
+      status: 'LIVE',
       type: 'ASE-PLAY ORIGINAL',
       description: 'Practice Play is temporarily under maintenance. The live arena lobby remains open for testing: 10 ASE entry, minimum three players. Guide your wormhole, compete, and share your lobby feedback.',
       action: 'Open game',
@@ -524,7 +524,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
       id: 'minebet',
       title: 'Mine$Bet',
       preview: '/Mineebet.png',
-      status: 'AVAILABLE',
+      status: 'MULTIPLAYER',
       type: 'COMMUNITY GAME',
       description: 'A multiplayer game by the Mine$Bet team. Entry is 5 ASE per round. Supports desktop and mobile controls.',
       action: 'Play multiplayer',
@@ -697,7 +697,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           </section>
         ) : (
         <section className="asecasino-games-section" aria-labelledby="asecasino-games-title">
-          <div className="asecasino-section-heading"><div><div className="asecasino-eyebrow">{page === 'casino' ? 'GAME CATALOGUE' : 'PICK YOUR GAME'}</div><h3 id="asecasino-games-title">{page === 'casino' ? 'All Games' : 'ASE-PLAY Originals'}</h3></div><span>{filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}</span></div>
+          <div className="asecasino-section-heading"><div><div className="asecasino-eyebrow">{page === 'casino' ? 'GAME CATALOGUE' : 'PICK YOUR GAME'}</div><h3 id="asecasino-games-title">{page === 'casino' ? 'All Games' : 'ASE-PLAY Originals & Partner Games'}</h3></div><span>{filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}</span></div>
           <div className="asecasino-game-filters">
             <sakuga-tabs ref={categoryTabsRef} label="Game categories" selected="0">
               <option value="all">ALL GAMES</option>
@@ -717,7 +717,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
                     fetchPriority={game.id === 'chickenroad' ? 'high' : 'auto'}
                     decoding="async"
                   />
-                  <span className={`asecasino-status-badge ${game.status === 'AVAILABLE' ? 'badge-live' : game.status === 'PARTNER' ? 'badge-partner' : 'badge-soon'}`}>{game.status}</span>
+                  <span className={`asecasino-status-badge ${game.status === 'LIVE' || game.status === 'MULTIPLAYER' ? 'badge-live' : game.status === 'PARTNER' ? 'badge-partner' : 'badge-soon'}`}>{game.status}</span>
                 </div>
                 <div className="asecasino-game-info">
                   <div className="asecasino-game-title-row"><div><small>{game.type}</small><h4>{game.title}</h4></div><span className="asecasino-card-arrow">↗</span></div>
@@ -913,7 +913,6 @@ function AsePlayApp() {
   });
   const [activeGame, setActiveGame] = useState(() => pageFromPath(window.location.pathname) === 'wormhole' ? 'wormhole' : 'flip');
   const [flipAsset, setFlipAsset] = useState('play');
-  const [neonTheme, setNeonTheme] = useState(() => window.localStorage.getItem('aseflip:neon') === 'true');
   const [muted, setMuted] = useState(() => window.localStorage.getItem('aseflip:muted') === 'true');
   const [playerStats, setPlayerStats] = useState(() => {
     try { return JSON.parse(window.localStorage.getItem(STATS_STORAGE_KEY)) || { wins: 0, losses: 0, streak: 0, bestStreak: 0 }; }
@@ -1957,7 +1956,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       data-theme={theme}
-      className={`aseflip-app relative ${neonTheme ? 'aseflip-neon' : ''} ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col ${activePage === 'names' ? 'justify-start' : 'justify-between'} overflow-x-clip selection:bg-indigo-500 selection:text-white`}
+      className={`aseflip-app relative ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col ${activePage === 'names' ? 'justify-start' : 'justify-between'} overflow-x-clip selection:bg-indigo-500 selection:text-white`}
     >
       {showPlayLaunchPopup && activePage === 'lobby' && dailyRewardQueue.length === 0 && (
         <PlayLaunchPopup onClose={dismissPlayLaunchPopup} onClaim={openPlayClaims} />
