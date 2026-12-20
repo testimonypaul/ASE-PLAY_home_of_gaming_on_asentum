@@ -243,7 +243,7 @@ assert.equal(BigInt(mismatch.actualBalance), 2600n * PLAY);
 assert.equal(BigInt(mismatch.trackedBank), 3000n * PLAY);
 assert.equal(as(ALICE, 'syncBankroll'), (2600n * PLAY).toString());
 assert.equal(BigInt(JSON.parse(as(OWNER, 'getAccounting')).trackedBank), 2600n * PLAY);
-as(HOUSE, 'commitSeedHashes', [[commitFor('8'.repeat(64))]]);
+as(HOUSE, 'commitSeedHashes', [[commitFor('e'.repeat(64))]]);
 chain.blockNumber += 10n;
 approve(ALICE, 500n * PLAY);
 const aliceBeforeRejectedBet = BigInt(token.balanceOf(ALICE));
