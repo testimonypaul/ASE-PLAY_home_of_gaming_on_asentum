@@ -26,7 +26,11 @@ const PENDING_STORAGE_KEY = 'aseflip:v3:pending-round';
 const STATS_STORAGE_KEY = 'aseflip:v3:player-stats';
 const ASSUMED_BLOCK_SECONDS = 2; // only used if the contract's getBlock() view is unavailable
 const STAKE_CHIPS = ['2.5', '5', '10', '25', '50', '100', '200'];
+const PLAY_STAKE_CHIPS = ['500', '1000', '2000', '5000', '10000'];
 const MULTIPLIER_CHIPS = [1.5, 2, 2.5, 3, 4, 5, 10, 25];
+const PLAY_MULTIPLIER_CHIPS = [1.5, 2, 2.5, 3, 4.5, 5];
+const ASE_GROSS_PAYOUT_CAP = 1000n * WEI_PER_ASE;
+const PLAY_MIN_HOLDING = 5000n * WEI_PER_ASE;
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function parseAseToWei(input) {
@@ -798,7 +802,7 @@ function AsePlayApp() {
   const [loadError, setLoadError] = useState('');
   const [mode, setMode] = useState('custom');
   const [selectedId, setSelectedId] = useState('');
-  const [betAmount, setBetAmount] = useState('2.5');
+  const [betAmount, setBetAmount] = useState('500');
   const [targetMultiplier, setTargetMultiplier] = useState(2.0);
 
   const [bigText, setBigText] = useState('—');
@@ -822,7 +826,7 @@ function AsePlayApp() {
     catch { return true; }
   });
   const [activeGame, setActiveGame] = useState(() => pageFromPath(window.location.pathname) === 'wormhole' ? 'wormhole' : 'flip');
-  const [flipAsset, setFlipAsset] = useState('ase');
+  const [flipAsset, setFlipAsset] = useState('play');
   const [neonTheme, setNeonTheme] = useState(() => window.localStorage.getItem('aseflip:neon') === 'true');
   const [muted, setMuted] = useState(() => window.localStorage.getItem('aseflip:muted') === 'true');
   const [playerStats, setPlayerStats] = useState(() => {
@@ -1142,27 +1146,32 @@ function AsePlayApp() {
   } catch {
     freeBankroll = null;
   }
-  let maxGross = null;
+  let maxGross = playMode ? 50000n * WEI_PER_ASE : ASE_GROSS_PAYOUT_CAP;
   try {
-    if (playMode && playController.config?.maxGrossPayout) maxGross = BigInt(String(playController.config.maxGrossPayout));
-    else if (!playMode && accounting?.maxGrossPayoutWei) maxGross = BigInt(String(accounting.maxGrossPayoutWei));
-    else if (playMode) maxGross = 5000n * WEI_PER_ASE;
+    if (playMode && playController.config?.maxGrossPayout) {
+      const configuredCap = BigInt(String(playController.config.maxGrossPayout));
+      maxGross = configuredCap < 50000n * WEI_PER_ASE ? configuredCap : 50000n * WEI_PER_ASE;
+    } else if (!playMode && accounting?.maxGrossPayoutWei !== undefined) {
+      const configuredCap = BigInt(String(accounting.maxGrossPayoutWei));
+      maxGross = configuredCap < ASE_GROSS_PAYOUT_CAP ? configuredCap : ASE_GROSS_PAYOUT_CAP;
+    }
   } catch {
-    maxGross = null;
+    maxGross = playMode ? 50000n * WEI_PER_ASE : ASE_GROSS_PAYOUT_CAP;
   }
   // The contract only accepts a play if existing free collateral can cover the
   // additional liability (gross payout minus the stake attached to the play).
   const coversProfit = (stake, gross) => freeBankroll === null || gross - stake <= freeBankroll;
 
   // ----- plan for CUSTOM mode (stake + multiplier chosen by player) -----
-  const minMultH = playMode ? 101 : (customCfg ? Number(customCfg.minMultiplierHundredths) : 105);
-  const maxMultH = playMode ? 5000 : (customCfg ? Number(customCfg.maxMultiplierHundredths) : 5000);
-  const minStakeWei = playMode ? WEI_PER_ASE : (customCfg ? BigInt(customCfg.minStakeWei) : 25n * WEI_PER_ASE / 10n);
-  const maxStakeWei = playMode ? 100n * WEI_PER_ASE : (customCfg ? BigInt(customCfg.maxStakeWei) : 200n * WEI_PER_ASE);
+  const minMultH = playMode ? 150 : (customCfg ? Number(customCfg.minMultiplierHundredths) : 105);
+  const maxMultH = playMode ? 500 : (customCfg ? Number(customCfg.maxMultiplierHundredths) : 5000);
+  const minStakeWei = playMode ? 500n * WEI_PER_ASE : (customCfg ? BigInt(customCfg.minStakeWei) : 25n * WEI_PER_ASE / 10n);
+  const maxStakeWei = playMode ? 10000n * WEI_PER_ASE : (customCfg ? BigInt(customCfg.maxStakeWei) : 200n * WEI_PER_ASE);
   const edgeBps = playMode ? 0n : (customCfg ? BigInt(customCfg.edgeBps) : 200n);
   const customFeeBps = playMode ? 0n : (customCfg ? BigInt(customCfg.feeBps) : 100n);
   const wagerCurrency = playMode ? 'PLAY' : 'ASE';
-  const stakeChips = playMode ? ['1', '2', '5', '10', '25', '50', '100'] : STAKE_CHIPS;
+  const stakeChips = playMode ? PLAY_STAKE_CHIPS : STAKE_CHIPS;
+  const multiplierChips = playMode ? PLAY_MULTIPLIER_CHIPS : MULTIPLIER_CHIPS;
 
   const customMultH = BigInt(Math.round(targetMultiplier * 100));
   let stakeParsed = false;
@@ -1188,8 +1197,8 @@ function AsePlayApp() {
     gross: customGross,
     net: customNet,
     profit: customNet - customStakeWei,
-    winPct: Number(customChance) / 100,
-    rtp: (Number(customChance) / 10000) * ((Number(customMultH) / 100) - (Number(customFeeBps) / 10000)) * 100,
+    winPct: playMode ? 100 / (Number(customMultH) / 100) : Number(customChance) / 100,
+    rtp: playMode ? 100 : (Number(customChance) / 10000) * ((Number(customMultH) / 100) - (Number(customFeeBps) / 10000)) * 100,
   };
   const maxStakeForMultiplier = (() => {
     const byPayout = maxGross !== null && customMultH > 0n ? (maxGross * 100n) / customMultH : maxStakeWei;
@@ -1209,8 +1218,9 @@ function AsePlayApp() {
   else if (playMode && playController.pending) customProblem = 'Your previous PLAY round is still pending. Wait for settlement before starting another.';
   else if (playMode && playController.accounting?.paused) customProblem = 'PLAY wagering is paused.';
   else if (playMode && playController.queue && !playController.queueReady) customProblem = BigInt(playController.queue.queued || '0') === 0n ? 'The house randomness queue is empty. Try again later.' : `Waiting for a mature house seed at block ${playController.queue.nextMatureAtBlock}.`;
+  else if (playMode && BigInt(playController.tokenBalance || '0') < PLAY_MIN_HOLDING) customProblem = 'You must hold at least 5,000 $PLAY in your wallet to wager with $PLAY.';
+  else if (playMode && BigInt(playController.tokenBalance || '0') < customStakeWei) customProblem = 'Your $PLAY balance is too low for this wager.';
   else if (playMode && playController.accounting && playController.accounting.accountingInvariantOk !== true) customProblem = 'PLAY bankroll cannot cover reserved payouts right now.';
-  else if (playMode && BigInt(playController.tokenBalance || '0') < customStakeWei) customProblem = 'Your PLAY balance is too low for this wager.';
 
   // ----- plan for PRESETS mode -----
   const selectedPreset = presetFlips.find((f) => f.id === selectedId) || null;
@@ -2286,11 +2296,43 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
               {effectiveMode === 'custom' ? (
                 <>
                   <div className="space-y-2">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-slate-400 font-medium">Wager Amount <span className="ml-1 text-cyan-300">{wagerCurrency}</span></span>
-                      {playMode && <span className="text-[9px] font-mono text-cyan-200">Balance {formatWei(BigInt(playController.tokenBalance || '0'), 3)} PLAY</span>}
-                      <button onClick={() => setBetAmount(formatWei(maxStakeForMultiplier, 4))} disabled={displayBusy || Boolean(displayPending)} className="text-cyan-400 hover:text-cyan-300 font-extrabold cursor-pointer text-[11px] disabled:opacity-40">MAX</button>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-400 font-medium">Wager Amount</span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <div role="group" aria-label="Choose wager asset" className="inline-flex rounded-lg border border-slate-700 bg-[#050711] p-0.5">
+                          <button
+                            type="button"
+                            aria-pressed={playMode}
+                            disabled={displayBusy || Boolean(displayPending)}
+                            onClick={() => {
+                              setFlipAsset('play');
+                              if (Number(betAmount) < 500 || Number(betAmount) > 10000) setBetAmount('500');
+                              if (!PLAY_MULTIPLIER_CHIPS.includes(Number(targetMultiplier))) setTargetMultiplier(2);
+                              setLastResult(null); setPhase('idle'); setStatusText('READY TO FLIP'); setStatusColor('text-slate-400');
+                            }}
+                            className={`rounded-md px-2.5 py-1.5 text-[10px] font-black transition disabled:opacity-40 ${playMode ? 'border border-cyan-300/50 bg-cyan-300/15 text-cyan-100' : 'text-slate-400 hover:text-white'}`}
+                          >$PLAY</button>
+                          <button
+                            type="button"
+                            aria-pressed={!playMode}
+                            disabled={displayBusy || Boolean(displayPending)}
+                            onClick={() => {
+                              setFlipAsset('ase');
+                              if (Number(betAmount) < 2.5 || Number(betAmount) > 200) setBetAmount('2.5');
+                              setLastResult(null); setPhase('idle'); setStatusText('READY TO FLIP'); setStatusColor('text-slate-400');
+                            }}
+                            className={`rounded-md px-2.5 py-1.5 text-[10px] font-black transition disabled:opacity-40 ${!playMode ? 'border border-indigo-300/50 bg-indigo-300/15 text-indigo-100' : 'text-slate-400 hover:text-white'}`}
+                          >$ASE</button>
+                        </div>
+                        <button onClick={() => setBetAmount(formatWei(maxStakeForMultiplier, 0))} disabled={displayBusy || Boolean(displayPending)} className="rounded-md px-2 py-1.5 text-cyan-400 hover:text-cyan-300 font-extrabold cursor-pointer text-[11px] disabled:opacity-40">MAX</button>
+                      </div>
                     </div>
+                    {playMode && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[9px] font-mono text-slate-400">
+                        <span>Balance: <strong className="text-cyan-200">{formatWei(BigInt(playController.tokenBalance || '0'), 2)} PLAY</strong></span>
+                        <span>Minimum wallet holding: <strong className="text-cyan-200">5,000 PLAY</strong></span>
+                      </div>
+                    )}
                     <div className="relative">
                       <input
                         type="number"
@@ -2321,19 +2363,21 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                       <span className="text-slate-400 font-medium">Target Multiplier</span>
                       <span className="text-cyan-400 font-bold font-mono text-sm">{(Number(customMultH) / 100).toFixed(2)}x</span>
                     </div>
-                    <input
-                      type="range"
-                      min={minMultH / 100}
-                      max={maxMultH / 100}
-                      step="0.05"
-                      value={targetMultiplier}
-                      onChange={(event) => setTargetMultiplier(Number.parseFloat(event.target.value))}
-                      disabled={displayBusy || Boolean(displayPending)}
-                      aria-label="Target multiplier"
-                      className="w-full accent-indigo-500 cursor-pointer bg-[#050711] h-2 rounded-lg disabled:opacity-60"
-                    />
+                    {!playMode && (
+                      <input
+                        type="range"
+                        min={minMultH / 100}
+                        max={maxMultH / 100}
+                        step="0.05"
+                        value={targetMultiplier}
+                        onChange={(event) => setTargetMultiplier(Number.parseFloat(event.target.value))}
+                        disabled={displayBusy || Boolean(displayPending)}
+                        aria-label="Target multiplier"
+                        className="w-full accent-indigo-500 cursor-pointer bg-[#050711] h-2 rounded-lg disabled:opacity-60"
+                      />
+                    )}
                     <div className="flex flex-wrap gap-1.5">
-                      {MULTIPLIER_CHIPS.filter((c) => c * 100 >= minMultH && c * 100 <= maxMultH).map((chip) => (
+                      {multiplierChips.filter((c) => c * 100 >= minMultH && c * 100 <= maxMultH).map((chip) => (
                         <Chip key={chip} active={targetMultiplier === chip} disabled={displayBusy || Boolean(displayPending)} onClick={() => setTargetMultiplier(chip)}>{chip}x</Chip>
                       ))}
                     </div>
@@ -2442,31 +2486,32 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       </main>
 
-      <div className="relative z-10 mx-auto -mt-3 mb-5 flex w-[calc(100%-2rem)] max-w-4xl flex-wrap items-center justify-center gap-2 text-[10px]">
-        <span className="text-slate-500">{playMode ? 'Playing with $PLAY' : 'Want to wager with $PLAY instead?'}</span>
-        <button
-          type="button"
-          onClick={() => {
-            setLastResult(null);
-            setPhase('idle');
-            setStatusText('READY TO FLIP');
-            setStatusColor('text-slate-400');
-            if (playMode) {
-              setFlipAsset('ase');
-              if (Number(betAmount) < 2.5 || Number(betAmount) > 200) setBetAmount('2.5');
-            } else {
-              setFlipAsset('play');
-              if (Number(betAmount) < 1 || Number(betAmount) > 100) setBetAmount('1');
-            }
-          }}
-          className="rounded-lg border border-cyan-300/30 bg-cyan-300/[.06] px-3 py-2 font-black tracking-wider text-cyan-200 transition hover:border-cyan-200/70 hover:bg-cyan-300/10"
-        >
-          {playMode ? 'PAY WITH $ASE' : 'PAY WITH $PLAY'}
-        </button>
+      <div className="relative z-10 mx-auto -mt-3 mb-4 flex w-[calc(100%-2rem)] max-w-4xl flex-wrap items-center justify-center gap-3 text-[10px]">
         <a href={PLAY_BUY_URL} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-2 font-bold text-slate-400 underline underline-offset-4 transition hover:text-cyan-200">Buy $PLAY now ↗</a>
-        {playMode && playController.configured && <span className="text-slate-500">14-day volume: <strong className="font-mono text-cyan-200">{formatWei(BigInt(playController.myVolume || '0'), 2)} PLAY</strong></span>}
+        {playMode && playController.configured && <span className="text-slate-500">Your 14-day volume: <strong className="font-mono text-cyan-200">{formatWei(BigInt(playController.myVolume || '0'), 2)} PLAY</strong></span>}
         {playMode && playController.isOwner && playController.configured && <button type="button" onClick={playController.emergencyRecover} disabled={playController.busy} className="rounded-lg border border-rose-400/30 px-2.5 py-2 font-bold text-rose-200 hover:bg-rose-400/10 disabled:opacity-50">Emergency recover</button>}
       </div>
+      {playMode && (
+        <section className="relative z-10 mx-auto mb-6 w-[calc(100%-2rem)] max-w-4xl rounded-xl border border-cyan-300/15 bg-[#080f1b]/90 p-3 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-[10px] font-black tracking-[.18em] text-cyan-200">14-DAY $PLAY WAGER VOLUME</h3>
+              <p className="mt-1 text-[9px] text-slate-400">Top 10 share 1,000,000 PLAY each period · distributed manually after the period closes. Only settled wagers count.</p>
+            </div>
+            {playController.configured && <button type="button" onClick={() => playController.refresh().catch(() => {})} className="text-[9px] font-bold text-cyan-200 underline underline-offset-4">Refresh board</button>}
+          </div>
+          {playController.configured ? (
+            <div className="mt-3 space-y-1.5">
+              {playController.leaderboard.length ? playController.leaderboard.slice(0,10).map((row,index)=>(
+                <div key={row.player} className="flex items-center justify-between gap-3 rounded-lg bg-white/[.035] px-3 py-2 text-[10px]">
+                  <div className="flex min-w-0 items-center gap-2"><strong className="w-5 shrink-0 text-slate-500">#{index+1}</strong><span className="truncate font-mono text-slate-300">{shortAddress(row.player)}</span></div>
+                  <strong className="shrink-0 font-mono text-cyan-200">{formatWei(BigInt(row.volume || '0'),2)} PLAY</strong>
+                </div>
+              )) : <p className="py-3 text-center text-[10px] text-slate-500">No settled wagers recorded in this 14-day period yet.</p>}
+            </div>
+          ) : <p className="mt-3 text-[10px] text-amber-200/80">The PLAY wager contract must be deployed before the volume board can load.</p>}
+        </section>
+      )}
 
       <footer className="relative z-10 text-center px-4 py-4 text-[11px] text-slate-500 border-t border-slate-900/80 bg-[#070914]/80 backdrop-blur-md space-y-1">
         <div>
