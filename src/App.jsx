@@ -128,8 +128,8 @@ function Chip({ active = false, onClick, children, disabled = false }) {
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold font-mono border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-        active ? 'bg-indigo-500/20 border-indigo-400/60 text-indigo-200' : 'bg-[#050711] border-slate-800 text-slate-400 hover:border-indigo-500/40 hover:text-slate-200'
+      className={`aseflip-chip px-2.5 py-1 rounded-lg text-[11px] font-extrabold font-mono border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+        active ? 'is-active bg-indigo-500/20 border-indigo-400/60 text-indigo-200' : 'bg-[#050711] border-slate-800 text-slate-400 hover:border-indigo-500/40 hover:text-slate-200'
       }`}
     >{children}</button>
   );
@@ -2573,7 +2573,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <button
               onClick={playSelected}
               disabled={playDisabled}
-              className="mt-6 w-full bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-500 hover:from-indigo-500 hover:to-cyan-400 text-white py-3.5 rounded-xl font-black tracking-wider text-xs uppercase shadow-lg shadow-indigo-600/30 transition-all transform active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="aseflip-play-button mt-6 w-full text-white py-3.5 rounded-xl font-black tracking-wider text-xs uppercase transition-all transform active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {buttonLabel}
             </button>
