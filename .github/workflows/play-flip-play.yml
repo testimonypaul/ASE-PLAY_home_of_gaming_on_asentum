@@ -35,6 +35,12 @@ jobs:
       - name: Check PLAY contract syntax
         run: node --check contracts/ase-flip-play-v3.js
 
+      - name: Check ASE contract syntax
+        run: node --check ase-flip.js
+
+      - name: Run ASE contract regression tests
+        run: npm run test:ase-v2
+
       - name: Run PLAY contract regression tests
         run: npm run test:play-v3
 
