@@ -2331,7 +2331,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} connected={connected} walletAddress={walletNativeAddress || address} openConnect={openConnect} onOpenClaims={openPlayClaims} />
       ) : (
       <>
-      <nav className="relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
+      <nav className="aseflip-game-nav relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
         <div role="tablist" aria-label="AseFlip games" className="inline-flex max-w-full flex-wrap gap-2 rounded-2xl border border-slate-800 bg-[#090b18] p-1.5 shadow-lg">
           <button
             id="aseflip-tab-flip"
@@ -2356,7 +2356,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       </nav>
 
-      <section className="relative z-10 max-w-6xl w-[calc(100%-2rem)] mx-auto mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Your local play stats">
+      <section className="aseflip-player-stats relative z-10 max-w-6xl w-[calc(100%-2rem)] mx-auto mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Your local play stats">
         <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Your wins</p><p className="text-lg font-black text-emerald-300">{playerStats.wins}</p></div>
         <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Your losses</p><p className="text-lg font-black text-rose-300">{playerStats.losses}</p></div>
         <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Win streak</p><p className="text-lg font-black text-cyan-300">{playerStats.streak} 🔥</p></div>
@@ -2396,10 +2396,10 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       )}
 
-      <main className="relative z-10 max-w-4xl mx-auto px-4 py-8 w-full flex-1 flex items-center justify-center">
+      <main className="aseflip-game-main relative z-10 max-w-4xl mx-auto px-4 py-8 w-full flex-1 flex items-center justify-center">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 w-full items-stretch">
 
-          <div className="md:col-span-5 bg-[#0b0e1d]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 flex flex-col justify-between shadow-2xl transition-all duration-300 hover:border-indigo-500/30">
+          <div className="aseflip-control-card md:col-span-5 bg-[#0b0e1d]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 flex flex-col justify-between shadow-2xl transition-all duration-300 hover:border-indigo-500/30">
             <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-[11px] font-black uppercase tracking-widest text-indigo-400">{effectiveMode === 'custom' ? 'Your Flip' : 'Quick Flips'}</h2>
@@ -2579,7 +2579,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             </button>
           </div>
 
-          <div className="md:col-span-7 bg-[#0b0e1d]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl transition-all duration-300 hover:border-indigo-500/30 min-h-[380px]">
+          <div className="aseflip-result-card md:col-span-7 bg-[#0b0e1d]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl transition-all duration-300 hover:border-indigo-500/30 min-h-[380px]">
             <div className="flex-1 flex flex-col items-center justify-center space-y-4">
               <div className={`relative aseflip-multiplier-stage ${multiplierAnimating ? 'is-counting' : ''} ${multiplierLanded ? 'is-landed' : ''}`}>
                 <div className={`aseflip-multiplier-aura absolute -inset-2 rounded-full bg-gradient-to-r ${glowColor} opacity-20 blur-xl animate-pulse transition-all duration-500`}></div>
