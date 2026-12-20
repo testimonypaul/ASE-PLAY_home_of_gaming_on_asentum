@@ -166,7 +166,7 @@ function InfoModal({ onClose, asset = 'ASE', contractAddress = CONTRACT_ADDRESS 
 
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-[11px] text-amber-200/90 leading-relaxed">
           <span className="font-bold">Testnet warning:</span> {isPlay
-            ? 'PLAY currently uses matured SHA-256 commit–reveal, not a cryptographic VRF. Keep it on testnet until a compatible VRF verifier, reliable reveal service, live VM tests and independent review are complete.'
+            ? 'PLAY Results uses matured SHA-256 commit–reveal.'
             : 'ASE results use block timestamp/number data. A technical player may predict or grind outcomes, and refunding an unresolved play after the deadline creates an opt-out risk. This is not provably fair and is not safe for real-value play.'}
         </div>
 
