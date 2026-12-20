@@ -2,7 +2,7 @@ name: ASE-PLAY PLAY Flip checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, preview/play-token-wager-v3]
     paths:
       - 'src/**'
       - 'contracts/**'
