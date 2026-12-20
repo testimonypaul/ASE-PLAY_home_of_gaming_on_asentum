@@ -46,10 +46,10 @@ assert.equal(as(OWNER, 'init', [RESOLVER]), 'initialized');
 
 const initialConfig = as(OWNER, 'getCustomConfig');
 assert.equal(BigInt(initialConfig.maxGrossPayoutWei), MAX_ASE_PAYOUT);
-assert.equal(BigInt(initialConfig.hardMaxGrossPayoutWei), MAX_ASE_PAYOUT);
 
 const initialAccounting = as(OWNER, 'getAccounting');
 assert.equal(BigInt(initialAccounting.maxGrossPayoutWei), MAX_ASE_PAYOUT);
+assert.equal(BigInt(initialAccounting.hardMaxGrossPayoutWei), MAX_ASE_PAYOUT);
 
 assert.throws(
   () => as(OWNER, 'setMaxGrossPayout', [(MAX_ASE_PAYOUT + UNIT).toString()]),
