@@ -2255,7 +2255,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             aria-label="Open notification inbox"
             aria-expanded={showRewardInbox}
           >
-            <span aria-hidden="true">♧</span><span>Notifications</span>
+            <span aria-hidden="true">🔔</span><span>Notifications</span>
             {rewardNotifications.filter((item) => !item.read).length > 0 && <b>{rewardNotifications.filter((item) => !item.read).length}</b>}
           </button>
           <button
@@ -2294,7 +2294,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
               type="button"
               onClick={() => vault.disconnect()}
               title="AseVault connected — click to disconnect"
-              className="px-4 py-2.5 rounded-xl font-bold border border-cyan-500/40 bg-[#0e1024] hover:border-cyan-300 transition-all text-xs text-cyan-200 cursor-pointer"
+              className="aseplay-vault-button px-4 py-2.5 rounded-xl font-bold transition-all text-xs cursor-pointer"
             >
               AseVault · {shortAddress(vault.address)} · Disconnect
             </button>
