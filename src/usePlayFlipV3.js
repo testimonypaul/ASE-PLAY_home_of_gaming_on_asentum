@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ase1ToHex } from '@asentum/connect';
 
 const UNIT = 10n ** 18n;
-const MAX_APPROVAL = 100n * UNIT;
+const MIN_STAKE = 500n * UNIT;
+const MAX_STAKE = 10000n * UNIT;
+const MIN_HOLDING = 5000n * UNIT;
+const MAX_GROSS_PAYOUT = 50000n * UNIT;
+const MAX_APPROVAL = MAX_STAKE;
+const ALLOWED_MULTIPLIERS = new Set(['150', '200', '250', '300', '450', '500']);
 
 function parsePlayAmount(value) {
   const raw = String(value ?? '').trim();
@@ -169,11 +174,15 @@ export function usePlayFlipV3({
     && BigInt(queue.queued || '0') > 0n
     && BigInt(queue.currentBlock || '0') >= BigInt(queue.nextMatureAtBlock || '0'));
   const isOwner = Boolean(walletHex && owner && owner.toLowerCase() === walletHex);
+  const walletPlayBalance = BigInt(tokenBalance || '0');
+  const eligibleByHolding = walletPlayBalance >= MIN_HOLDING;
+  const multiplierAllowed = ALLOWED_MULTIPLIERS.has(multiplierHundredths.toString());
   const canBet = configured && relayerReady && walletConnected && enabled && !busy && !pending
     && !accounting?.paused && queueReady
-    && selectedAmount >= UNIT && selectedAmount <= 100n * UNIT
-    && maxPayout > 0n && maxPayout <= 5000n * UNIT
-    && BigInt(tokenBalance || '0') >= selectedAmount
+    && selectedAmount >= MIN_STAKE && selectedAmount <= MAX_STAKE
+    && multiplierAllowed
+    && maxPayout > 0n && maxPayout <= MAX_GROSS_PAYOUT
+    && eligibleByHolding && walletPlayBalance >= selectedAmount
     && approvalReady
     && accounting?.accountingInvariantOk === true;
 
@@ -225,13 +234,28 @@ export function usePlayFlipV3({
     let amount;
     try { amount = parsePlayAmount(stakeInput); }
     catch (error) { setMessage(String(error?.message || error)); setMessageTone('warning'); return false; }
-    if (amount < UNIT || amount > 100n * UNIT) {
-      setMessage('PLAY stakes must be between 1 and 100 PLAY.');
+    if (amount < MIN_STAKE || amount > MAX_STAKE) {
+      setMessage('PLAY stakes must be between 500 and 10,000 PLAY.');
+      setMessageTone('warning');
+      return false;
+    }
+    if (BigInt(tokenBalance || '0') < MIN_HOLDING) {
+      setMessage('You must hold at least 5,000 PLAY in your wallet to wager with PLAY.');
       setMessageTone('warning');
       return false;
     }
     if (amount > BigInt(tokenBalance || '0')) {
       setMessage('Your PLAY balance is too low for this wager.');
+      setMessageTone('warning');
+      return false;
+    }
+    if (!ALLOWED_MULTIPLIERS.has(multiplierHundredths.toString())) {
+      setMessage('Choose one of the available multipliers: 1.5x, 2x, 2.5x, 3x, 4.5x or 5x.');
+      setMessageTone('warning');
+      return false;
+    }
+    if (maxPayout > MAX_GROSS_PAYOUT) {
+      setMessage('The maximum PLAY payout is 50,000 PLAY.');
       setMessageTone('warning');
       return false;
     }
@@ -323,7 +347,8 @@ export function usePlayFlipV3({
   return {
     configured, relayerReady, busy, message, messageTone, tokenBalance, allowance, config,
     accounting, queue, period, leaderboard, myVolume, owner, pending, lastRound,
-    isOwner, approvalReady, queueReady, canBet, readiness,
+    isOwner, approvalReady, queueReady, canBet, eligibleByHolding,
+    minimumHolding: MIN_HOLDING.toString(), readiness,
     refresh, approveGame, play, emergencyRecover,
   };
 }
