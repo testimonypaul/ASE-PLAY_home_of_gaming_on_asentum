@@ -1,0 +1,48 @@
+name: ASE-PLAY PLAY Flip checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'contracts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/play-flip-play.yml'
+  push:
+    branches:
+      - preview/play-token-wager-v3
+
+permissions:
+  contents: read
+
+jobs:
+  play-flip-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check PLAY contract syntax
+        run: node --check contracts/ase-flip-play-v3.js
+
+      - name: Check ASE contract syntax
+        run: node --check ase-flip.js
+
+      - name: Run ASE contract regression tests
+        run: npm run test:ase-v2
+
+      - name: Run PLAY contract regression tests
+        run: npm run test:play-v3
+
+      - name: Build ASE-PLAY frontend
+        run: npm run build

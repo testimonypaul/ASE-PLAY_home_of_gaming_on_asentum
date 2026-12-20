@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:play-v3": "node contracts/test/ase-flip-play-v3.test.mjs",
+    "test:ase-v2": "node contracts/test/ase-flip-v2.test.mjs"
   },
   "dependencies": {
     "@asentum/connect": "^0.2.0",
