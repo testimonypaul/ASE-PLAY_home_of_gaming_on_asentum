@@ -314,6 +314,120 @@ function SupportLinks({ compact = false }) {
   );
 }
 
+const FEATURED_SLIDES = [
+  {
+    id: 'guardians',
+    image: '/asecyber-guardians-banner.png',
+    alt: 'ASECYBER Guardians collection artwork',
+    eyebrow: 'ASE-PLAY / NFT COLLECTION',
+    title: 'ASECYBER GUARDIANS',
+    description: 'A new digital collectible experience for the Asentum gaming community.',
+    status: 'COMING SOON',
+    action: 'Explore marketplace',
+    page: 'names',
+    index: '01 / 04',
+  },
+  {
+    id: 'aseflip',
+    image: '/Ase_flip.png',
+    alt: 'ASE Flip game artwork',
+    eyebrow: 'ASE-PLAY ORIGINAL',
+    title: 'FLIP. PLAY. WIN.',
+    description: 'A native Asentum game with ASE and $PLAY wagering options.',
+    status: 'LIVE ON TESTNET',
+    action: 'Play ASE Flip',
+    page: 'aseflip',
+    index: '02 / 04',
+  },
+  {
+    id: 'wormhole',
+    image: '/worm_hole_city.png',
+    alt: 'Wormhole City game artwork',
+    eyebrow: 'ASE-PLAY ORIGINAL',
+    title: 'ENTER WORMHOLE CITY',
+    description: 'Join the live multiplayer arena and compete with other players.',
+    status: 'LIVE ON TESTNET',
+    action: 'Enter the city',
+    page: 'wormhole',
+    index: '03 / 04',
+  },
+  {
+    id: 'minebet',
+    image: '/Mineebet.png',
+    alt: 'MineBet multiplayer game artwork',
+    eyebrow: 'COMMUNITY GAME',
+    title: 'MINE$BET MULTIPLAYER',
+    description: 'A multiplayer game from the Mine$Bet team. Five ASE per round.',
+    status: 'PARTNER GAME',
+    action: 'Play multiplayer',
+    page: 'minebet',
+    index: '04 / 04',
+  },
+];
+
+function FeaturedCarousel({ onNavigate }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const activeSlide = FEATURED_SLIDES[activeIndex];
+
+  useEffect(() => {
+    if (paused || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const timer = window.setInterval(() => {
+      setActiveIndex((current) => (current + 1) % FEATURED_SLIDES.length);
+    }, 7200);
+    return () => window.clearInterval(timer);
+  }, [paused]);
+
+  const move = (direction) => {
+    setActiveIndex((current) => (current + direction + FEATURED_SLIDES.length) % FEATURED_SLIDES.length);
+  };
+
+  return (
+    <section
+      className="ase-feature-carousel"
+      aria-label="Featured ASE-PLAY experiences"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);
+      }}
+    >
+      <div className="ase-feature-carousel-media" key={activeSlide.id}>
+        <img src={activeSlide.image} alt={activeSlide.alt} loading="lazy" decoding="async" />
+        <div className="ase-feature-carousel-shade" aria-hidden="true" />
+      </div>
+      <div className="ase-feature-carousel-frame" aria-hidden="true" />
+      <div className="ase-feature-carousel-copy" key={activeSlide.id + '-copy'}>
+        <span className="ase-feature-carousel-eyebrow"><i /> {activeSlide.eyebrow}</span>
+        <h3>{activeSlide.title}</h3>
+        <p>{activeSlide.description}</p>
+        <div className="ase-feature-carousel-actions">
+          <button type="button" onClick={() => onNavigate(activeSlide.page)}>{activeSlide.action} <span aria-hidden="true">↗</span></button>
+          <span className="ase-feature-carousel-status">{activeSlide.status}</span>
+        </div>
+      </div>
+      <div className="ase-feature-carousel-controls">
+        <span className="ase-feature-carousel-index">{activeSlide.index}</span>
+        <div className="ase-feature-carousel-dots" role="group" aria-label="Choose featured slide">
+          {FEATURED_SLIDES.map((slide, index) => (
+            <button
+              key={slide.id}
+              type="button"
+              aria-label={`Show featured slide ${index + 1}: ${slide.title}`}
+              aria-pressed={activeIndex === index}
+              className={activeIndex === index ? 'is-active' : ''}
+              onClick={() => setActiveIndex(index)}
+            />
+          ))}
+        </div>
+        <button type="button" className="ase-feature-carousel-arrow" onClick={() => move(-1)} aria-label="Previous featured slide">‹</button>
+        <button type="button" className="ase-feature-carousel-arrow" onClick={() => move(1)} aria-label="Next featured slide">›</button>
+      </div>
+    </section>
+  );
+}
+
 function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = false, walletAddress = '', openConnect = () => {}, onOpenClaims = () => {} }) {
   const [search, setSearch] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('asecasino:sidebar-collapsed') === 'true'; } catch { return false; } });
@@ -441,6 +555,10 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
   return (
     <div className={`asecasino-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <aside id="aseplay-sidebar" className={`asecasino-sidebar ${sidebarCollapsed ? 'is-collapsed' : ''}`} aria-label="ASE-PLAY navigation">
+        <button type="button" className="asecasino-sidebar-brand" onClick={() => onNavigate('lobby')} aria-label="ASE-PLAY home">
+          <img src="/ase-play-logo-icon.png" alt="" />
+          <span><strong>ASE-PLAY</strong><small>GAMING ON ASENTUM</small></span>
+        </button>
         <div className="asecasino-sidebar-top">
           <div className="asecasino-sidebar-caption">PLATFORM</div>
           <button type="button" className="asecasino-sidebar-toggle" onClick={(event) => { triggerSidebarFeedback(event); setSidebarCollapsed((value) => !value); }} aria-controls="aseplay-sidebar" aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed ? 'Expand platform sidebar' : 'Collapse platform sidebar'} title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{sidebarCollapsed ? '»' : '«'}</button>
@@ -451,9 +569,6 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           </button>
           <button type="button" title="All games" className={`asecasino-nav-item ${page === 'casino' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'casino', 'All games')}>
             <span aria-hidden="true">▦</span><span>All games</span>
-          </button>
-          <button type="button" title="Names Marketplace" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'names', 'Names Marketplace')}>
-            <span aria-hidden="true">＠</span><span>Names Marketplace</span>
           </button>
           <button type="button" title="$PLAY Token & Claims" className={`asecasino-nav-item play-presale-nav-item ${page === 'presale' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'presale', '$PLAY Token & Claims')}>
             <span className="play-presale-nav-flame" aria-hidden="true">
@@ -467,7 +582,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
             </span><span>$PLAY Token & Claims</span>
           </button>
         </div>
-        <div className="asecasino-sidebar-caption">WHITEPAPER / ASE-PLAY PDFs</div>
+        <div className="asecasino-sidebar-caption">WHITEPAPER / DOCS</div>
         <div className="asecasino-nav-group">
           <a
             onClick={triggerSidebarFeedback}
@@ -501,6 +616,9 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           </button>
           <button type="button" title="Wormhole City" className={`asecasino-nav-item ${page === 'wormhole' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'wormhole', 'Wormhole City')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="asecasino-nav-dot" />
+          </button>
+          <button type="button" title="Mine$Bet" className={`asecasino-nav-item ${page === 'minebet' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'minebet', 'Mine$Bet')}>
+            <span className="asecasino-nav-emoji" aria-hidden="true">⛏️</span><span>Mine$Bet</span>
           </button>
         </div>
         <div className="asecasino-sidebar-caption">MARKETPLACE</div>
@@ -550,48 +668,8 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
 
         {page === 'lobby' && (
           <>
-          <section className="asecasino-hero" aria-label="Featured game">
-            <div className="asecasino-hero-glow" aria-hidden="true" />
-            <div className="asecasino-hero-copy">
-              <div className="asecasino-hero-label"><span /> ASE-PLAY ORIGINALS <span className="asecasino-testnet-pill">TESTNET</span></div>
-              <h3>Your next game<br /><em>starts here.</em></h3>
-              <p>ASE-PLAY is building the home of gaming on Asentum. We develop original games and are expanding into casino-style experiences, prediction markets and a growing catalogue of games from other developers.</p>
-              <div className="asecasino-hero-actions">
-                <sakuga-button className="asecasino-sakuga-cta" onClick={() => onNavigate('aseflip')}>Play ASE Flip</sakuga-button>
-                <sakuga-button variant="secondary" className="asecasino-sakuga-cta is-secondary" onClick={() => onNavigate('casino')}>Explore games</sakuga-button>
-              </div>
-            </div>
-            <div className="asecasino-hero-art" aria-hidden="true">
-              <img className="asecasino-hero-logo" src="/ase-play-logo-full.png" alt="" />
-              <div className="asecasino-art-label">NATIVE ASE <span>×</span> ASENTUM</div>
-            </div>
-          </section>
-
-          <PlayPresalePromo onOpen={onOpenClaims} />
-
-          <section className="asecyber-banner" aria-labelledby="asecyber-banner-title">
-            <img
-              className="asecyber-banner-image"
-              src="/asecyber-guardians-banner.png"
-              alt="Five ASECYBER GUARDIANS standing together in a neon futuristic city"
-              loading="lazy"
-              decoding="async"
-            />
-            <div className="asecyber-banner-shade" aria-hidden="true" />
-            <div className="asecyber-banner-frame" aria-hidden="true" />
-            <div className="asecyber-banner-copy">
-              <span className="asecyber-banner-kicker">ASE-PLAY / NFT COLLECTION</span>
-              <h3 id="asecyber-banner-title">ASECYBER GUARDIANS</h3>
-              <p><span>NFTs</span><i aria-hidden="true"> // </i>COMING SOON</p>
-            </div>
-            <span className="asecyber-banner-index" aria-hidden="true">AG / 001</span>
-          </section>
-
-          <section className="asecasino-overview" aria-label="Platform overview">
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon">▦</span><div><small>AVAILABLE NOW</small><strong>04 <span>games</span></strong></div></div>
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon violet">✧</span><div><small>IN DEVELOPMENT</small><strong>00 <span>games</span></strong></div></div>
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon green">⌁</span><div><small>NETWORK</small><strong>Asentum <span>Testnet</span></strong></div></div>
-          </section>
+            <PlayPresalePromo onOpen={onOpenClaims} />
+            <FeaturedCarousel onNavigate={onNavigate} />
           </>
         )}
 
@@ -820,6 +898,14 @@ function AsePlayApp() {
   const [currentBlock, setCurrentBlock] = useState(null);
   const [showInfo, setShowInfo] = useState(false);
   const [activePage, setActivePage] = useState(() => pageFromPath(window.location.pathname));
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('aseplay:theme');
+      return saved === 'light' || saved === 'dark' ? saved : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
   const [showPlayLaunchPopup, setShowPlayLaunchPopup] = useState(() => {
     if (pageFromPath(window.location.pathname) !== 'lobby') return false;
     try { return window.localStorage.getItem(PLAY_LAUNCH_POPUP_KEY) !== 'dismissed'; }
@@ -909,6 +995,17 @@ function AsePlayApp() {
     setRecent((previous) => [{ id: String(round.id), label: formatX(shown), won }, ...previous.filter((entry) => entry.id !== String(round.id))].slice(0, 6));
     refresh();
   }, [playMode, playController.lastRound, targetMultiplier, refresh]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('aseplay:theme', theme);
+      document.documentElement.dataset.asePlayTheme = theme;
+    } catch {
+      // Theme remains available for the current session when storage is restricted.
+    }
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((current) => current === 'dark' ? 'light' : 'dark');
 
   const navigateTo = (page) => {
     const target = PAGE_PATHS[page] || '/';
@@ -1859,6 +1956,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       onMouseMove={handleMouseMove}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      data-theme={theme}
       className={`aseflip-app relative ${neonTheme ? 'aseflip-neon' : ''} ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col ${activePage === 'names' ? 'justify-start' : 'justify-between'} overflow-x-clip selection:bg-indigo-500 selection:text-white`}
     >
       {showPlayLaunchPopup && activePage === 'lobby' && dailyRewardQueue.length === 0 && (
@@ -2114,7 +2212,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
               touchAction: 'none',
               cursor: isDraggingNotification ? 'grabbing' : 'grab',
             }}
-            className={`fixed z-[125] inline-flex select-none items-center gap-2 rounded-full border border-cyan-300/35 bg-[#081426]/95 px-4 py-3 text-xs font-black text-cyan-100 shadow-[0_12px_36px_rgba(0,0,0,0.55),0_0_22px_rgba(34,211,238,0.18)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-cyan-200/70 hover:bg-[#10233c] ${isDraggingNotification ? 'scale-[1.03] shadow-[0_16px_42px_rgba(34,211,238,0.24)]' : ''} ${notificationPosition ? '' : 'bottom-4 right-4'}`}
+            className={`aseplay-notification-float-hidden fixed z-[125] inline-flex select-none items-center gap-2 rounded-full border border-cyan-300/35 bg-[#081426]/95 px-4 py-3 text-xs font-black text-cyan-100 shadow-[0_12px_36px_rgba(0,0,0,0.55),0_0_22px_rgba(34,211,238,0.18)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-cyan-200/70 hover:bg-[#10233c] ${isDraggingNotification ? 'scale-[1.03] shadow-[0_16px_42px_rgba(34,211,238,0.24)]' : ''} ${notificationPosition ? '' : 'bottom-4 right-4'}`}
           >
             <span className="text-base">🔔</span>
             Notifications
@@ -2131,7 +2229,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         style={{ opacity: isHovered ? 1 : 0, background: `radial-gradient(600px circle at ${mousePos.x}px ${mousePos.y}px, rgba(99, 102, 241, 0.08), transparent 80%)` }}
       />
 
-      <header className="asecasino-header relative z-30 border-b border-slate-900/80 bg-[#070914] px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+      <header className="asecasino-header relative z-30 px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => navigateTo('lobby')}
@@ -2144,18 +2242,39 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <span className="block text-[10px] text-indigo-400 font-semibold tracking-widest uppercase mt-1">The Home of Gaming on Asentum</span>
           </span>
         </button>
-        <div className="flex items-center space-x-2 sm:space-x-3">
-          {(activePage !== 'lobby' && activePage !== 'casino') && <button type="button" onClick={() => navigateTo('lobby')} className="rounded-xl border border-slate-700 px-3 py-2 text-[10px] font-extrabold text-slate-200 transition hover:border-cyan-400 hover:text-cyan-200">← Lobby</button>}
-          <div className="bg-[#0e1024] border border-slate-800/80 px-3 sm:px-4 py-2 rounded-xl flex items-center space-x-2 text-xs shadow-inner">
-            <span className="text-slate-400 hidden sm:inline">Balance:</span>
-            <span className="font-extrabold text-cyan-300 font-mono">{formattedWalletBalance} ASE</span>
+        <div className="aseplay-header-actions flex items-center space-x-2 sm:space-x-3">
+          {(activePage !== 'lobby' && activePage !== 'casino') && <button type="button" onClick={() => navigateTo('lobby')} className="aseplay-header-quiet-button">← Lobby</button>}
+          <div className="aseplay-header-balance">
+            <span>Balance</span>
+            <strong>{formattedWalletBalance} ASE</strong>
           </div>
+          <span className="aseplay-network-pill"><i /> Asentum Testnet</span>
+          <button
+            type="button"
+            className="aseplay-header-notifications"
+            onClick={() => setShowRewardInbox((open) => !open)}
+            aria-label="Open notification inbox"
+            aria-expanded={showRewardInbox}
+          >
+            <span aria-hidden="true">♧</span><span>Notifications</span>
+            {rewardNotifications.filter((item) => !item.read).length > 0 && <b>{rewardNotifications.filter((item) => !item.read).length}</b>}
+          </button>
+          <button
+            type="button"
+            className="aseplay-theme-toggle"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            <span aria-hidden="true">{theme === 'dark' ? '☼' : '☾'}</span>
+            <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+          </button>
           {!connected && (
             <button
               type="button"
               onClick={openConnect}
               disabled={vault.connecting}
-              className="px-5 py-2.5 rounded-xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 transition-all shadow-lg shadow-indigo-600/30 text-xs text-white cursor-pointer disabled:opacity-60"
+              className="aseplay-connect-button px-5 py-2.5 rounded-xl font-bold transition-all text-xs cursor-pointer disabled:opacity-60"
             >
               {vault.connecting ? 'Connecting…' : 'Connect Wallet'}
             </button>
@@ -2164,7 +2283,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
               openConnect() does nothing if it is not rendered. Visually hidden until an
               Asentum wallet is connected (then it shows the usual address menu). */}
           <ConnectButton
-            className={connected && !vaultActive ? 'px-5 py-2.5 rounded-xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 transition-all shadow-lg shadow-indigo-600/30 text-xs text-white cursor-pointer' : undefined}
+            className={connected && !vaultActive ? 'aseplay-connect-button px-5 py-2.5 rounded-xl font-bold transition-all text-xs cursor-pointer' : undefined}
             style={connected && !vaultActive ? undefined : { position: 'absolute', width: 1, height: 1, padding: 0, overflow: 'hidden', pointerEvents: 'none', color: 'transparent', fontSize: 0 }}
             bg="transparent"
             border="none"
@@ -2184,7 +2303,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           {!connected && vault.error && <span className="max-w-[220px] text-[10px] text-rose-400">{vault.error}</span>}
         </div>
         {activePage === 'aseflip' && <div className="aseflip-tools flex flex-wrap items-center justify-end gap-2 mt-2 sm:mt-0">
-          <button type="button" onClick={() => setNeonTheme((value) => { const next = !value; window.localStorage.setItem('aseflip:neon', String(next)); return next; })} className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400" title="Switch theme">{neonTheme ? '🌙 Dark' : '✨ Neon'}</button>
+          
           <button type="button" onClick={() => setMuted((value) => { const next = !value; window.localStorage.setItem('aseflip:muted', String(next)); return next; })} className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400" title="Toggle result sounds">{muted ? '🔇 Muted' : '🔊 Sound'}</button>
           <label className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400 cursor-pointer">♫ Add music<input type="file" accept="audio/*" className="hidden" onChange={onMusicFile} /></label>
           {musicUrl && <button type="button" onClick={() => { const audio = musicRef.current; if (!audio) return; if (audio.paused) { audio.volume = musicVolume; audio.play().catch(() => {}); } else audio.pause(); }} className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-cyan-200">{musicPlaying ? 'Pause music' : 'Play music'}</button>}
@@ -2192,7 +2311,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       </header>
 
       {activePage === 'names' ? (
-        <NamesMarketplace client={client} marketplaceContract={namesMarketplaceContract} registryContract={nameRegistryContract} connected={connected} walletAddress={marketplaceWalletAddress} walletDisplayAddress={walletNativeAddress || address} rpcUrl={activeRpcUrl} openConnect={openConnect} />
+        <NamesMarketplace client={client} marketplaceContract={namesMarketplaceContract} registryContract={nameRegistryContract} connected={connected} walletAddress={marketplaceWalletAddress} walletDisplayAddress={walletNativeAddress || address} rpcUrl={activeRpcUrl} openConnect={openConnect} theme={theme} onThemeChange={toggleTheme} />
       ) : activePage === 'wormhole' ? (
         <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 items-stretch justify-center p-2 sm:p-4">
           <Suspense fallback={<div className="flex min-h-[60vh] w-full items-center justify-center rounded-2xl border border-cyan-400/20 bg-[#08131e] text-sm font-bold text-cyan-100">Loading Wormhole City…</div>}>
