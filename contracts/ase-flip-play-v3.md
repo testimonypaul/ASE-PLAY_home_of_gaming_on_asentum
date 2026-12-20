@@ -10,21 +10,24 @@ This is a separate testnet deployment candidate. It does not modify the existing
 | Wager token | `$PLAY` |
 | Token address | `ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp` |
 | Token address (contract-call hex) | `0x2bda01c4e1d6d61652a1646734c9035fdd5d9783` |
-| Minimum wager | 1 PLAY |
-| Maximum wager | 100 PLAY (current test cap) |
-| Multiplier range | 1.01x–50.00x |
+| Minimum wallet holding | 5,000 PLAY before each wager |
+| Minimum wager | 500 PLAY |
+| Maximum wager | 10,000 PLAY |
+| Available multipliers | 1.5x, 2x, 2.5x, 3x, 4.5x, 5x only |
+| Maximum gross payout | 50,000 PLAY |
 | Wager fee | 0 |
 | Referral fee | 0 (no referral fee path) |
 | Configured house edge | 0 (no edge parameter or fee deduction path) |
 | Reward period | 14 days, measured from contract initialization |
-| Volume reward distribution | Manual; no prize-pool transfer is performed by this contract |
+| Volume reward distribution | Top 10 wallets share 1,000,000 PLAY per 14-day period; manual distribution only |
 
 For a multiplier `M` expressed in hundredths, the contract samples uniformly from `[0, M)` and wins when the sample is below `100`. Gross payout is `stake * M / 100`. This gives an expected gross return equal to the stake before token-base-unit rounding. Stakes must be divisible by 100 base units so payout arithmetic is exact at the contract's unit precision.
 
 ## Player flow
 
-1. The player grants the game contract a PLAY allowance once.
-2. Each wager calls `betToken(playId, playerSeed, multiplierHundredths, amount)` and pulls the exact PLAY amount with `transferFrom`.
+1. Before opening a wager, the player's on-chain PLAY wallet balance must be at least 5,000 PLAY. The check happens in the contract before any wager transfer.
+2. The player grants the game contract a PLAY allowance once (up to 10,000 PLAY).
+3. Each wager calls `betToken(playId, playerSeed, multiplierHundredths, amount)` and pulls the exact PLAY amount with `transferFrom`.
 3. The contract reserves the maximum gross payout before accepting the wager.
 4. A permissionless `settle(playId, seed)` call verifies the house's pre-committed SHA-256 seed and settles the outcome. A keeper/house service should submit this call; the player does not need to sign a settlement transaction.
 5. If no valid reveal is submitted before the 10-minute deadline, anyone can call `forceSettle(playId)`. The player receives the full reserved maximum payout. This deliberately penalizes house non-reveal and ensures a pending wager is not indefinitely locked.
@@ -47,7 +50,7 @@ The frontend must read the contract's native ASE balance before calling `emergen
 
 The contract records each wager once it is finally settled (win, loss, or house-non-reveal forced settlement). Refunded or failed transactions do not count because they never create a settled round. It accumulates per-wallet PLAY wager volume in 14-day periods and exposes `leaderboard(period, offset, limit)` plus `getPeriodVolume(period, player)`.
 
-This is only the volume ledger. The 1,000,000 PLAY reward pool and winner payments remain manual/off-chain as requested; there is no automatic reward distribution method.
+The leaderboard is ordered by each wallet's total settled PLAY wagering volume for the active 14-day period. The top 10 wallets share the 1,000,000 PLAY reward pool after the period closes. Reward amounts and transfers remain manual/off-chain as requested; there is no automatic reward distribution method.
 
 ## Test run
 
@@ -65,6 +68,7 @@ The local harness checks the SHA-256 test vector, seed maturity, token allowance
 - Verify on-chain that the supplied PLAY token implements the expected ARC-20 `balanceOf`, `approve`, `allowance`, `transferFrom`, and `transfer` methods and returns `true` on successful token transfers.
 - Verify the source hash of this file after deployment.
 - Deploy and initialize only on testnet first.
-- Fund the PLAY bankroll, set the house wallet, and submit a mature seed queue before enabling wagers.
-- Keep the 100 PLAY test cap until the complete testnet campaign and independent contract review pass.
+- Fund the PLAY bankroll with the planned amount (approximately 2,000,000 PLAY or less), confirm the accounting invariant, set the house wallet, and submit a mature seed queue before enabling wagers.
+- Verify the 5,000 PLAY wallet-holding gate and each allowed multiplier against the deployed source hash.
+- Confirm the 50,000 PLAY gross payout reserve is funded before enabling the 10,000 PLAY / 5x maximum wager.
 - Do not merge this contract into the production app or use mainnet funds based only on local tests.
