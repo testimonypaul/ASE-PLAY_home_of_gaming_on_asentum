@@ -2006,3 +2006,201 @@ a.asecasino-nav-item:focus-visible { outline: 2px solid #65dff4; outline-offset:
 }
 @media (prefers-reduced-motion: reduce) { .ase-game-activity-bar { transition: none !important; } }
 
+
+
+/* ==========================================================================
+   READABILITY PASS — stronger contrast and comfortably sized interface text.
+   This block intentionally comes last so older component rules cannot wash
+   out labels, helper text, and navigation in the light theme.
+   ========================================================================== */
+.aseflip-app[data-theme="light"] {
+  --ase-text: #14283b;
+  --ase-text-soft: #2d465d;
+  --ase-muted: #3d566d;
+  --ase-faint: #4b6379;
+  --ase-bg: #e8edf2;
+  --ase-bg-raised: #e5ebf1;
+  --ase-panel: #e1e8ee;
+  --ase-panel-solid: #e2e9ef;
+  --ase-panel-soft: #dce5ec;
+  --ase-border: rgba(31, 55, 77, .22);
+  --ase-border-strong: rgba(3, 105, 145, .38);
+  background: #e8edf2 !important;
+  color: #14283b !important;
+}
+
+/* Core light-mode copy: no pale slate text, low-opacity labels, or thin copy. */
+.aseflip-app[data-theme="light"] .asecasino-content,
+.aseflip-app[data-theme="light"] .asecasino-sidebar,
+.aseflip-app[data-theme="light"] .asecasino-header {
+  color: #20384e;
+}
+.aseflip-app[data-theme="light"] .asecasino-content p,
+.aseflip-app[data-theme="light"] .asecasino-content li,
+.aseflip-app[data-theme="light"] .asecasino-content label,
+.aseflip-app[data-theme="light"] .asecasino-content small,
+.aseflip-app[data-theme="light"] .asecasino-content dt,
+.aseflip-app[data-theme="light"] .asecasino-content dd,
+.aseflip-app[data-theme="light"] .asecasino-sidebar small,
+.aseflip-app[data-theme="light"] .asecasino-sidebar .asecasino-nav-item,
+.aseflip-app[data-theme="light"] .asecasino-sidebar .asecasino-sidebar-caption,
+.aseflip-app[data-theme="light"] .asecasino-header .aseplay-header-balance span {
+  color: #3b5369 !important;
+  opacity: 1 !important;
+}
+.aseflip-app[data-theme="light"] .asecasino-content .text-slate-300,
+.aseflip-app[data-theme="light"] .asecasino-content .text-slate-400,
+.aseflip-app[data-theme="light"] .asecasino-content .text-slate-500,
+.aseflip-app[data-theme="light"] .asecasino-content .text-gray-300,
+.aseflip-app[data-theme="light"] .asecasino-content .text-gray-400,
+.aseflip-app[data-theme="light"] .asecasino-content .text-gray-500,
+.aseflip-app[data-theme="light"] .asecasino-content .text-zinc-400,
+.aseflip-app[data-theme="light"] .asecasino-content .text-zinc-500 {
+  color: #435b70 !important;
+}
+.aseflip-app[data-theme="light"] .asecasino-page-heading h2,
+.aseflip-app[data-theme="light"] .asecasino-section-heading h3,
+.aseflip-app[data-theme="light"] .asecasino-game-title-row h4,
+.aseflip-app[data-theme="light"] .asecasino-player-strip h3,
+.aseflip-app[data-theme="light"] .asecasino-player-stat strong {
+  color: #142b40 !important;
+}
+.aseflip-app[data-theme="light"] .asecasino-page-heading p,
+.aseflip-app[data-theme="light"] .asecasino-game-info > p,
+.aseflip-app[data-theme="light"] .asecasino-player-strip p,
+.aseflip-app[data-theme="light"] .asecasino-section-heading > span,
+.aseflip-app[data-theme="light"] .asecasino-game-title-row small,
+.aseflip-app[data-theme="light"] .asecasino-tags span,
+.aseflip-app[data-theme="light"] .asecasino-player-stat small {
+  color: #3d566d !important;
+}
+.aseflip-app[data-theme="light"] .asecasino-sidebar {
+  background: linear-gradient(180deg, #e1e8ee 0%, #d9e3eb 100%) !important;
+  border-color: rgba(31, 55, 77, .22) !important;
+}
+.aseflip-app[data-theme="light"] .asecasino-sidebar-caption,
+.aseflip-app[data-theme="light"] .asecasino-sidebar-foot small { color: #536a7f !important; }
+.aseflip-app[data-theme="light"] .asecasino-nav-item { color: #314b62 !important; }
+.aseflip-app[data-theme="light"] .asecasino-nav-item > span:first-child { color: #45647d !important; }
+.aseflip-app[data-theme="light"] .asecasino-nav-item.is-active { color: #064e70 !important; }
+.aseflip-app[data-theme="light"] .asecasino-search {
+  background: #dce5ec !important;
+  border-color: rgba(31, 55, 77, .22) !important;
+  color: #405970 !important;
+}
+.aseflip-app[data-theme="light"] .asecasino-search input { color: #142b40 !important; }
+.aseflip-app[data-theme="light"] .asecasino-search input::placeholder { color: #536b80 !important; opacity: 1 !important; }
+.aseflip-app[data-theme="light"] .asecasino-game-card {
+  background: linear-gradient(180deg, #e4ebf1, #dce5ec) !important;
+  border-color: rgba(31, 55, 77, .2) !important;
+}
+.aseflip-app[data-theme="light"] .asecasino-tags span {
+  background: rgba(199, 213, 225, .52) !important;
+  border-color: rgba(31, 55, 77, .2) !important;
+}
+.aseflip-app[data-theme="light"] .asecasino-overview-item,
+.aseflip-app[data-theme="light"] .asecasino-player-strip {
+  background: linear-gradient(120deg, #e2e9ef, #dbe4ec) !important;
+  border-color: rgba(31, 55, 77, .2) !important;
+}
+
+/* Global readable type scale. Small metadata remains compact, never tiny. */
+.aseflip-app .asecasino-nav-item { font-size: 12px !important; line-height: 1.35 !important; }
+.aseflip-app .asecasino-sidebar-caption { font-size: 10px !important; letter-spacing: .12em; }
+.aseflip-app .asecasino-page-heading p { font-size: 13px !important; line-height: 1.55 !important; }
+.aseflip-app .asecasino-section-heading > span { font-size: 11px !important; }
+.aseflip-app .asecasino-game-info > p { font-size: 12px !important; line-height: 1.5 !important; min-height: 54px; }
+.aseflip-app .asecasino-game-title-row small,
+.aseflip-app .asecasino-player-stat small,
+.aseflip-app .asecasino-overview-item small { font-size: 11px !important; line-height: 1.35 !important; }
+.aseflip-app .asecasino-tags span { font-size: 10px !important; }
+.aseflip-app .asecasino-search input { font-size: 13px !important; }
+.aseflip-app .asecasino-lobby-note { font-size: 12px !important; line-height: 1.5 !important; }
+.aseflip-app .asecasino-pending-banner p { font-size: 12px !important; line-height: 1.5 !important; }
+.aseflip-app .aseplay-header-balance span { font-size: 11px !important; }
+.aseflip-app .aseplay-header-balance strong { font-size: 14px !important; }
+.aseflip-app .aseplay-header-notifications,
+.aseflip-app .aseplay-theme-toggle,
+.aseflip-app .aseplay-header-quiet-button,
+.aseflip-app .aseplay-connect-button { font-size: 11px !important; }
+.aseflip-app .play-presale-promo-copy p { font-size: 13px !important; line-height: 1.55 !important; }
+.aseflip-app .play-presale-promo-meta,
+.aseflip-app .play-presale-promo-count-label,
+.aseflip-app .play-presale-live-price-source,
+.aseflip-app .play-presale-promo-side > small { font-size: 11px !important; }
+.aseflip-app .ase-feature-carousel-copy p { font-size: 13px !important; line-height: 1.55 !important; }
+.aseflip-app .ase-feature-carousel-actions > button { font-size: 10px !important; }
+.aseflip-app .ase-feature-carousel-status { font-size: 10px !important; }
+
+/* Token pages: larger labels and clearer secondary information. */
+.aseflip-app .play-presale-page p,
+.aseflip-app .play-v2-page p { font-size: 13px; line-height: 1.55; }
+.aseflip-app .play-presale-page small,
+.aseflip-app .play-v2-page small,
+.aseflip-app .play-presale-page label,
+.aseflip-app .play-v2-page label { font-size: 11px; }
+.aseflip-app .play-presale-page input,
+.aseflip-app .play-v2-page input { font-size: 14px; }
+.aseflip-app[data-theme="light"] .play-presale-page p,
+.aseflip-app[data-theme="light"] .play-v2-page p,
+.aseflip-app[data-theme="light"] .play-presale-page label,
+.aseflip-app[data-theme="light"] .play-v2-page label,
+.aseflip-app[data-theme="light"] .play-presale-page small,
+.aseflip-app[data-theme="light"] .play-v2-page small,
+.aseflip-app[data-theme="light"] .play-v2-stat-strip small,
+.aseflip-app[data-theme="light"] .play-v2-section-kicker,
+.aseflip-app[data-theme="light"] .play-v2-sale-facts > div > span,
+.aseflip-app[data-theme="light"] .play-v2-claim-copy small { color: #3d566d !important; opacity: 1 !important; }
+.aseflip-app[data-theme="light"] .play-v2-page :is(.text-slate-300, .text-slate-400, .text-slate-500, .text-gray-400, .text-gray-500) {
+  color: #405970 !important;
+}
+
+/* ASE Flip text in light panels: increase size and keep muted text readable. */
+.aseflip-app .aseflip-control-card p,
+.aseflip-app .aseflip-result-card p { font-size: 12px !important; line-height: 1.5 !important; }
+.aseflip-app .aseflip-control-card label,
+.aseflip-app .aseflip-result-card label,
+.aseflip-app .aseflip-control-card small,
+.aseflip-app .aseflip-result-card small { font-size: 11px !important; }
+.aseflip-app[data-theme="light"] .aseflip-control-card,
+.aseflip-app[data-theme="light"] .aseflip-result-card { color: #193147 !important; }
+.aseflip-app[data-theme="light"] .aseflip-control-card :is(.text-slate-300, .text-slate-400, .text-slate-500),
+.aseflip-app[data-theme="light"] .aseflip-result-card :is(.text-slate-300, .text-slate-400, .text-slate-500) {
+  color: #405970 !important;
+}
+
+/* Telemetry HUD: keep the cinematic dark panel, but make every readout legible. */
+.ase-game-activity-kicker { font-size: 10px !important; letter-spacing: .14em !important; }
+.ase-game-activity-hud h3 { font-size: clamp(21px, 2.2vw, 26px) !important; }
+.ase-game-activity-header p { font-size: 13px !important; color: #bdd0dc !important; line-height: 1.55 !important; }
+.ase-game-activity-feed { font-size: 10px !important; }
+.ase-game-activity-total > span,
+.ase-game-activity-leader > span { font-size: 10px !important; color: #a9c1cf !important; }
+.ase-game-activity-total > strong { font-size: 25px !important; }
+.ase-game-activity-leader > strong { font-size: 17px !important; }
+.ase-game-activity-leader > small { font-size: 11px !important; color: #b2c5d0 !important; }
+.ase-game-activity-chart-head { font-size: 10px !important; color: #a8c0ce !important; }
+.ase-game-activity-game strong { font-size: 13px !important; color: #e7f6fb !important; }
+.ase-game-activity-game small { font-size: 10px !important; color: #afc5d1 !important; }
+.ase-game-activity-rank { font-size: 11px !important; }
+.ase-game-activity-count { font-size: 13px !important; color: #e0f2f8 !important; }
+.ase-game-activity-footer { font-size: 10px !important; color: #a7bfcc !important; }
+.ase-game-activity-note { font-size: 11px !important; color: #bdcdd6 !important; }
+.ase-game-activity-track { height: 11px !important; }
+
+/* Preserve readable sizes on narrow screens too. */
+@media (max-width: 760px) {
+  .aseflip-app .asecasino-nav-item { font-size: 11px !important; }
+  .aseflip-app .asecasino-game-info > p { font-size: 11px !important; min-height: 52px; }
+  .aseflip-app .asecasino-game-title-row small,
+  .aseflip-app .asecasino-player-stat small { font-size: 10px !important; }
+  .aseflip-app .ase-feature-carousel-copy p { font-size: 12px !important; }
+  .aseflip-app .ase-feature-carousel-actions > button { font-size: 10px !important; }
+  .aseflip-app .aseplay-header-notifications,
+  .aseflip-app .aseplay-theme-toggle,
+  .aseflip-app .aseplay-header-quiet-button,
+  .aseflip-app .aseplay-connect-button { font-size: 10px !important; }
+}
+@media (max-width: 460px) {
+  .aseflip-app .asecasino-game-info > p { font-size: 12px !important; min-height: auto; }
+}
