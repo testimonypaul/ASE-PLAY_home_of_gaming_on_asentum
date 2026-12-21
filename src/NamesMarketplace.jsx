@@ -531,7 +531,7 @@ function normalizeAddress(value) {
   return String(raw.toLowerCase().startsWith('ase1') ? (ase1ToHex(raw) || raw) : raw).toLowerCase();
 }
 
-export default function NamesMarketplace({ client, marketplaceContract, registryContract, connected, walletAddress, walletDisplayAddress, rpcUrl, openConnect }) {
+export default function NamesMarketplace({ client, marketplaceContract, registryContract, connected, walletAddress, walletDisplayAddress, rpcUrl, openConnect, theme: platformTheme = 'dark', onThemeChange = () => {} }) {
   const clientRef = useRef(client);
   clientRef.current = client;
   const registryContractRef = useRef(registryContract);
@@ -543,18 +543,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
   const marketplaceFeedBusyRef = useRef(false);
   const marketplaceHistoryRef = useRef(null);
   const [tab, setTab] = useState('explore');
-  const [theme, setTheme] = useState(() => {
-    try {
-      const saved = window.localStorage.getItem('aseplay-names-theme');
-      return saved === 'light' || saved === 'dark' ? saved : 'dark';
-    } catch {
-      return 'dark';
-    }
-  });
-
-  useEffect(() => {
-    try { window.localStorage.setItem('aseplay-names-theme', theme); } catch { /* Storage may be unavailable. */ }
-  }, [theme]);
+  const theme = platformTheme;
   const [search, setSearch] = useState('');
   const [listings, setListings] = useState([]);
   const [myOffers, setMyOffers] = useState([]);
@@ -1112,7 +1101,7 @@ export default function NamesMarketplace({ client, marketplaceContract, registry
           </div>
 
           <div className="nm-header-tools">
-            <button type="button" className="nm-theme-toggle" onClick={() => setTheme((value) => value === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+            <button type="button" className="nm-theme-toggle" onClick={onThemeChange} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
               <span className="nm-theme-icon" aria-hidden="true">{theme === 'dark' ? '☼' : '☾'}</span>
               <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
             </button>
