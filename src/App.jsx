@@ -548,7 +548,7 @@ function GameActivityHud() {
         </div>
       </div>
 
-      <div className="ase-game-activity-chart" role="img" aria-label={`Game launch ranking. ${values.map((game) => `${game.name}: ${game.launches} launches`).join('; ')}`}>
+      <div className="ase-game-activity-chart" role="img" aria-label={`Game launch ranking. ${orderedValues.map((game) => `${game.name}: ${game.launches} launches`).join('; ')}`}>
         <div className="ase-game-activity-chart-head">
           <span>GAME / CLASS</span><span>LAUNCH SIGNAL</span><span>30D TOTAL</span>
         </div>
@@ -1166,7 +1166,8 @@ function AsePlayApp() {
 
   useEffect(() => {
     // Count a direct deep-link visit once when the app first mounts on a game route.
-    if (GAME_ACTIVITY_IDS.includes(activePage)) recordGameLaunch(activePage);
+    const initialPage = pageFromPath(window.location.pathname);
+    if (GAME_ACTIVITY_IDS.includes(initialPage)) recordGameLaunch(initialPage);
   }, []);
 
   useEffect(() => {
