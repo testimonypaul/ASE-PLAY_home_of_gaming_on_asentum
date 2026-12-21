@@ -14,12 +14,19 @@ function json(data, status = 200) {
 export async function onRequestGet({ env }) {
   if (!env.DB) return json({ error: 'Game analytics database is not configured. Bind a Cloudflare D1 database as DB.' }, 503);
   try {
-    const result = await env.DB.prepare(
-      "SELECT game_id AS id, COUNT(*) AS launches, COUNT(DISTINCT session_id) AS sessions " +
-      "FROM aseplay_game_launch_events " +
-      "WHERE datetime(occurred_at) >= datetime('now', '-30 days') " +
-      "GROUP BY game_id"
-    ).all();
+    const [result, sessionResult] = await Promise.all([
+      env.DB.prepare(
+        "SELECT game_id AS id, COUNT(*) AS launches, COUNT(DISTINCT session_id) AS sessions " +
+        "FROM aseplay_game_launch_events " +
+        "WHERE datetime(occurred_at) >= datetime('now', '-30 days') " +
+        "GROUP BY game_id"
+      ).all(),
+      env.DB.prepare(
+        "SELECT COUNT(DISTINCT session_id) AS sessions " +
+        "FROM aseplay_game_launch_events " +
+        "WHERE datetime(occurred_at) >= datetime('now', '-30 days')"
+      ).first(),
+    ]);
     const byGame = new Map((result.results || []).map((row) => [row.id, row]));
     const games = GAME_IDS.map((id) => {
       const row = byGame.get(id) || {};
@@ -30,7 +37,7 @@ export async function onRequestGet({ env }) {
       updatedAt: new Date().toISOString(),
       totals: {
         launches: games.reduce((sum, row) => sum + row.launches, 0),
-        sessions: games.reduce((sum, row) => sum + row.sessions, 0),
+        sessions: Number(sessionResult?.sessions || 0),
       },
       games,
     });
