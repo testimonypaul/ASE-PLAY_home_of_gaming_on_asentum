@@ -491,7 +491,7 @@ function GameActivityHud() {
             launches: Math.max(0, Number(row.launches) || 0),
             sessions: Math.max(0, Number(row.sessions) || 0),
           }));
-        if (!cancelled) setFeed({ source: 'network', status: 'live', games: normalized, updatedAt: payload.updatedAt || '' });
+        if (!cancelled) setFeed({ source: 'network', status: 'live', games: normalized, totals: payload.totals || {}, updatedAt: payload.updatedAt || '' });
       } catch {
         if (!cancelled) setFeed({ source: 'device', status: 'offline', games: [] });
       }
@@ -512,8 +512,9 @@ function GameActivityHud() {
     : catalogue.map((game) => ({ ...game, launches: localCounts[game.id] || 0, sessions: 0 }));
   const maxLaunches = Math.max(1, ...values.map((game) => game.launches));
   const totalLaunches = values.reduce((sum, game) => sum + game.launches, 0);
-  const totalSessions = feed.source === 'network' ? values.reduce((sum, game) => sum + game.sessions, 0) : 0;
-  const topGame = [...values].sort((a, b) => b.launches - a.launches)[0];
+  const totalSessions = feed.source === 'network' ? Math.max(0, Number(feed.totals?.sessions) || 0) : 0;
+  const orderedValues = [...values].sort((a, b) => b.launches - a.launches);
+  const topGame = orderedValues[0];
   const hasData = totalLaunches > 0;
 
   return (
@@ -551,7 +552,7 @@ function GameActivityHud() {
         <div className="ase-game-activity-chart-head">
           <span>GAME / CLASS</span><span>LAUNCH SIGNAL</span><span>30D TOTAL</span>
         </div>
-        {values.map((game, index) => (
+        {orderedValues.map((game, index) => (
           <div className={`ase-game-activity-row ${hasData && game.id === topGame.id && game.launches > 0 ? 'is-leading' : ''}`} key={game.id}>
             <div className="ase-game-activity-game">
               <span className="ase-game-activity-rank">{String(index + 1).padStart(2, '0')}</span>
@@ -1162,6 +1163,11 @@ function AsePlayApp() {
     setRecent((previous) => [{ id: String(round.id), label: formatX(shown), won }, ...previous.filter((entry) => entry.id !== String(round.id))].slice(0, 6));
     refresh();
   }, [playMode, playController.lastRound, targetMultiplier, refresh]);
+
+  useEffect(() => {
+    // Count a direct deep-link visit once when the app first mounts on a game route.
+    if (GAME_ACTIVITY_IDS.includes(activePage)) recordGameLaunch(activePage);
+  }, []);
 
   useEffect(() => {
     try {
