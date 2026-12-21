@@ -2204,3 +2204,16 @@ a.asecasino-nav-item:focus-visible { outline: 2px solid #65dff4; outline-offset:
 @media (max-width: 460px) {
   .aseflip-app .asecasino-game-info > p { font-size: 12px !important; min-height: auto; }
 }
+
+
+/* Keep text over cinematic artwork / HUD backgrounds intentionally light. */
+.aseflip-app[data-theme="light"] .ase-feature-carousel p { color: #f1faff !important; }
+.aseflip-app[data-theme="light"] .ase-game-activity-hud p { color: #c5d7e0 !important; }
+.aseflip-app[data-theme="light"] .ase-game-activity-hud small { color: #b7cbd6 !important; }
+.aseflip-app[data-theme="light"] .ase-game-activity-hud .ase-game-activity-total > span,
+.aseflip-app[data-theme="light"] .ase-game-activity-hud .ase-game-activity-leader > span { color: #b7cbd6 !important; }
+.aseflip-app[data-theme="light"] .ase-game-activity-hud .ase-game-activity-game strong { color: #e7f6fb !important; }
+.aseflip-app[data-theme="light"] .ase-game-activity-hud .ase-game-activity-count { color: #e0f2f8 !important; }
+.aseflip-app[data-theme="light"] .ase-game-activity-hud .ase-game-activity-footer,
+.aseflip-app[data-theme="light"] .ase-game-activity-hud .ase-game-activity-note { color: #b7cbd6 !important; }
+.aseflip-app[data-theme="light"] .aseplay-connect-button { color: #ffffff !important; }
