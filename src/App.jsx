@@ -261,6 +261,7 @@ function pageFromPath(pathname) {
   if (path === '/Games' || path === '/casino') return 'casino';
   if (path === '/Games/aseflip' || path === '/group/aseflip' || path === '/game/aseflip' || path === '/casino/group/aseflip') return 'aseflip';
   if (path === '/Games/wormhole-city' || path === '/game/wormhole-city' || path === '/casino/game/wormhole-city') return 'wormhole';
+  if (path === '/Games/poly-militia' || path === '/game/poly-militia') return 'polymilitia';
   if (path === '/game/minebet' || path === '/casino/game/minebet') return 'minebet';
   if (path === '/play-presale' || path === '/presale') return 'presale';
   if (path === '/names' || path === '/marketplace/names') return 'names';
@@ -272,6 +273,7 @@ const PAGE_PATHS = {
   casino: '/Games',
   aseflip: '/Games/aseflip',
   wormhole: '/Games/wormhole-city',
+  polymilitia: '/Games/poly-militia',
   minebet: '/game/minebet',
   names: '/names',
   presale: '/play-presale',
@@ -294,6 +296,63 @@ function SupportLinks({ compact = false }) {
         <span>X</span>
       </a>
     </div>
+  );
+}
+
+function PolyMilitiaHost({ onExit }) {
+  const frameRef = useRef(null);
+  const [frameLoaded, setFrameLoaded] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState('');
+
+  useEffect(() => {
+    const syncFullscreen = () => setFullscreen(document.fullscreenElement === frameRef.current);
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
+  const enterFullscreen = async () => {
+    setFullscreenError('');
+    try {
+      const frame = frameRef.current;
+      if (!frame?.requestFullscreen) throw new Error('Fullscreen is not supported by this browser.');
+      await frame.requestFullscreen();
+    } catch (error) {
+      setFullscreenError(error?.message || 'Could not enter fullscreen. Check your browser permissions.');
+    }
+  };
+
+  return (
+    <main className="poly-militia-host">
+      <div className="poly-militia-toolbar">
+        <div className="poly-militia-heading">
+          <span className="poly-militia-kicker">ASE-PLAY ORIGINAL / 03</span>
+          <strong><span>POLY</span> MILITIA</strong>
+          <small>Low-poly jetpack deathmatch · Solo vs bots</small>
+        </div>
+        <div className="poly-militia-actions">
+          <button type="button" className="poly-militia-back" onClick={onExit}>← Back to Lobby</button>
+          <button type="button" className="poly-militia-fullscreen" onClick={enterFullscreen} aria-label="Enter Poly Militia fullscreen">
+            <span aria-hidden="true">⛶</span> {fullscreen ? 'Fullscreen active' : 'Play Fullscreen'}
+          </button>
+        </div>
+      </div>
+      {fullscreenError && <p className="poly-militia-error" role="status">{fullscreenError}</p>}
+      <div className="poly-militia-frame-shell">
+        {!frameLoaded && <div className="poly-militia-loading"><span className="poly-militia-loading-mark">PM</span><strong>INITIALIZING POLY MILITIA</strong><small>Loading the original game build…</small></div>}
+        <iframe
+          ref={frameRef}
+          className="poly-militia-frame"
+          src="/games/poly-militia/index.html"
+          title="Poly Militia — Low-Poly Jetpack Deathmatch"
+          allow="fullscreen; pointer-lock; autoplay; gamepad"
+          allowFullScreen
+          loading="eager"
+          onLoad={() => setFrameLoaded(true)}
+        />
+      </div>
+      <p className="poly-militia-footnote">Use the in-game controls for keyboard, mouse and touch. Press Esc to leave fullscreen.</p>
+    </main>
   );
 }
 
@@ -506,6 +565,16 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
       tags: ['Cartoon Town', 'Testnet'],
     },
     {
+      id: 'polymilitia',
+      title: 'Poly Militia',
+      preview: null,
+      status: 'LIVE',
+      type: 'ASE-PLAY ORIGINAL',
+      description: 'A fast low-poly jetpack deathmatch. Choose your arena, bot count, difficulty and kill limit.',
+      action: 'Deploy now',
+      tags: ['Solo vs Bots', '7 Worlds'],
+    },
+    {
       id: 'minebet',
       title: 'Mine$Bet',
       preview: '/Mineebet.png',
@@ -529,7 +598,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
   ];
   const query = search.trim().toLowerCase();
   const filteredGames = games.filter((game) => {
-    const isOriginal = game.id === 'aseflip' || game.id === 'wormhole';
+    const isOriginal = game.id === 'aseflip' || game.id === 'wormhole' || game.id === 'polymilitia';
     const matchesCategory = gameCategory === 'all'
       || (gameCategory === 'originals' && isOriginal)
       || (gameCategory === 'more' && !isOriginal);
@@ -601,6 +670,9 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           </button>
           <button type="button" title="Wormhole City" className={`asecasino-nav-item ${page === 'wormhole' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'wormhole', 'Wormhole City')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="asecasino-nav-dot" />
+          </button>
+          <button type="button" title="Poly Militia" className={`asecasino-nav-item ${page === 'polymilitia' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'polymilitia', 'Poly Militia')}>
+            <span className="asecasino-nav-emoji" aria-hidden="true">✦</span><span>Poly Militia</span><span className="asecasino-nav-dot" />
           </button>
           <button type="button" title="Mine$Bet" className={`asecasino-nav-item ${page === 'minebet' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'minebet', 'Mine$Bet')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">⛏️</span><span>Mine$Bet</span>
@@ -695,16 +767,23 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           </div>
           <div className="asecasino-game-grid">
             {filteredGames.map((game) => (
-              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : game.id === 'minebet' ? 'minebet-card' : game.id === 'chickenroad' ? 'chickenroad-card' : 'flip-card'}`} onClick={() => { game.externalPath ? window.location.assign(game.externalPath) : onNavigate(game.id); }}>
-                <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : game.id === 'minebet' ? 'minebet-art' : game.id === 'chickenroad' ? 'chickenroad-art' : 'flip-art'}`}>
-                  <img
-                    className="asecasino-game-preview"
-                    src={game.preview}
-                    alt={`${game.title} gameplay preview`}
-                    loading={game.id === 'chickenroad' ? 'eager' : 'lazy'}
-                    fetchPriority={game.id === 'chickenroad' ? 'high' : 'auto'}
-                    decoding="async"
-                  />
+              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : game.id === 'polymilitia' ? 'poly-militia-card' : game.id === 'minebet' ? 'minebet-card' : game.id === 'chickenroad' ? 'chickenroad-card' : 'flip-card'}`} onClick={() => { game.externalPath ? window.location.assign(game.externalPath) : onNavigate(game.id); }}>
+                <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : game.id === 'polymilitia' ? 'poly-militia-card-art' : game.id === 'minebet' ? 'minebet-art' : game.id === 'chickenroad' ? 'chickenroad-art' : 'flip-art'}`}>
+                  {game.id === 'polymilitia' ? (
+                    <div className="poly-militia-card-logo" aria-label="Poly Militia artwork">
+                      <span>POLY</span><strong>MILITIA</strong><small>JETPACK DEATHMATCH</small>
+                      <i aria-hidden="true">✦</i>
+                    </div>
+                  ) : (
+                    <img
+                      className="asecasino-game-preview"
+                      src={game.preview}
+                      alt={`${game.title} gameplay preview`}
+                      loading={game.id === 'chickenroad' ? 'eager' : 'lazy'}
+                      fetchPriority={game.id === 'chickenroad' ? 'high' : 'auto'}
+                      decoding="async"
+                    />
+                  )}
                   <span className={`asecasino-status-badge ${game.status === 'LIVE' || game.status === 'MULTIPLAYER' ? 'badge-live' : game.status === 'PARTNER' ? 'badge-partner' : 'badge-soon'}`}>{game.status}</span>
                 </div>
                 <div className="asecasino-game-info">
@@ -2143,6 +2222,8 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <WormholeCity onExit={() => navigateTo('lobby')} contract={wormholeContract} contractAddress={WORMHOLE_CONTRACT_ADDRESS} walletConnected={connected} walletAddress={address} walletNativeAddress={walletNativeAddress} openConnect={openConnect} waitForReceipt={waitForWormholeReceipt} refreshBalance={refresh} />
           </Suspense>
         </main>
+      ) : activePage === 'polymilitia' ? (
+        <PolyMilitiaHost onExit={() => navigateTo('lobby')} />
       ) : activePage === 'minebet' ? (
         <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 flex-col p-2 sm:p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/20 bg-[#0b1020] px-4 py-3 text-xs text-slate-300">
