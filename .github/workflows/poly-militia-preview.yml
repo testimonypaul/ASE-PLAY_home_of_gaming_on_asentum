@@ -14,6 +14,7 @@ on:
       - ".github/workflows/poly-militia-preview.yml"
   workflow_dispatch:
 
+# Keep this preview build on the complete Poly Militia integration head.
 permissions:
   contents: read
 
