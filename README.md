@@ -56,6 +56,20 @@ See [keeper/README.md](keeper/README.md). The keeper is optional, requires a ded
 
 See [realtime/README.md](realtime/README.md). This Worker synchronizes visual gameplay state only. It does not authorize payments, settle matches, or determine prizes/refunds.
 
+
+### ASE-PLAY Game Activity Matrix
+
+The lobby includes an anonymous 30-day game-launch ranking. It tracks launches for ASE Flip, Wormhole City, Mine$Bet and ASE Chicken Road. It does not send wallet addresses or stake amounts.
+
+For platform-wide reporting on Cloudflare Pages:
+
+1. Create or select a Cloudflare D1 database for ASE-PLAY.
+2. Apply `migrations/aseplay_game_analytics.sql` to that database.
+3. In the ASE-PLAY Pages project, add a D1 database binding named `DB` for the preview environment (and production only when separately approved).
+4. Deploy the preview branch. The function is available at `/api/game-analytics`.
+
+Without the D1 binding, the HUD clearly falls back to launch counts stored in the current browser and labels them as device data. The shared ranking counts anonymous game launches and browser-tab sessions over 30 days; it is not a count of completed rounds or monetary ASE wager volume. Those require game-specific on-chain event indexing and should be added as separate metrics rather than inferred from launches.
+
 ### Legacy resolver
 
 The `backend/` directory contains an earlier ASEBET V2 resolver implementation. See [DEPLOYMENT_STEPS.md](DEPLOYMENT_STEPS.md) for the archive notice. Do not deploy the old resolver as part of the current ASE Flip frontend without a separate architecture and security review.
