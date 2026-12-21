@@ -19,6 +19,9 @@ const PLAY_FLIP_V3_RELAYER_READY = String(import.meta.env.VITE_PLAY_FLIP_V3_RELA
 const NAMES_MARKETPLACE_CONTRACT_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || 'ase10d2gjp9kyme40ynfsesm9xwpntnjs42m3zzfuk').trim(); // testnet Names Marketplace deployment
 const NAME_REGISTRY_CONTRACT_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
 const DAILY_REWARD_WINS_URL = String(import.meta.env.VITE_DAILY_REWARD_API_URL || '').trim();
+const GAME_ANALYTICS_URL = String(import.meta.env.VITE_GAME_ANALYTICS_URL || '/api/game-analytics').trim();
+const GAME_ACTIVITY_STORAGE_KEY = 'aseplay:game-launches:v1';
+const GAME_ACTIVITY_IDS = ['aseflip', 'wormhole', 'minebet', 'chickenroad'];
 const EXPLORER_BASE = 'https://explorer.asentum.com';
 const ASENTUM_RPC_URL = String(import.meta.env.VITE_ASENTUM_RPC_URL || 'https://testnet.asentum.com').trim().replace(/\/+$/, '');
 const WEI_PER_ASE = 10n ** 18n;
@@ -57,6 +60,42 @@ function randomHex(bytes) {
   const values = new Uint8Array(bytes);
   window.crypto.getRandomValues(values);
   return Array.from(values, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function loadLocalGameLaunches() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(GAME_ACTIVITY_STORAGE_KEY) || '{}');
+    return Object.fromEntries(GAME_ACTIVITY_IDS.map((id) => [id, Math.max(0, Number(raw?.[id]) || 0)]));
+  } catch {
+    return Object.fromEntries(GAME_ACTIVITY_IDS.map((id) => [id, 0]));
+  }
+}
+
+// Records an anonymous game launch, never a wallet address or wager amount.
+function recordGameLaunch(gameId) {
+  if (!GAME_ACTIVITY_IDS.includes(gameId)) return;
+  const counts = loadLocalGameLaunches();
+  counts[gameId] = (counts[gameId] || 0) + 1;
+  try { window.localStorage.setItem(GAME_ACTIVITY_STORAGE_KEY, JSON.stringify(counts)); } catch { /* local fallback only */ }
+
+  if (!GAME_ANALYTICS_URL) return;
+  try {
+    let sessionId = window.sessionStorage.getItem('aseplay:game-session:v1');
+    if (!sessionId) {
+      sessionId = randomHex(16);
+      window.sessionStorage.setItem('aseplay:game-session:v1', sessionId);
+    }
+    const payload = { action: 'launch', gameId, eventId: randomHex(16), sessionId };
+    fetch(GAME_ANALYTICS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+      credentials: 'same-origin',
+    }).catch(() => { /* HUD falls back to device-only data if the feed is unavailable */ });
+  } catch {
+    // Analytics must never block navigation or affect game entry.
+  }
 }
 
 function loadPending() {
@@ -403,7 +442,7 @@ function FeaturedCarousel({ onNavigate, onOpenCollections }) {
         <h3>{activeSlide.title}</h3>
         <p>{activeSlide.description}</p>
         <div className="ase-feature-carousel-actions">
-          <button type="button" onClick={() => activeSlide.page ? onNavigate(activeSlide.page) : onOpenCollections?.()}>{activeSlide.action} <span aria-hidden="true">↗</span></button>
+          <button type="button" onClick={() => { if (activeSlide.page) recordGameLaunch(activeSlide.page); activeSlide.page ? onNavigate(activeSlide.page) : onOpenCollections?.(); }}>{activeSlide.action} <span aria-hidden="true">↗</span></button>
           <span className="ase-feature-carousel-status">{activeSlide.status}</span>
         </div>
       </div>
@@ -424,6 +463,120 @@ function FeaturedCarousel({ onNavigate, onOpenCollections }) {
         <button type="button" className="ase-feature-carousel-arrow" onClick={() => move(-1)} aria-label="Previous featured slide">‹</button>
         <button type="button" className="ase-feature-carousel-arrow" onClick={() => move(1)} aria-label="Next featured slide">›</button>
       </div>
+    </section>
+  );
+}
+
+
+function GameActivityHud() {
+  const [localCounts] = useState(() => loadLocalGameLaunches());
+  const [feed, setFeed] = useState({ source: 'device', status: 'connecting', games: [] });
+
+  useEffect(() => {
+    if (!GAME_ANALYTICS_URL) {
+      setFeed({ source: 'device', status: 'local', games: [] });
+      return undefined;
+    }
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const response = await fetch(GAME_ANALYTICS_URL, { method: 'GET', cache: 'no-store', credentials: 'same-origin' });
+        if (!response.ok) throw new Error(`Analytics feed returned ${response.status}`);
+        const payload = await response.json();
+        if (!Array.isArray(payload?.games)) throw new Error('Analytics feed shape is invalid');
+        const normalized = payload.games
+          .filter((row) => GAME_ACTIVITY_IDS.includes(String(row?.id)))
+          .map((row) => ({
+            id: String(row.id),
+            launches: Math.max(0, Number(row.launches) || 0),
+            sessions: Math.max(0, Number(row.sessions) || 0),
+          }));
+        if (!cancelled) setFeed({ source: 'network', status: 'live', games: normalized, updatedAt: payload.updatedAt || '' });
+      } catch {
+        if (!cancelled) setFeed({ source: 'device', status: 'offline', games: [] });
+      }
+    };
+    load();
+    const timer = window.setInterval(load, 60000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, []);
+
+  const catalogue = [
+    { id: 'aseflip', name: 'ASE Flip', code: 'ORIGINAL / 01' },
+    { id: 'wormhole', name: 'Wormhole City', code: 'ORIGINAL / 02' },
+    { id: 'minebet', name: 'Mine$Bet', code: 'PARTNER / 03' },
+    { id: 'chickenroad', name: 'ASE Chicken Road', code: 'PARTNER / 04' },
+  ];
+  const values = feed.source === 'network'
+    ? catalogue.map((game) => ({ ...game, launches: feed.games.find((row) => row.id === game.id)?.launches || 0, sessions: feed.games.find((row) => row.id === game.id)?.sessions || 0 }))
+    : catalogue.map((game) => ({ ...game, launches: localCounts[game.id] || 0, sessions: 0 }));
+  const maxLaunches = Math.max(1, ...values.map((game) => game.launches));
+  const totalLaunches = values.reduce((sum, game) => sum + game.launches, 0);
+  const totalSessions = feed.source === 'network' ? values.reduce((sum, game) => sum + game.sessions, 0) : 0;
+  const topGame = [...values].sort((a, b) => b.launches - a.launches)[0];
+  const hasData = totalLaunches > 0;
+
+  return (
+    <section className="ase-game-activity-hud" aria-labelledby="ase-game-activity-title">
+      <div className="ase-game-activity-scan" aria-hidden="true" />
+      <header className="ase-game-activity-header">
+        <div>
+          <div className="ase-game-activity-kicker"><span className="ase-game-activity-pulse" /> NETWORK TELEMETRY / 30-DAY WINDOW</div>
+          <h3 id="ase-game-activity-title">Game Activity Matrix</h3>
+          <p>Track which experiences players are opening most across ASE-PLAY.</p>
+        </div>
+        <div className={`ase-game-activity-feed ${feed.source === 'network' ? 'is-live' : 'is-device'}`}>
+          <span aria-hidden="true" />
+          {feed.source === 'network' ? 'NETWORK FEED' : feed.status === 'connecting' ? 'SYNCING' : 'DEVICE DATA'}
+        </div>
+      </header>
+
+      <div className="ase-game-activity-summary">
+        <div className="ase-game-activity-total">
+          <span>{feed.source === 'network' ? 'NETWORK LAUNCHES' : 'LOCAL LAUNCHES'}</span>
+          <strong>{hasData ? totalLaunches.toLocaleString() : '—'}</strong>
+        </div>
+        <div className="ase-game-activity-total">
+          <span>{feed.source === 'network' ? 'UNIQUE SESSIONS' : 'NETWORK SESSIONS'}</span>
+          <strong>{feed.source === 'network' && totalSessions ? totalSessions.toLocaleString() : '—'}</strong>
+        </div>
+        <div className="ase-game-activity-leader">
+          <span>MOST PLAYED</span>
+          <strong>{hasData ? topGame.name : 'Awaiting activity'}</strong>
+          <small>{hasData ? `${topGame.launches.toLocaleString()} launches · 30D` : 'No launch events recorded yet'}</small>
+        </div>
+      </div>
+
+      <div className="ase-game-activity-chart" role="img" aria-label={`Game launch ranking. ${values.map((game) => `${game.name}: ${game.launches} launches`).join('; ')}`}>
+        <div className="ase-game-activity-chart-head">
+          <span>GAME / CLASS</span><span>LAUNCH SIGNAL</span><span>30D TOTAL</span>
+        </div>
+        {values.map((game, index) => (
+          <div className={`ase-game-activity-row ${hasData && game.id === topGame.id && game.launches > 0 ? 'is-leading' : ''}`} key={game.id}>
+            <div className="ase-game-activity-game">
+              <span className="ase-game-activity-rank">{String(index + 1).padStart(2, '0')}</span>
+              <span><strong>{game.name}</strong><small>{game.code}</small></span>
+            </div>
+            <div className="ase-game-activity-track">
+              <span className="ase-game-activity-bar" style={{ width: `${game.launches ? Math.max(2, (game.launches / maxLaunches) * 100) : 0}%` }} />
+              <i aria-hidden="true" />
+            </div>
+            <strong className="ase-game-activity-count">{hasData ? game.launches.toLocaleString() : '—'}</strong>
+          </div>
+        ))}
+      </div>
+
+      <footer className="ase-game-activity-footer">
+        <span>{feed.source === 'network' ? 'AGGREGATED ANONYMOUS LAUNCHES · LAST 30 DAYS' : 'LOCAL BROWSER COUNTS · NOT A PLATFORM-WIDE RANKING'}</span>
+        <span>{feed.source === 'network' ? 'REFRESH / 60 SEC' : 'D1 DATA FEED NOT CONNECTED'}</span>
+      </footer>
+      {feed.source !== 'network' && (
+        <p className="ase-game-activity-note">
+          {feed.status === 'connecting'
+            ? 'Connecting to the platform activity feed…'
+            : 'This preview currently shows only launches recorded on this browser. Connect the Cloudflare Pages D1 binding to enable the shared 30-day leaderboard.'}
+        </p>
+      )}
     </section>
   );
 }
@@ -471,6 +624,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
   const navigateFromSidebar = (event, nextPage, label) => {
     triggerSidebarFeedback(event);
     toastRef.current?.show(`${label} opened`);
+    if (GAME_ACTIVITY_IDS.includes(nextPage)) recordGameLaunch(nextPage);
     onNavigate(nextPage);
   };
   useEffect(() => { try { window.localStorage.setItem('asecasino:sidebar-collapsed', String(sidebarCollapsed)); } catch { /* local preference only */ } }, [sidebarCollapsed]);
@@ -710,7 +864,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           </div>
           <div className="asecasino-game-grid">
             {filteredGames.map((game) => (
-              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : game.id === 'minebet' ? 'minebet-card' : game.id === 'chickenroad' ? 'chickenroad-card' : 'flip-card'}`} onClick={() => game.externalPath ? window.location.assign(game.externalPath) : onNavigate(game.id)}>
+              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : game.id === 'minebet' ? 'minebet-card' : game.id === 'chickenroad' ? 'chickenroad-card' : 'flip-card'}`} onClick={() => { recordGameLaunch(game.id); game.externalPath ? window.location.assign(game.externalPath) : onNavigate(game.id); }}>
                 <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : game.id === 'minebet' ? 'minebet-art' : game.id === 'chickenroad' ? 'chickenroad-art' : 'flip-art'}`}>
                   <img
                     className="asecasino-game-preview"
@@ -736,6 +890,8 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
 
         {page === 'lobby' && (
           <>
+          <GameActivityHud />
+
           <section className="asecasino-player-strip" aria-label="Your local ASE Flip stats">
             <div><div className="asecasino-eyebrow">YOUR PLAYER SNAPSHOT</div><h3>Your journey so far</h3><p>ASE Flip stats saved in this browser — not a live platform-wide leaderboard.</p></div>
             <div className="asecasino-player-stat"><small>WINS</small><strong>{playerStats.wins}</strong></div>
