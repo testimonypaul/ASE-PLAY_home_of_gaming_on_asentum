@@ -1739,3 +1739,270 @@ a.asecasino-nav-item:focus-visible { outline: 2px solid #65dff4; outline-offset:
   color: #64748b !important;
 }
 .aseflip-app[data-theme="light"] .aseflip-game-footer .text-indigo-400 { color: #0284c7 !important; }
+
+
+
+/* ==========================================================================
+   ASE-PLAY Light Mode refinement — softer slate surfaces and clearer text.
+   ========================================================================== */
+.aseflip-app[data-theme="light"] {
+  --ase-bg: #e9eef4;
+  --ase-bg-raised: #edf2f7;
+  --ase-panel: rgba(233, 239, 245, .94);
+  --ase-panel-solid: #eaf0f5;
+  --ase-panel-soft: rgba(225, 233, 241, .94);
+  --ase-border: rgba(38, 58, 78, .13);
+  --ase-border-strong: rgba(8, 126, 166, .27);
+  --ase-text: #1d2d3d;
+  --ase-text-soft: #40566b;
+  --ase-muted: #5d7185;
+  --ase-faint: #77899a;
+  --ase-accent: #087fa8;
+  --ase-accent-strong: #0b8ebd;
+  --ase-accent-ink: #f2f7fa;
+  --ase-shadow: 0 16px 42px rgba(33, 54, 75, .09);
+  --ase-card-shadow: 0 8px 25px rgba(33, 54, 75, .065);
+  background: #e9eef4 !important;
+}
+.aseflip-app[data-theme="light"] .asecasino-header {
+  background: rgba(226, 234, 241, .94) !important;
+  border-bottom-color: rgba(44, 66, 88, .13) !important;
+  box-shadow: 0 5px 20px rgba(33, 54, 75, .055);
+}
+.aseflip-app[data-theme="light"] .asecasino-header,
+.aseflip-app[data-theme="light"] .asecasino-header * { color: #26394b; }
+.aseflip-app[data-theme="light"] .asecasino-header .aseplay-header-balance strong,
+.aseflip-app[data-theme="light"] .asecasino-header .aseplay-header-balance span,
+.aseflip-app[data-theme="light"] .asecasino-header .aseplay-theme-toggle,
+.aseflip-app[data-theme="light"] .asecasino-header .aseplay-header-notifications { color: #30485d !important; }
+.aseflip-app[data-theme="light"] .asecasino-sidebar {
+  border-color: rgba(43, 64, 84, .13);
+  background: linear-gradient(180deg, #e5ecf2 0%, #dfe7ef 100%);
+  box-shadow: 0 14px 36px rgba(33, 54, 75, .07);
+}
+.aseflip-app[data-theme="light"] .asecasino-sidebar-caption { color: #718397; }
+.aseflip-app[data-theme="light"] .asecasino-sidebar-brand strong { color: #23384c; }
+.aseflip-app[data-theme="light"] .asecasino-sidebar-brand small { color: #697f92; }
+.aseflip-app[data-theme="light"] .asecasino-sidebar-foot { border-top-color: rgba(43, 64, 84, .12); }
+.aseflip-app[data-theme="light"] .asecasino-sidebar-foot strong { color: #2b4257; }
+.aseflip-app[data-theme="light"] .asecasino-sidebar-foot small { color: #73869a; }
+.aseflip-app[data-theme="light"] .asecasino-nav-item { color: #50657a; border-color: transparent; }
+.aseflip-app[data-theme="light"] .asecasino-nav-item > span:first-child { color: #6d8397; }
+.aseflip-app[data-theme="light"] .asecasino-nav-item:hover {
+  color: #1e3a50; border-color: rgba(8, 126, 166, .15); background: rgba(8, 126, 166, .065);
+}
+.aseflip-app[data-theme="light"] .asecasino-nav-item.is-active {
+  color: #075b7b; border-color: rgba(8, 126, 166, .2);
+  background: linear-gradient(100deg, rgba(8, 126, 166, .12), rgba(8, 126, 166, .045));
+  box-shadow: inset 3px 0 #0b8ebd;
+}
+.aseflip-app[data-theme="light"] .asecasino-nav-item.is-active > span:first-child { color: #087fa8; }
+.aseflip-app[data-theme="light"] .asecasino-content { color: #26394b; }
+.aseflip-app[data-theme="light"] .asecasino-page-heading h2 { color: #1c2d3e; }
+.aseflip-app[data-theme="light"] .asecasino-page-heading p { color: #52677b; }
+.aseflip-app[data-theme="light"] .asecasino-eyebrow { color: #087fa8; }
+.aseflip-app[data-theme="light"] .asecasino-search {
+  border-color: rgba(42, 64, 86, .14); background: #e1e9f0; color: #60758a;
+}
+.aseflip-app[data-theme="light"] .asecasino-search input { color: #24394d; }
+.aseflip-app[data-theme="light"] .asecasino-search input::placeholder { color: #7a8da0; }
+.aseflip-app[data-theme="light"] .asecasino-search kbd { border-color: rgba(42, 64, 86, .15); color: #71869a; }
+.aseflip-app[data-theme="light"] .asecasino-overview-item,
+.aseflip-app[data-theme="light"] .asecasino-player-strip {
+  border-color: rgba(43, 64, 84, .13);
+  background: linear-gradient(120deg, #e5ecf2, #e0e8ef);
+  box-shadow: 0 8px 24px rgba(33, 54, 75, .045);
+}
+.aseflip-app[data-theme="light"] .asecasino-overview-item small,
+.aseflip-app[data-theme="light"] .asecasino-player-stat small { color: #657b8f; }
+.aseflip-app[data-theme="light"] .asecasino-overview-item strong,
+.aseflip-app[data-theme="light"] .asecasino-player-strip h3,
+.aseflip-app[data-theme="light"] .asecasino-player-stat strong { color: #24394d; }
+.aseflip-app[data-theme="light"] .asecasino-overview-item strong span { color: #60758a; }
+.aseflip-app[data-theme="light"] .asecasino-player-strip p { color: #61768a; }
+.aseflip-app[data-theme="light"] .asecasino-player-stat { border-left-color: rgba(43, 64, 84, .14); }
+.aseflip-app[data-theme="light"] .asecasino-section-heading h3 { color: #22384b; }
+.aseflip-app[data-theme="light"] .asecasino-section-heading > span { color: #657b8f; }
+.aseflip-app[data-theme="light"] .asecasino-game-card {
+  border-color: rgba(43, 64, 84, .14);
+  background: linear-gradient(180deg, #e7edf3, #e0e8ef);
+  box-shadow: 0 8px 22px rgba(33, 54, 75, .045);
+}
+.aseflip-app[data-theme="light"] .asecasino-game-card:hover {
+  border-color: rgba(8, 126, 166, .3); box-shadow: 0 13px 30px rgba(33, 54, 75, .085);
+}
+.aseflip-app[data-theme="light"] .asecasino-game-info { background: transparent; }
+.aseflip-app[data-theme="light"] .asecasino-game-title-row small { color: #087fa8; }
+.aseflip-app[data-theme="light"] .asecasino-game-title-row h4 { color: #20364a; }
+.aseflip-app[data-theme="light"] .asecasino-game-info > p { color: #52687d; }
+.aseflip-app[data-theme="light"] .asecasino-card-arrow {
+  border-color: rgba(43, 64, 84, .17); color: #587187; background: rgba(211, 222, 232, .58);
+}
+.aseflip-app[data-theme="light"] .asecasino-game-footer { border-top-color: rgba(43, 64, 84, .13); }
+.aseflip-app[data-theme="light"] .asecasino-tags span {
+  border-color: rgba(43, 64, 84, .14); color: #536a80; background: rgba(214, 225, 234, .42);
+}
+.aseflip-app[data-theme="light"] .asecasino-game-footer > strong { color: #087fa8; }
+.aseflip-app[data-theme="light"] .asecasino-empty-search {
+  border-color: rgba(43, 64, 84, .2); color: #5a7084; background: rgba(224, 232, 239, .7);
+}
+.aseflip-app[data-theme="light"] .asecasino-lobby-note {
+  border-color: rgba(43, 64, 84, .13); color: #52687d; background: rgba(221, 230, 238, .8);
+}
+.aseflip-app[data-theme="light"] .asecasino-lobby-note > span { color: #087fa8; }
+.aseflip-app[data-theme="light"] .asecasino-pending-banner {
+  color: #825613; background: #f3ead8; border-color: rgba(173, 119, 28, .25);
+}
+.aseflip-app[data-theme="light"] .asecasino-pending-banner p { color: #846a43; }
+.aseflip-app[data-theme="light"] .asecasino-pending-banner button { color: #714d17; }
+.aseflip-app[data-theme="light"] .asecasino-utility-dialog {
+  border-color: rgba(43, 64, 84, .16); background: linear-gradient(145deg, #eaf0f5, #dfe7ee); color: #273b4f;
+}
+.aseflip-app[data-theme="light"] .asecasino-utility-dialog h3 { color: #1f3448; }
+.aseflip-app[data-theme="light"] .asecasino-utility-dialog p,
+.aseflip-app[data-theme="light"] .asecasino-utility-dialog li { color: #52687d; }
+.aseflip-app[data-theme="light"] .asecasino-utility-callout { border-color: rgba(43, 64, 84, .14); background: rgba(213, 224, 234, .65); color: #40586e; }
+
+/* Reduce the stark-white look on presale, claims and game surfaces too. */
+.aseflip-app[data-theme="light"] .play-presale-page,
+.aseflip-app[data-theme="light"] .play-v2-page { background: #e9eef4 !important; color: #24384b; }
+.aseflip-app[data-theme="light"] .play-presale-countdown-panel,
+.aseflip-app[data-theme="light"] .play-presale-metrics article,
+.aseflip-app[data-theme="light"] .play-presale-overview,
+.aseflip-app[data-theme="light"] .play-presale-buy-card,
+.aseflip-app[data-theme="light"] .play-presale-benefits article,
+.aseflip-app[data-theme="light"] .play-v2-stat-strip article,
+.aseflip-app[data-theme="light"] .play-v2-sale-panel,
+.aseflip-app[data-theme="light"] .play-v2-buy-panel,
+.aseflip-app[data-theme="light"] .play-v2-allocation-cards article,
+.aseflip-app[data-theme="light"] .play-v2-claim-row,
+.aseflip-app[data-theme="light"] .play-v2-pool-examples,
+.aseflip-app[data-theme="light"] .play-v2-utility-grid article,
+.aseflip-app[data-theme="light"] .play-v2-faq-item {
+  border-color: rgba(43, 64, 84, .13) !important;
+  background: #e5ecf2 !important;
+  box-shadow: 0 8px 22px rgba(33, 54, 75, .05) !important;
+}
+.aseflip-app[data-theme="light"] .play-presale-page h1,
+.aseflip-app[data-theme="light"] .play-presale-page h2,
+.aseflip-app[data-theme="light"] .play-presale-page h3,
+.aseflip-app[data-theme="light"] .play-v2-page h1,
+.aseflip-app[data-theme="light"] .play-v2-page h2,
+.aseflip-app[data-theme="light"] .play-v2-page h3 { color: #20364a !important; }
+.aseflip-app[data-theme="light"] .play-presale-page p,
+.aseflip-app[data-theme="light"] .play-presale-page label,
+.aseflip-app[data-theme="light"] .play-v2-page p,
+.aseflip-app[data-theme="light"] .play-v2-page label { color: #52687d; }
+.aseflip-app[data-theme="light"] .play-presale-amount-input,
+.aseflip-app[data-theme="light"] .play-v2-amount-input,
+.aseflip-app[data-theme="light"] .play-v2-amount-chips button,
+.aseflip-app[data-theme="light"] .play-v2-connected-wallet {
+  border-color: rgba(43, 64, 84, .16); background: #dfe7ee; color: #334a5f;
+}
+.aseflip-app[data-theme="light"] .play-presale-amount-input input,
+.aseflip-app[data-theme="light"] .play-v2-amount-input input { color: #1d3348; }
+.aseflip-app[data-theme="light"] .ase-names-coming-soon {
+  border-color: rgba(43, 64, 84, .13);
+  background: radial-gradient(ellipse at 50% 45%, rgba(8, 126, 166, .075), transparent 38%), linear-gradient(140deg, #e8eef3, #dfe7ee) !important;
+}
+.aseflip-app[data-theme="light"] .ase-names-coming-soon h3 { color: #24394d; }
+.aseflip-app[data-theme="light"] .ase-names-coming-soon p { color: #586e82; }
+
+/* ASE Flip panels use a calm cool-grey surface rather than pure white. */
+.aseflip-app[data-theme="light"] .aseflip-control-card,
+.aseflip-app[data-theme="light"] .aseflip-result-card,
+.aseflip-app[data-theme="light"] .aseflip-player-stats > div {
+  border-color: rgba(43, 64, 84, .14); background: #e7edf3; box-shadow: 0 10px 28px rgba(33, 54, 75, .06);
+}
+.aseflip-app[data-theme="light"] .aseflip-control-card input:not([type="range"]),
+.aseflip-app[data-theme="light"] .aseflip-control-card [role="group"] {
+  border-color: rgba(43, 64, 84, .16); background: #dfe7ee; color: #20364a;
+}
+.aseflip-app[data-theme="light"] .aseflip-control-card .aseflip-chip,
+.aseflip-app[data-theme="light"] .aseflip-tools button,
+.aseflip-app[data-theme="light"] .aseflip-tools label {
+  border-color: rgba(43, 64, 84, .16); background: #e0e8ef; color: #40586e;
+}
+.aseflip-app[data-theme="light"] .aseflip-control-card .aseflip-chip.is-active {
+  border-color: rgba(8, 126, 166, .35); background: rgba(8, 126, 166, .13); color: #075b7b;
+}
+
+/* Game Activity Matrix — an Iron-Man-style HUD, without fabricated statistics. */
+.ase-game-activity-hud {
+  position: relative; isolation: isolate; overflow: hidden;
+  padding: clamp(16px, 2.4vw, 25px);
+  border: 1px solid rgba(55, 194, 224, .24); border-radius: 19px; color: #d9f8ff;
+  background:
+    radial-gradient(ellipse at 88% 5%, rgba(0, 207, 255, .13), transparent 34%),
+    radial-gradient(ellipse at 5% 100%, rgba(27, 101, 145, .12), transparent 38%),
+    linear-gradient(135deg, #0b1420 0%, #101d2b 53%, #0a111d 100%);
+  box-shadow: 0 16px 42px rgba(4, 16, 28, .16), inset 0 1px rgba(164, 240, 255, .045);
+}
+.ase-game-activity-scan {
+  position: absolute; z-index: -1; inset: 0; pointer-events: none; opacity: .45;
+  background-image: linear-gradient(rgba(82, 200, 225, .065) 1px, transparent 1px), linear-gradient(90deg, rgba(82, 200, 225, .065) 1px, transparent 1px);
+  background-size: 27px 27px;
+  mask-image: linear-gradient(110deg, transparent 0%, #000 33%, #000 82%, transparent 100%);
+}
+.ase-game-activity-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.ase-game-activity-kicker { display: flex; align-items: center; gap: 8px; color: #75d9eb; font-size: 8px; font-weight: 950; letter-spacing: .18em; }
+.ase-game-activity-pulse,
+.ase-game-activity-feed > span { width: 7px; height: 7px; border-radius: 50%; background: #38d8e9; box-shadow: 0 0 11px rgba(56, 216, 233, .72); }
+.ase-game-activity-hud h3 { margin-top: 8px; color: #effaff; font-size: clamp(18px, 2.1vw, 24px); font-weight: 950; letter-spacing: -.035em; }
+.ase-game-activity-header p { margin-top: 5px; color: #9bb3c4; font-size: 10px; line-height: 1.5; }
+.ase-game-activity-feed {
+  display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; padding: 7px 9px;
+  border: 1px solid rgba(104, 190, 211, .24); border-radius: 7px; color: #9ac8d4;
+  background: rgba(15, 42, 56, .52); font-size: 8px; font-weight: 950; letter-spacing: .1em;
+}
+.ase-game-activity-feed.is-live > span { background: #55e6a5; box-shadow: 0 0 11px rgba(85, 230, 165, .7); }
+.ase-game-activity-feed.is-device > span { background: #f2b85e; box-shadow: 0 0 9px rgba(242, 184, 94, .45); }
+.ase-game-activity-summary { display: grid; grid-template-columns: .8fr .8fr 1.4fr; gap: 9px; margin-top: 17px; }
+.ase-game-activity-total,
+.ase-game-activity-leader {
+  min-width: 0; padding: 11px 12px; border: 1px solid rgba(105, 174, 196, .15); border-radius: 10px;
+  background: rgba(16, 36, 51, .62);
+}
+.ase-game-activity-total > span,
+.ase-game-activity-leader > span { display: block; color: #89aab9; font-size: 7px; font-weight: 950; letter-spacing: .13em; }
+.ase-game-activity-total > strong { display: block; margin-top: 6px; color: #e7fbff; font-size: 22px; font-weight: 950; font-variant-numeric: tabular-nums; }
+.ase-game-activity-leader > strong { display: block; overflow: hidden; margin-top: 5px; color: #72e8f5; font-size: 14px; font-weight: 950; text-overflow: ellipsis; white-space: nowrap; }
+.ase-game-activity-leader > small { display: block; margin-top: 4px; color: #8eabba; font-size: 8px; }
+.ase-game-activity-chart {
+  display: grid; gap: 0; margin-top: 14px; padding: 5px 11px;
+  border: 1px solid rgba(105, 174, 196, .14); border-radius: 11px; background: rgba(5, 17, 28, .4);
+}
+.ase-game-activity-chart-head,
+.ase-game-activity-row { display: grid; grid-template-columns: minmax(138px, .9fr) minmax(100px, 1.6fr) 58px; align-items: center; gap: 12px; }
+.ase-game-activity-chart-head { padding: 7px 0 9px; color: #7594a5; font-size: 7px; font-weight: 950; letter-spacing: .13em; }
+.ase-game-activity-row { min-height: 45px; border-top: 1px solid rgba(109, 167, 187, .12); }
+.ase-game-activity-game { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ase-game-activity-rank { color: #58b6cc; font-size: 9px; font-weight: 950; font-variant-numeric: tabular-nums; }
+.ase-game-activity-game strong { display: block; overflow: hidden; color: #d9edf4; font-size: 10px; font-weight: 850; text-overflow: ellipsis; white-space: nowrap; }
+.ase-game-activity-game small { display: block; margin-top: 3px; color: #68899b; font-size: 7px; letter-spacing: .08em; }
+.ase-game-activity-track { position: relative; overflow: hidden; height: 9px; border: 1px solid rgba(76, 152, 177, .2); border-radius: 99px; background: rgba(26, 52, 67, .58); }
+.ase-game-activity-track > i {
+  position: absolute; inset: 0; opacity: .6;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(130, 211, 229, .16) calc(10% - 1px) 10%);
+}
+.ase-game-activity-bar {
+  position: relative; z-index: 1; display: block; height: 100%; border-radius: inherit;
+  background: linear-gradient(90deg, #087ea9, #16bed5 72%, #8ceaf2);
+  box-shadow: 0 0 12px rgba(22, 190, 213, .26); transition: width .6s cubic-bezier(.2,.8,.2,1);
+}
+.ase-game-activity-row.is-leading .ase-game-activity-rank { color: #87f2ff; }
+.ase-game-activity-row.is-leading .ase-game-activity-game strong { color: #f2fdff; }
+.ase-game-activity-row.is-leading .ase-game-activity-count { color: #84efff; }
+.ase-game-activity-count { justify-self: end; color: #b1c7d4; font-size: 10px; font-weight: 950; font-variant-numeric: tabular-nums; }
+.ase-game-activity-footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 11px; color: #6d8e9f; font-size: 7px; font-weight: 900; letter-spacing: .1em; }
+.ase-game-activity-note { margin-top: 9px; color: #8ea6b5; font-size: 8px; line-height: 1.55; }
+@media (max-width: 560px) {
+  .ase-game-activity-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ase-game-activity-leader { grid-column: 1 / -1; }
+  .ase-game-activity-chart-head,
+  .ase-game-activity-row { grid-template-columns: minmax(108px, .9fr) minmax(70px, 1fr) 48px; gap: 7px; }
+  .ase-game-activity-footer { flex-direction: column; gap: 4px; }
+  .ase-game-activity-feed { padding: 6px 7px; font-size: 7px; }
+}
+@media (prefers-reduced-motion: reduce) { .ase-game-activity-bar { transition: none !important; } }
+
