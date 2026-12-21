@@ -19,6 +19,9 @@ const PLAY_FLIP_V3_RELAYER_READY = String(import.meta.env.VITE_PLAY_FLIP_V3_RELA
 const NAMES_MARKETPLACE_CONTRACT_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || 'ase10d2gjp9kyme40ynfsesm9xwpntnjs42m3zzfuk').trim(); // testnet Names Marketplace deployment
 const NAME_REGISTRY_CONTRACT_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
 const DAILY_REWARD_WINS_URL = String(import.meta.env.VITE_DAILY_REWARD_API_URL || '').trim();
+const GAME_ANALYTICS_URL = String(import.meta.env.VITE_GAME_ANALYTICS_URL || '/api/game-analytics').trim();
+const GAME_ACTIVITY_STORAGE_KEY = 'aseplay:game-launches:v1';
+const GAME_ACTIVITY_IDS = ['aseflip', 'wormhole', 'minebet', 'chickenroad'];
 const EXPLORER_BASE = 'https://explorer.asentum.com';
 const ASENTUM_RPC_URL = String(import.meta.env.VITE_ASENTUM_RPC_URL || 'https://testnet.asentum.com').trim().replace(/\/+$/, '');
 const WEI_PER_ASE = 10n ** 18n;
@@ -57,6 +60,42 @@ function randomHex(bytes) {
   const values = new Uint8Array(bytes);
   window.crypto.getRandomValues(values);
   return Array.from(values, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function loadLocalGameLaunches() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(GAME_ACTIVITY_STORAGE_KEY) || '{}');
+    return Object.fromEntries(GAME_ACTIVITY_IDS.map((id) => [id, Math.max(0, Number(raw?.[id]) || 0)]));
+  } catch {
+    return Object.fromEntries(GAME_ACTIVITY_IDS.map((id) => [id, 0]));
+  }
+}
+
+// Records an anonymous game launch, never a wallet address or wager amount.
+function recordGameLaunch(gameId) {
+  if (!GAME_ACTIVITY_IDS.includes(gameId)) return;
+  const counts = loadLocalGameLaunches();
+  counts[gameId] = (counts[gameId] || 0) + 1;
+  try { window.localStorage.setItem(GAME_ACTIVITY_STORAGE_KEY, JSON.stringify(counts)); } catch { /* local fallback only */ }
+
+  if (!GAME_ANALYTICS_URL) return;
+  try {
+    let sessionId = window.sessionStorage.getItem('aseplay:game-session:v1');
+    if (!sessionId) {
+      sessionId = randomHex(16);
+      window.sessionStorage.setItem('aseplay:game-session:v1', sessionId);
+    }
+    const payload = { action: 'launch', gameId, eventId: randomHex(16), sessionId };
+    fetch(GAME_ANALYTICS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+      credentials: 'same-origin',
+    }).catch(() => { /* HUD falls back to device-only data if the feed is unavailable */ });
+  } catch {
+    // Analytics must never block navigation or affect game entry.
+  }
 }
 
 function loadPending() {
@@ -128,8 +167,8 @@ function Chip({ active = false, onClick, children, disabled = false }) {
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold font-mono border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-        active ? 'bg-indigo-500/20 border-indigo-400/60 text-indigo-200' : 'bg-[#050711] border-slate-800 text-slate-400 hover:border-indigo-500/40 hover:text-slate-200'
+      className={`aseflip-chip px-2.5 py-1 rounded-lg text-[11px] font-extrabold font-mono border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+        active ? 'is-active bg-indigo-500/20 border-indigo-400/60 text-indigo-200' : 'bg-[#050711] border-slate-800 text-slate-400 hover:border-indigo-500/40 hover:text-slate-200'
       }`}
     >{children}</button>
   );
@@ -314,6 +353,235 @@ function SupportLinks({ compact = false }) {
   );
 }
 
+const FEATURED_SLIDES = [
+  {
+    id: 'guardians',
+    image: '/asecyber-guardians-banner.png',
+    alt: 'ASECYBER Guardians collection artwork',
+    eyebrow: 'ASE-PLAY / NFT COLLECTION',
+    title: 'ASECYBER GUARDIANS',
+    description: 'A new digital collectible experience for the Asentum gaming community.',
+    status: 'COMING SOON',
+    action: 'View collection preview',
+    page: null,
+    index: '01 / 04',
+  },
+  {
+    id: 'aseflip',
+    image: '/Ase_flip.png',
+    alt: 'ASE Flip game artwork',
+    eyebrow: 'ASE-PLAY ORIGINAL',
+    title: 'FLIP. PLAY. WIN.',
+    description: 'A native Asentum game with ASE and $PLAY wagering options.',
+    status: 'LIVE ON TESTNET',
+    action: 'Play ASE Flip',
+    page: 'aseflip',
+    index: '02 / 04',
+  },
+  {
+    id: 'wormhole',
+    image: '/worm_hole_city.png',
+    alt: 'Wormhole City game artwork',
+    eyebrow: 'ASE-PLAY ORIGINAL',
+    title: 'ENTER WORMHOLE CITY',
+    description: 'Join the live multiplayer arena and compete with other players.',
+    status: 'LIVE ON TESTNET',
+    action: 'Enter the city',
+    page: 'wormhole',
+    index: '03 / 04',
+  },
+  {
+    id: 'minebet',
+    image: '/Mineebet.png',
+    alt: 'MineBet multiplayer game artwork',
+    eyebrow: 'COMMUNITY GAME',
+    title: 'MINE$BET MULTIPLAYER',
+    description: 'A multiplayer game from the Mine$Bet team. Five ASE per round.',
+    status: 'PARTNER GAME',
+    action: 'Play multiplayer',
+    page: 'minebet',
+    index: '04 / 04',
+  },
+];
+
+function FeaturedCarousel({ onNavigate, onOpenCollections }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const activeSlide = FEATURED_SLIDES[activeIndex];
+
+  useEffect(() => {
+    if (paused || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const timer = window.setInterval(() => {
+      setActiveIndex((current) => (current + 1) % FEATURED_SLIDES.length);
+    }, 7200);
+    return () => window.clearInterval(timer);
+  }, [paused]);
+
+  const move = (direction) => {
+    setActiveIndex((current) => (current + direction + FEATURED_SLIDES.length) % FEATURED_SLIDES.length);
+  };
+
+  return (
+    <section
+      className="ase-feature-carousel"
+      aria-label="Featured ASE-PLAY experiences"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);
+      }}
+    >
+      <div className="ase-feature-carousel-media" key={activeSlide.id}>
+        <img src={activeSlide.image} alt={activeSlide.alt} loading="lazy" decoding="async" />
+        <div className="ase-feature-carousel-shade" aria-hidden="true" />
+      </div>
+      <div className="ase-feature-carousel-frame" aria-hidden="true" />
+      <div className="ase-feature-carousel-copy" key={activeSlide.id + '-copy'}>
+        <span className="ase-feature-carousel-eyebrow"><i /> {activeSlide.eyebrow}</span>
+        <h3>{activeSlide.title}</h3>
+        <p>{activeSlide.description}</p>
+        <div className="ase-feature-carousel-actions">
+          <button type="button" onClick={() => { if (activeSlide.page) recordGameLaunch(activeSlide.page); activeSlide.page ? onNavigate(activeSlide.page) : onOpenCollections?.(); }}>{activeSlide.action} <span aria-hidden="true">↗</span></button>
+          <span className="ase-feature-carousel-status">{activeSlide.status}</span>
+        </div>
+      </div>
+      <div className="ase-feature-carousel-controls">
+        <span className="ase-feature-carousel-index">{activeSlide.index}</span>
+        <div className="ase-feature-carousel-dots" role="group" aria-label="Choose featured slide">
+          {FEATURED_SLIDES.map((slide, index) => (
+            <button
+              key={slide.id}
+              type="button"
+              aria-label={`Show featured slide ${index + 1}: ${slide.title}`}
+              aria-pressed={activeIndex === index}
+              className={activeIndex === index ? 'is-active' : ''}
+              onClick={() => setActiveIndex(index)}
+            />
+          ))}
+        </div>
+        <button type="button" className="ase-feature-carousel-arrow" onClick={() => move(-1)} aria-label="Previous featured slide">‹</button>
+        <button type="button" className="ase-feature-carousel-arrow" onClick={() => move(1)} aria-label="Next featured slide">›</button>
+      </div>
+    </section>
+  );
+}
+
+
+function GameActivityHud() {
+  const [localCounts] = useState(() => loadLocalGameLaunches());
+  const [feed, setFeed] = useState({ source: 'device', status: 'connecting', games: [] });
+
+  useEffect(() => {
+    if (!GAME_ANALYTICS_URL) {
+      setFeed({ source: 'device', status: 'local', games: [] });
+      return undefined;
+    }
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const response = await fetch(GAME_ANALYTICS_URL, { method: 'GET', cache: 'no-store', credentials: 'same-origin' });
+        if (!response.ok) throw new Error(`Analytics feed returned ${response.status}`);
+        const payload = await response.json();
+        if (!Array.isArray(payload?.games)) throw new Error('Analytics feed shape is invalid');
+        const normalized = payload.games
+          .filter((row) => GAME_ACTIVITY_IDS.includes(String(row?.id)))
+          .map((row) => ({
+            id: String(row.id),
+            launches: Math.max(0, Number(row.launches) || 0),
+            sessions: Math.max(0, Number(row.sessions) || 0),
+          }));
+        if (!cancelled) setFeed({ source: 'network', status: 'live', games: normalized, totals: payload.totals || {}, updatedAt: payload.updatedAt || '' });
+      } catch {
+        if (!cancelled) setFeed({ source: 'device', status: 'offline', games: [] });
+      }
+    };
+    load();
+    const timer = window.setInterval(load, 60000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, []);
+
+  const catalogue = [
+    { id: 'aseflip', name: 'ASE Flip', code: 'ORIGINAL / 01' },
+    { id: 'wormhole', name: 'Wormhole City', code: 'ORIGINAL / 02' },
+    { id: 'minebet', name: 'Mine$Bet', code: 'PARTNER / 03' },
+    { id: 'chickenroad', name: 'ASE Chicken Road', code: 'PARTNER / 04' },
+  ];
+  const values = feed.source === 'network'
+    ? catalogue.map((game) => ({ ...game, launches: feed.games.find((row) => row.id === game.id)?.launches || 0, sessions: feed.games.find((row) => row.id === game.id)?.sessions || 0 }))
+    : catalogue.map((game) => ({ ...game, launches: localCounts[game.id] || 0, sessions: 0 }));
+  const maxLaunches = Math.max(1, ...values.map((game) => game.launches));
+  const totalLaunches = values.reduce((sum, game) => sum + game.launches, 0);
+  const totalSessions = feed.source === 'network' ? Math.max(0, Number(feed.totals?.sessions) || 0) : 0;
+  const orderedValues = [...values].sort((a, b) => b.launches - a.launches);
+  const topGame = orderedValues[0];
+  const hasData = totalLaunches > 0;
+
+  return (
+    <section className="ase-game-activity-hud" aria-labelledby="ase-game-activity-title">
+      <div className="ase-game-activity-scan" aria-hidden="true" />
+      <header className="ase-game-activity-header">
+        <div>
+          <div className="ase-game-activity-kicker"><span className="ase-game-activity-pulse" /> NETWORK TELEMETRY / 30-DAY WINDOW</div>
+          <h3 id="ase-game-activity-title">Game Activity Matrix</h3>
+          <p>Track which experiences players are opening most across ASE-PLAY.</p>
+        </div>
+        <div className={`ase-game-activity-feed ${feed.source === 'network' ? 'is-live' : 'is-device'}`}>
+          <span aria-hidden="true" />
+          {feed.source === 'network' ? 'NETWORK FEED' : feed.status === 'connecting' ? 'SYNCING' : 'DEVICE DATA'}
+        </div>
+      </header>
+
+      <div className="ase-game-activity-summary">
+        <div className="ase-game-activity-total">
+          <span>{feed.source === 'network' ? 'NETWORK LAUNCHES' : 'LOCAL LAUNCHES'}</span>
+          <strong>{hasData ? totalLaunches.toLocaleString() : '—'}</strong>
+        </div>
+        <div className="ase-game-activity-total">
+          <span>{feed.source === 'network' ? 'UNIQUE SESSIONS' : 'NETWORK SESSIONS'}</span>
+          <strong>{feed.source === 'network' && totalSessions ? totalSessions.toLocaleString() : '—'}</strong>
+        </div>
+        <div className="ase-game-activity-leader">
+          <span>MOST PLAYED</span>
+          <strong>{hasData ? topGame.name : 'Awaiting activity'}</strong>
+          <small>{hasData ? `${topGame.launches.toLocaleString()} launches · 30D` : 'No launch events recorded yet'}</small>
+        </div>
+      </div>
+
+      <div className="ase-game-activity-chart" role="img" aria-label={`Game launch ranking. ${orderedValues.map((game) => `${game.name}: ${game.launches} launches`).join('; ')}`}>
+        <div className="ase-game-activity-chart-head">
+          <span>GAME / CLASS</span><span>LAUNCH SIGNAL</span><span>30D TOTAL</span>
+        </div>
+        {orderedValues.map((game, index) => (
+          <div className={`ase-game-activity-row ${hasData && game.id === topGame.id && game.launches > 0 ? 'is-leading' : ''}`} key={game.id}>
+            <div className="ase-game-activity-game">
+              <span className="ase-game-activity-rank">{String(index + 1).padStart(2, '0')}</span>
+              <span><strong>{game.name}</strong><small>{game.code}</small></span>
+            </div>
+            <div className="ase-game-activity-track">
+              <span className="ase-game-activity-bar" style={{ width: `${game.launches ? Math.max(2, (game.launches / maxLaunches) * 100) : 0}%` }} />
+              <i aria-hidden="true" />
+            </div>
+            <strong className="ase-game-activity-count">{hasData ? game.launches.toLocaleString() : '—'}</strong>
+          </div>
+        ))}
+      </div>
+
+      <footer className="ase-game-activity-footer">
+        <span>{feed.source === 'network' ? 'AGGREGATED ANONYMOUS LAUNCHES · LAST 30 DAYS' : 'LOCAL BROWSER COUNTS · NOT A PLATFORM-WIDE RANKING'}</span>
+        <span>{feed.source === 'network' ? 'REFRESH / 60 SEC' : 'D1 DATA FEED NOT CONNECTED'}</span>
+      </footer>
+      {feed.source !== 'network' && (
+        <p className="ase-game-activity-note">
+          {feed.status === 'connecting'
+            ? 'Connecting to the platform activity feed…'
+            : 'This preview currently shows only launches recorded on this browser. Connect the Cloudflare Pages D1 binding to enable the shared 30-day leaderboard.'}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = false, walletAddress = '', openConnect = () => {}, onOpenClaims = () => {} }) {
   const [search, setSearch] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return window.localStorage.getItem('asecasino:sidebar-collapsed') === 'true'; } catch { return false; } });
@@ -357,6 +625,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
   const navigateFromSidebar = (event, nextPage, label) => {
     triggerSidebarFeedback(event);
     toastRef.current?.show(`${label} opened`);
+    if (GAME_ACTIVITY_IDS.includes(nextPage)) recordGameLaunch(nextPage);
     onNavigate(nextPage);
   };
   useEffect(() => { try { window.localStorage.setItem('asecasino:sidebar-collapsed', String(sidebarCollapsed)); } catch { /* local preference only */ } }, [sidebarCollapsed]);
@@ -390,7 +659,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
       id: 'aseflip',
       title: 'ASE Flip',
       preview: '/Ase_flip.png',
-      status: 'AVAILABLE',
+      status: 'LIVE',
       type: 'ASE-PLAY ORIGINAL',
       description: 'A quick native-ASE flip game. Choose your stake and target multiplier, then follow the on-chain round flow.',
       action: 'Play now',
@@ -400,7 +669,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
       id: 'wormhole',
       title: 'Wormhole City',
       preview: '/worm_hole_city.png',
-      status: 'AVAILABLE',
+      status: 'LIVE',
       type: 'ASE-PLAY ORIGINAL',
       description: 'Practice Play is temporarily under maintenance. The live arena lobby remains open for testing: 10 ASE entry, minimum three players. Guide your wormhole, compete, and share your lobby feedback.',
       action: 'Open game',
@@ -410,7 +679,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
       id: 'minebet',
       title: 'Mine$Bet',
       preview: '/Mineebet.png',
-      status: 'AVAILABLE',
+      status: 'MULTIPLAYER',
       type: 'COMMUNITY GAME',
       description: 'A multiplayer game by the Mine$Bet team. Entry is 5 ASE per round. Supports desktop and mobile controls.',
       action: 'Play multiplayer',
@@ -441,6 +710,10 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
   return (
     <div className={`asecasino-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <aside id="aseplay-sidebar" className={`asecasino-sidebar ${sidebarCollapsed ? 'is-collapsed' : ''}`} aria-label="ASE-PLAY navigation">
+        <button type="button" className="asecasino-sidebar-brand" onClick={() => onNavigate('lobby')} aria-label="ASE-PLAY home">
+          <img src="/ase-play-logo-icon.png" alt="" />
+          <span><strong>ASE-PLAY</strong><small>GAMING ON ASENTUM</small></span>
+        </button>
         <div className="asecasino-sidebar-top">
           <div className="asecasino-sidebar-caption">PLATFORM</div>
           <button type="button" className="asecasino-sidebar-toggle" onClick={(event) => { triggerSidebarFeedback(event); setSidebarCollapsed((value) => !value); }} aria-controls="aseplay-sidebar" aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed ? 'Expand platform sidebar' : 'Collapse platform sidebar'} title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{sidebarCollapsed ? '»' : '«'}</button>
@@ -451,9 +724,6 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           </button>
           <button type="button" title="All games" className={`asecasino-nav-item ${page === 'casino' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'casino', 'All games')}>
             <span aria-hidden="true">▦</span><span>All games</span>
-          </button>
-          <button type="button" title="Names Marketplace" className={`asecasino-nav-item ${page === 'names' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'names', 'Names Marketplace')}>
-            <span aria-hidden="true">＠</span><span>Names Marketplace</span>
           </button>
           <button type="button" title="$PLAY Token & Claims" className={`asecasino-nav-item play-presale-nav-item ${page === 'presale' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'presale', '$PLAY Token & Claims')}>
             <span className="play-presale-nav-flame" aria-hidden="true">
@@ -467,7 +737,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
             </span><span>$PLAY Token & Claims</span>
           </button>
         </div>
-        <div className="asecasino-sidebar-caption">WHITEPAPER / ASE-PLAY PDFs</div>
+        <div className="asecasino-sidebar-caption">WHITEPAPER / DOCS</div>
         <div className="asecasino-nav-group">
           <a
             onClick={triggerSidebarFeedback}
@@ -494,13 +764,16 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
             <span>$PLAY Project Overview</span>
           </a>
         </div>
-        <div className="asecasino-sidebar-caption">ASE-PLAY ORIGINALS</div>
+        <div className="asecasino-sidebar-caption">GAMES & PARTNERS</div>
         <div className="asecasino-nav-group">
           <button type="button" title="ASE Flip" className={`asecasino-nav-item ${page === 'aseflip' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'aseflip', 'ASE Flip')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">🪙</span><span>ASE Flip</span><span className="asecasino-nav-dot" />
           </button>
           <button type="button" title="Wormhole City" className={`asecasino-nav-item ${page === 'wormhole' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'wormhole', 'Wormhole City')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="asecasino-nav-dot" />
+          </button>
+          <button type="button" title="Mine$Bet" className={`asecasino-nav-item ${page === 'minebet' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'minebet', 'Mine$Bet')}>
+            <span className="asecasino-nav-emoji" aria-hidden="true">⛏️</span><span>Mine$Bet</span>
           </button>
         </div>
         <div className="asecasino-sidebar-caption">MARKETPLACE</div>
@@ -509,6 +782,9 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
             <span className="asecasino-nav-emoji" aria-hidden="true">◎</span>
             <span>Names Marketplace</span>
           </button>
+          <button type="button" title="NFT Collections" className={`asecasino-nav-item ${utilityPanel === 'collections' ? 'is-active' : ''}`} onClick={(event) => { triggerSidebarFeedback(event); setUtilityPanel('collections'); }}>
+            <span className="asecasino-nav-emoji" aria-hidden="true">◇</span><span>NFT Collections</span>
+          </button>
         </div>
         <div className="asecasino-sidebar-caption asecasino-support-caption">DISCOVER & SUPPORT</div>
         <div className="asecasino-nav-group asecasino-support-nav">
@@ -516,7 +792,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           <button type="button" title="Responsible Gambling" className={`asecasino-nav-item ${utilityPanel === 'responsible' ? 'is-active' : ''}`} onClick={(event) => { triggerSidebarFeedback(event); setUtilityPanel('responsible'); }}><span aria-hidden="true">🛡</span><span>Responsible Gambling</span></button>
           <button type="button" title="Live Support" className={`asecasino-nav-item ${utilityPanel === 'support' ? 'is-active' : ''}`} onClick={(event) => { triggerSidebarFeedback(event); setUtilityPanel('support'); }}><span aria-hidden="true">◉</span><span>Live Support</span></button>
         </div>
-        <div className="asecasino-language-item" title="Current language: English"><span aria-hidden="true">文</span><span>Language: English</span></div>
+        <button type="button" className="asecasino-language-item" title="Language settings" onClick={() => setUtilityPanel('language')}><span aria-hidden="true">文</span><span>Language: English</span></button>
         <SupportLinks compact />
         <div className="asecasino-sidebar-foot">
           <span className="asecasino-network-dot" />
@@ -550,48 +826,8 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
 
         {page === 'lobby' && (
           <>
-          <section className="asecasino-hero" aria-label="Featured game">
-            <div className="asecasino-hero-glow" aria-hidden="true" />
-            <div className="asecasino-hero-copy">
-              <div className="asecasino-hero-label"><span /> ASE-PLAY ORIGINALS <span className="asecasino-testnet-pill">TESTNET</span></div>
-              <h3>Your next game<br /><em>starts here.</em></h3>
-              <p>ASE-PLAY is building the home of gaming on Asentum. We develop original games and are expanding into casino-style experiences, prediction markets and a growing catalogue of games from other developers.</p>
-              <div className="asecasino-hero-actions">
-                <sakuga-button className="asecasino-sakuga-cta" onClick={() => onNavigate('aseflip')}>Play ASE Flip</sakuga-button>
-                <sakuga-button variant="secondary" className="asecasino-sakuga-cta is-secondary" onClick={() => onNavigate('casino')}>Explore games</sakuga-button>
-              </div>
-            </div>
-            <div className="asecasino-hero-art" aria-hidden="true">
-              <img className="asecasino-hero-logo" src="/ase-play-logo-full.png" alt="" />
-              <div className="asecasino-art-label">NATIVE ASE <span>×</span> ASENTUM</div>
-            </div>
-          </section>
-
-          <PlayPresalePromo onOpen={onOpenClaims} />
-
-          <section className="asecyber-banner" aria-labelledby="asecyber-banner-title">
-            <img
-              className="asecyber-banner-image"
-              src="/asecyber-guardians-banner.png"
-              alt="Five ASECYBER GUARDIANS standing together in a neon futuristic city"
-              loading="lazy"
-              decoding="async"
-            />
-            <div className="asecyber-banner-shade" aria-hidden="true" />
-            <div className="asecyber-banner-frame" aria-hidden="true" />
-            <div className="asecyber-banner-copy">
-              <span className="asecyber-banner-kicker">ASE-PLAY / NFT COLLECTION</span>
-              <h3 id="asecyber-banner-title">ASECYBER GUARDIANS</h3>
-              <p><span>NFTs</span><i aria-hidden="true"> // </i>COMING SOON</p>
-            </div>
-            <span className="asecyber-banner-index" aria-hidden="true">AG / 001</span>
-          </section>
-
-          <section className="asecasino-overview" aria-label="Platform overview">
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon">▦</span><div><small>AVAILABLE NOW</small><strong>04 <span>games</span></strong></div></div>
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon violet">✧</span><div><small>IN DEVELOPMENT</small><strong>00 <span>games</span></strong></div></div>
-            <div className="asecasino-overview-item"><span className="asecasino-overview-icon green">⌁</span><div><small>NETWORK</small><strong>Asentum <span>Testnet</span></strong></div></div>
-          </section>
+            <PlayPresalePromo onOpen={onOpenClaims} />
+            <FeaturedCarousel onNavigate={onNavigate} onOpenCollections={() => setUtilityPanel('collections')} />
           </>
         )}
 
@@ -619,7 +855,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           </section>
         ) : (
         <section className="asecasino-games-section" aria-labelledby="asecasino-games-title">
-          <div className="asecasino-section-heading"><div><div className="asecasino-eyebrow">{page === 'casino' ? 'GAME CATALOGUE' : 'PICK YOUR GAME'}</div><h3 id="asecasino-games-title">{page === 'casino' ? 'All Games' : 'ASE-PLAY Originals'}</h3></div><span>{filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}</span></div>
+          <div className="asecasino-section-heading"><div><div className="asecasino-eyebrow">{page === 'casino' ? 'GAME CATALOGUE' : 'PICK YOUR GAME'}</div><h3 id="asecasino-games-title">{page === 'casino' ? 'All Games' : 'ASE-PLAY Originals & Partner Games'}</h3></div><span>{filteredGames.length} {filteredGames.length === 1 ? 'game' : 'games'}</span></div>
           <div className="asecasino-game-filters">
             <sakuga-tabs ref={categoryTabsRef} label="Game categories" selected="0">
               <option value="all">ALL GAMES</option>
@@ -629,7 +865,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           </div>
           <div className="asecasino-game-grid">
             {filteredGames.map((game) => (
-              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : game.id === 'minebet' ? 'minebet-card' : game.id === 'chickenroad' ? 'chickenroad-card' : 'flip-card'}`} onClick={() => game.externalPath ? window.location.assign(game.externalPath) : onNavigate(game.id)}>
+              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : game.id === 'minebet' ? 'minebet-card' : game.id === 'chickenroad' ? 'chickenroad-card' : 'flip-card'}`} onClick={() => { recordGameLaunch(game.id); game.externalPath ? window.location.assign(game.externalPath) : onNavigate(game.id); }}>
                 <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : game.id === 'minebet' ? 'minebet-art' : game.id === 'chickenroad' ? 'chickenroad-art' : 'flip-art'}`}>
                   <img
                     className="asecasino-game-preview"
@@ -639,7 +875,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
                     fetchPriority={game.id === 'chickenroad' ? 'high' : 'auto'}
                     decoding="async"
                   />
-                  <span className={`asecasino-status-badge ${game.status === 'AVAILABLE' ? 'badge-live' : game.status === 'PARTNER' ? 'badge-partner' : 'badge-soon'}`}>{game.status}</span>
+                  <span className={`asecasino-status-badge ${game.status === 'LIVE' || game.status === 'MULTIPLAYER' ? 'badge-live' : game.status === 'PARTNER' ? 'badge-partner' : 'badge-soon'}`}>{game.status}</span>
                 </div>
                 <div className="asecasino-game-info">
                   <div className="asecasino-game-title-row"><div><small>{game.type}</small><h4>{game.title}</h4></div><span className="asecasino-card-arrow">↗</span></div>
@@ -655,6 +891,8 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
 
         {page === 'lobby' && (
           <>
+          <GameActivityHud />
+
           <section className="asecasino-player-strip" aria-label="Your local ASE Flip stats">
             <div><div className="asecasino-eyebrow">YOUR PLAYER SNAPSHOT</div><h3>Your journey so far</h3><p>ASE Flip stats saved in this browser — not a live platform-wide leaderboard.</p></div>
             <div className="asecasino-player-stat"><small>WINS</small><strong>{playerStats.wins}</strong></div>
@@ -670,7 +908,16 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
         <div className="asecasino-utility-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setUtilityPanel(''); }}>
           <section className="asecasino-utility-dialog" role="dialog" aria-modal="true" aria-labelledby="asecasino-utility-title">
             <button type="button" className="asecasino-utility-close" onClick={() => setUtilityPanel('')} aria-label="Close panel">×</button>
-            {utilityPanel === 'sponsorships' ? <>
+            {utilityPanel === 'collections' ? <>
+              <div className="asecasino-eyebrow">ASE-PLAY / NFT COLLECTIONS</div>
+              <h3 id="asecasino-utility-title">ASECYBER GUARDIANS</h3>
+              <p>The first featured collection is being prepared for the Asentum ecosystem. Collection details and marketplace access will be published when the launch is ready.</p>
+              <div className="asecasino-utility-callout"><strong>Collection status</strong><span>Coming soon · Follow ASE-PLAY announcements for launch details.</span></div>
+            </> : utilityPanel === 'language' ? <>
+              <div className="asecasino-eyebrow">PREFERENCES</div>
+              <h3 id="asecasino-utility-title">Language</h3>
+              <p>English is currently the available interface language. Additional languages will appear here when translations are ready.</p>
+            </> : utilityPanel === 'sponsorships' ? <>
               <div className="asecasino-eyebrow">PARTNER WITH ASE-PLAY</div>
               <h3 id="asecasino-utility-title">Sponsorships & game partners</h3>
               <p>We welcome conversations with game studios, ecosystem projects, brands and creators who want to reach the Asentum community.</p>
@@ -820,6 +1067,14 @@ function AsePlayApp() {
   const [currentBlock, setCurrentBlock] = useState(null);
   const [showInfo, setShowInfo] = useState(false);
   const [activePage, setActivePage] = useState(() => pageFromPath(window.location.pathname));
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('aseplay:theme');
+      return saved === 'light' || saved === 'dark' ? saved : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
   const [showPlayLaunchPopup, setShowPlayLaunchPopup] = useState(() => {
     if (pageFromPath(window.location.pathname) !== 'lobby') return false;
     try { return window.localStorage.getItem(PLAY_LAUNCH_POPUP_KEY) !== 'dismissed'; }
@@ -827,7 +1082,6 @@ function AsePlayApp() {
   });
   const [activeGame, setActiveGame] = useState(() => pageFromPath(window.location.pathname) === 'wormhole' ? 'wormhole' : 'flip');
   const [flipAsset, setFlipAsset] = useState('play');
-  const [neonTheme, setNeonTheme] = useState(() => window.localStorage.getItem('aseflip:neon') === 'true');
   const [muted, setMuted] = useState(() => window.localStorage.getItem('aseflip:muted') === 'true');
   const [playerStats, setPlayerStats] = useState(() => {
     try { return JSON.parse(window.localStorage.getItem(STATS_STORAGE_KEY)) || { wins: 0, losses: 0, streak: 0, bestStreak: 0 }; }
@@ -909,6 +1163,25 @@ function AsePlayApp() {
     setRecent((previous) => [{ id: String(round.id), label: formatX(shown), won }, ...previous.filter((entry) => entry.id !== String(round.id))].slice(0, 6));
     refresh();
   }, [playMode, playController.lastRound, targetMultiplier, refresh]);
+
+  useEffect(() => {
+    // Count a direct deep-link visit once when the app first mounts on a game route.
+    const initialPage = pageFromPath(window.location.pathname);
+    if (GAME_ACTIVITY_IDS.includes(initialPage)) recordGameLaunch(initialPage);
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('aseplay:theme', theme);
+      document.documentElement.dataset.asePlayTheme = theme;
+    } catch {
+      // Theme remains available for the current session when storage is restricted.
+    }
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.setAttribute('content', theme === 'light' ? '#F4F7FB' : '#080C14');
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((current) => current === 'dark' ? 'light' : 'dark');
 
   const navigateTo = (page) => {
     const target = PAGE_PATHS[page] || '/';
@@ -1859,7 +2132,8 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       onMouseMove={handleMouseMove}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`aseflip-app relative ${neonTheme ? 'aseflip-neon' : ''} ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col ${activePage === 'names' ? 'justify-start' : 'justify-between'} overflow-x-clip selection:bg-indigo-500 selection:text-white`}
+      data-theme={theme}
+      className={`aseflip-app relative ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col ${activePage === 'names' ? 'justify-start' : 'justify-between'} overflow-x-clip selection:bg-indigo-500 selection:text-white`}
     >
       {showPlayLaunchPopup && activePage === 'lobby' && dailyRewardQueue.length === 0 && (
         <PlayLaunchPopup onClose={dismissPlayLaunchPopup} onClaim={openPlayClaims} />
@@ -2114,7 +2388,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
               touchAction: 'none',
               cursor: isDraggingNotification ? 'grabbing' : 'grab',
             }}
-            className={`fixed z-[125] inline-flex select-none items-center gap-2 rounded-full border border-cyan-300/35 bg-[#081426]/95 px-4 py-3 text-xs font-black text-cyan-100 shadow-[0_12px_36px_rgba(0,0,0,0.55),0_0_22px_rgba(34,211,238,0.18)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-cyan-200/70 hover:bg-[#10233c] ${isDraggingNotification ? 'scale-[1.03] shadow-[0_16px_42px_rgba(34,211,238,0.24)]' : ''} ${notificationPosition ? '' : 'bottom-4 right-4'}`}
+            className={`aseplay-notification-float-hidden fixed z-[125] inline-flex select-none items-center gap-2 rounded-full border border-cyan-300/35 bg-[#081426]/95 px-4 py-3 text-xs font-black text-cyan-100 shadow-[0_12px_36px_rgba(0,0,0,0.55),0_0_22px_rgba(34,211,238,0.18)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-cyan-200/70 hover:bg-[#10233c] ${isDraggingNotification ? 'scale-[1.03] shadow-[0_16px_42px_rgba(34,211,238,0.24)]' : ''} ${notificationPosition ? '' : 'bottom-4 right-4'}`}
           >
             <span className="text-base">🔔</span>
             Notifications
@@ -2131,7 +2405,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         style={{ opacity: isHovered ? 1 : 0, background: `radial-gradient(600px circle at ${mousePos.x}px ${mousePos.y}px, rgba(99, 102, 241, 0.08), transparent 80%)` }}
       />
 
-      <header className="asecasino-header relative z-30 border-b border-slate-900/80 bg-[#070914] px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+      <header className="asecasino-header relative z-30 px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => navigateTo('lobby')}
@@ -2144,18 +2418,39 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <span className="block text-[10px] text-indigo-400 font-semibold tracking-widest uppercase mt-1">The Home of Gaming on Asentum</span>
           </span>
         </button>
-        <div className="flex items-center space-x-2 sm:space-x-3">
-          {(activePage !== 'lobby' && activePage !== 'casino') && <button type="button" onClick={() => navigateTo('lobby')} className="rounded-xl border border-slate-700 px-3 py-2 text-[10px] font-extrabold text-slate-200 transition hover:border-cyan-400 hover:text-cyan-200">← Lobby</button>}
-          <div className="bg-[#0e1024] border border-slate-800/80 px-3 sm:px-4 py-2 rounded-xl flex items-center space-x-2 text-xs shadow-inner">
-            <span className="text-slate-400 hidden sm:inline">Balance:</span>
-            <span className="font-extrabold text-cyan-300 font-mono">{formattedWalletBalance} ASE</span>
+        <div className="aseplay-header-actions flex items-center space-x-2 sm:space-x-3">
+          {(activePage !== 'lobby' && activePage !== 'casino') && <button type="button" onClick={() => navigateTo('lobby')} className="aseplay-header-quiet-button">← Lobby</button>}
+          <div className="aseplay-header-balance">
+            <span>Balance</span>
+            <strong>{formattedWalletBalance} ASE</strong>
           </div>
+          <span className="aseplay-network-pill"><i /> Asentum Testnet</span>
+          <button
+            type="button"
+            className="aseplay-header-notifications"
+            onClick={() => setShowRewardInbox((open) => !open)}
+            aria-label="Open notification inbox"
+            aria-expanded={showRewardInbox}
+          >
+            <span aria-hidden="true">🔔</span><span>Notifications</span>
+            {rewardNotifications.filter((item) => !item.read).length > 0 && <b>{rewardNotifications.filter((item) => !item.read).length}</b>}
+          </button>
+          <button
+            type="button"
+            className="aseplay-theme-toggle"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            <span aria-hidden="true">{theme === 'dark' ? '☼' : '☾'}</span>
+            <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+          </button>
           {!connected && (
             <button
               type="button"
               onClick={openConnect}
               disabled={vault.connecting}
-              className="px-5 py-2.5 rounded-xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 transition-all shadow-lg shadow-indigo-600/30 text-xs text-white cursor-pointer disabled:opacity-60"
+              className="aseplay-connect-button px-5 py-2.5 rounded-xl font-bold transition-all text-xs cursor-pointer disabled:opacity-60"
             >
               {vault.connecting ? 'Connecting…' : 'Connect Wallet'}
             </button>
@@ -2164,7 +2459,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
               openConnect() does nothing if it is not rendered. Visually hidden until an
               Asentum wallet is connected (then it shows the usual address menu). */}
           <ConnectButton
-            className={connected && !vaultActive ? 'px-5 py-2.5 rounded-xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 transition-all shadow-lg shadow-indigo-600/30 text-xs text-white cursor-pointer' : undefined}
+            className={connected && !vaultActive ? 'aseplay-connect-button px-5 py-2.5 rounded-xl font-bold transition-all text-xs cursor-pointer' : undefined}
             style={connected && !vaultActive ? undefined : { position: 'absolute', width: 1, height: 1, padding: 0, overflow: 'hidden', pointerEvents: 'none', color: 'transparent', fontSize: 0 }}
             bg="transparent"
             border="none"
@@ -2176,7 +2471,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
               type="button"
               onClick={() => vault.disconnect()}
               title="AseVault connected — click to disconnect"
-              className="px-4 py-2.5 rounded-xl font-bold border border-cyan-500/40 bg-[#0e1024] hover:border-cyan-300 transition-all text-xs text-cyan-200 cursor-pointer"
+              className="aseplay-vault-button px-4 py-2.5 rounded-xl font-bold transition-all text-xs cursor-pointer"
             >
               AseVault · {shortAddress(vault.address)} · Disconnect
             </button>
@@ -2184,7 +2479,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           {!connected && vault.error && <span className="max-w-[220px] text-[10px] text-rose-400">{vault.error}</span>}
         </div>
         {activePage === 'aseflip' && <div className="aseflip-tools flex flex-wrap items-center justify-end gap-2 mt-2 sm:mt-0">
-          <button type="button" onClick={() => setNeonTheme((value) => { const next = !value; window.localStorage.setItem('aseflip:neon', String(next)); return next; })} className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400" title="Switch theme">{neonTheme ? '🌙 Dark' : '✨ Neon'}</button>
+          
           <button type="button" onClick={() => setMuted((value) => { const next = !value; window.localStorage.setItem('aseflip:muted', String(next)); return next; })} className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400" title="Toggle result sounds">{muted ? '🔇 Muted' : '🔊 Sound'}</button>
           <label className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-slate-300 hover:border-cyan-400 cursor-pointer">♫ Add music<input type="file" accept="audio/*" className="hidden" onChange={onMusicFile} /></label>
           {musicUrl && <button type="button" onClick={() => { const audio = musicRef.current; if (!audio) return; if (audio.paused) { audio.volume = musicVolume; audio.play().catch(() => {}); } else audio.pause(); }} className="rounded-lg border border-slate-700 px-2.5 py-2 text-[10px] font-bold text-cyan-200">{musicPlaying ? 'Pause music' : 'Play music'}</button>}
@@ -2192,7 +2487,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       </header>
 
       {activePage === 'names' ? (
-        <NamesMarketplace client={client} marketplaceContract={namesMarketplaceContract} registryContract={nameRegistryContract} connected={connected} walletAddress={marketplaceWalletAddress} walletDisplayAddress={walletNativeAddress || address} rpcUrl={activeRpcUrl} openConnect={openConnect} />
+        <NamesMarketplace client={client} marketplaceContract={namesMarketplaceContract} registryContract={nameRegistryContract} connected={connected} walletAddress={marketplaceWalletAddress} walletDisplayAddress={walletNativeAddress || address} rpcUrl={activeRpcUrl} openConnect={openConnect} theme={theme} onThemeChange={toggleTheme} />
       ) : activePage === 'wormhole' ? (
         <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 items-stretch justify-center p-2 sm:p-4">
           <Suspense fallback={<div className="flex min-h-[60vh] w-full items-center justify-center rounded-2xl border border-cyan-400/20 bg-[#08131e] text-sm font-bold text-cyan-100">Loading Wormhole City…</div>}>
@@ -2213,7 +2508,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} connected={connected} walletAddress={walletNativeAddress || address} openConnect={openConnect} onOpenClaims={openPlayClaims} />
       ) : (
       <>
-      <nav className="relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
+      <nav className="aseflip-game-nav relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
         <div role="tablist" aria-label="AseFlip games" className="inline-flex max-w-full flex-wrap gap-2 rounded-2xl border border-slate-800 bg-[#090b18] p-1.5 shadow-lg">
           <button
             id="aseflip-tab-flip"
@@ -2238,7 +2533,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       </nav>
 
-      <section className="relative z-10 max-w-6xl w-[calc(100%-2rem)] mx-auto mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Your local play stats">
+      <section className="aseflip-player-stats relative z-10 max-w-6xl w-[calc(100%-2rem)] mx-auto mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Your local play stats">
         <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Your wins</p><p className="text-lg font-black text-emerald-300">{playerStats.wins}</p></div>
         <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Your losses</p><p className="text-lg font-black text-rose-300">{playerStats.losses}</p></div>
         <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Win streak</p><p className="text-lg font-black text-cyan-300">{playerStats.streak} 🔥</p></div>
@@ -2278,10 +2573,10 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       )}
 
-      <main className="relative z-10 max-w-4xl mx-auto px-4 py-8 w-full flex-1 flex items-center justify-center">
+      <main className="aseflip-game-main relative z-10 max-w-4xl mx-auto px-4 py-8 w-full flex-1 flex items-center justify-center">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 w-full items-stretch">
 
-          <div className="md:col-span-5 bg-[#0b0e1d]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 flex flex-col justify-between shadow-2xl transition-all duration-300 hover:border-indigo-500/30">
+          <div className="aseflip-control-card md:col-span-5 bg-[#0b0e1d]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 flex flex-col justify-between shadow-2xl transition-all duration-300 hover:border-indigo-500/30">
             <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-[11px] font-black uppercase tracking-widest text-indigo-400">{effectiveMode === 'custom' ? 'Your Flip' : 'Quick Flips'}</h2>
@@ -2455,13 +2750,13 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <button
               onClick={playSelected}
               disabled={playDisabled}
-              className="mt-6 w-full bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-500 hover:from-indigo-500 hover:to-cyan-400 text-white py-3.5 rounded-xl font-black tracking-wider text-xs uppercase shadow-lg shadow-indigo-600/30 transition-all transform active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="aseflip-play-button mt-6 w-full text-white py-3.5 rounded-xl font-black tracking-wider text-xs uppercase transition-all transform active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {buttonLabel}
             </button>
           </div>
 
-          <div className="md:col-span-7 bg-[#0b0e1d]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl transition-all duration-300 hover:border-indigo-500/30 min-h-[380px]">
+          <div className="aseflip-result-card md:col-span-7 bg-[#0b0e1d]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl transition-all duration-300 hover:border-indigo-500/30 min-h-[380px]">
             <div className="flex-1 flex flex-col items-center justify-center space-y-4">
               <div className={`relative aseflip-multiplier-stage ${multiplierAnimating ? 'is-counting' : ''} ${multiplierLanded ? 'is-landed' : ''}`}>
                 <div className={`aseflip-multiplier-aura absolute -inset-2 rounded-full bg-gradient-to-r ${glowColor} opacity-20 blur-xl animate-pulse transition-all duration-500`}></div>
@@ -2513,7 +2808,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </section>
       )}
 
-      <footer className="relative z-10 text-center px-4 py-4 text-[11px] text-slate-500 border-t border-slate-900/80 bg-[#070914]/80 backdrop-blur-md space-y-1">
+      <footer className="aseflip-game-footer relative z-10 text-center px-4 py-4 text-[11px] text-slate-500 border-t border-slate-900/80 bg-[#070914]/80 backdrop-blur-md space-y-1">
         <div>
           ASE-PLAY · The Home of Gaming on Asentum · Testnet environment
           {(playMode ? PLAY_FLIP_V3_CONTRACT_ADDRESS : CONTRACT_ADDRESS) && (
