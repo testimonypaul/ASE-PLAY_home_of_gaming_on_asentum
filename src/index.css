@@ -2654,3 +2654,287 @@ a.asecasino-nav-item:focus-visible { outline: 2px solid #65dff4; outline-offset:
 .aseflip-app .aseplay-christmas-brand-icon.is-reward .aseplay-christmas-brand-tree { font-size: 12px; }
 .aseflip-app .aseplay-christmas-brand-icon.is-reward .aseplay-christmas-brand-tree.tree-left { left: -5px; }
 .aseflip-app .aseplay-christmas-brand-icon.is-reward .aseplay-christmas-brand-tree.tree-right { right: -5px; font-size: 10px; }
+
+
+/* Full-screen Poly Militia launch takeover — reappears on every fresh page load. */
+.aseflip-app .poly-militia-launch-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  padding: clamp(10px, 2.2vw, 28px);
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse at 18% 10%, rgba(8, 145, 178, .19), transparent 42%),
+    radial-gradient(ellipse at 85% 90%, rgba(22, 101, 52, .16), transparent 42%),
+    rgba(1, 5, 12, .91);
+  -webkit-backdrop-filter: blur(13px);
+  backdrop-filter: blur(13px);
+  animation: poly-militia-launch-backdrop-in .28s ease-out both;
+}
+.aseflip-app .poly-militia-launch-card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr);
+  width: min(1080px, 100%);
+  min-height: min(620px, calc(100dvh - 36px));
+  max-height: calc(100dvh - 36px);
+  overflow: hidden;
+  border: 1px solid rgba(92, 195, 218, .36);
+  border-radius: 23px;
+  background: linear-gradient(135deg, #101d2c, #07111e 58%, #0c1b18);
+  box-shadow: 0 32px 110px rgba(0,0,0,.72), 0 0 65px rgba(8,145,178,.14), inset 0 1px rgba(255,255,255,.07);
+  animation: poly-militia-launch-card-in .42s cubic-bezier(.2,.8,.2,1) both;
+}
+.aseflip-app .poly-militia-launch-card::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  z-index: 5;
+  border: 1px solid rgba(226, 245, 255, .075);
+  border-radius: 17px;
+  pointer-events: none;
+}
+.aseflip-app .poly-militia-launch-lights {
+  position: absolute;
+  z-index: 8;
+  top: 0;
+  left: 7%;
+  right: 7%;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  height: 17px;
+  pointer-events: none;
+}
+.aseflip-app .poly-militia-launch-lights span {
+  position: relative;
+  width: 7px;
+  height: 11px;
+  border-radius: 3px 3px 5px 5px;
+  background: #facc15;
+  box-shadow: 0 0 12px rgba(250,204,21,.75);
+}
+.aseflip-app .poly-militia-launch-lights span:nth-child(3n+2) { background: #fb7185; box-shadow: 0 0 12px rgba(251,113,133,.75); }
+.aseflip-app .poly-militia-launch-lights span:nth-child(3n) { background: #86efac; box-shadow: 0 0 12px rgba(134,239,172,.72); }
+.aseflip-app .poly-militia-launch-lights span:nth-child(4n) { background: #67e8f9; box-shadow: 0 0 12px rgba(103,232,249,.75); }
+.aseflip-app .poly-militia-launch-close {
+  position: absolute;
+  z-index: 12;
+  top: 18px;
+  right: 18px;
+  display: grid;
+  width: 39px;
+  height: 39px;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.28);
+  border-radius: 50%;
+  background: rgba(3, 10, 18, .78);
+  color: #fff;
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background .18s ease, transform .18s ease, border-color .18s ease;
+}
+.aseflip-app .poly-militia-launch-close:hover {
+  border-color: rgba(248,113,113,.8);
+  background: rgba(185,28,28,.9);
+  transform: rotate(90deg);
+}
+.aseflip-app .poly-militia-launch-art {
+  position: relative;
+  min-width: 0;
+  min-height: 100%;
+  overflow: hidden;
+  background: #081321;
+}
+.aseflip-app .poly-militia-launch-art > img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.aseflip-app .poly-militia-launch-art-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(3,8,15,.04), rgba(3,8,15,.13) 67%, rgba(3,8,15,.56)),
+    linear-gradient(0deg, rgba(3,8,15,.66), transparent 52%);
+}
+.aseflip-app .poly-militia-launch-art-label {
+  position: absolute;
+  left: 29px;
+  bottom: 27px;
+  color: #b8f5ff;
+  font-size: 9px;
+  font-weight: 950;
+  letter-spacing: .19em;
+  text-shadow: 0 2px 12px rgba(0,0,0,.8);
+}
+.aseflip-app .poly-militia-launch-art-stamp {
+  position: absolute;
+  right: 28px;
+  top: 25%;
+  padding: 11px 15px;
+  border: 1px solid rgba(253,186,116,.7);
+  background: rgba(124,45,18,.48);
+  color: #ffe0bf;
+  font-family: Orbitron, Rajdhani, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 950;
+  letter-spacing: .14em;
+  line-height: 1;
+  text-align: center;
+  transform: rotate(5deg);
+  box-shadow: 0 7px 28px rgba(0,0,0,.3);
+}
+.aseflip-app .poly-militia-launch-snow {
+  position: absolute;
+  z-index: 2;
+  color: rgba(226, 248, 255, .92);
+  text-shadow: 0 0 16px rgba(125,211,252,.8);
+  pointer-events: none;
+}
+.aseflip-app .poly-militia-launch-snow.snow-a { top: 18%; left: 10%; font-size: 26px; }
+.aseflip-app .poly-militia-launch-snow.snow-b { right: 13%; bottom: 20%; color: #fcd34d; font-size: 25px; }
+.aseflip-app .poly-militia-launch-copy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: clamp(35px, 5vw, 58px) clamp(25px, 4.1vw, 48px);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(22,163,74,.10), transparent 48%),
+    linear-gradient(160deg, rgba(15,31,46,.99), rgba(7,15,26,.99) 68%, rgba(8,25,22,.99));
+}
+.aseflip-app .poly-militia-launch-kicker {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #f8d58e;
+  font-size: 9px;
+  font-weight: 950;
+  letter-spacing: .16em;
+}
+.aseflip-app .poly-militia-launch-kicker i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 12px rgba(74,222,128,.78);
+}
+.aseflip-app .poly-militia-launch-copy h2 {
+  margin: 21px 0 14px;
+  color: #f7fbff;
+  font-family: Orbitron, Rajdhani, system-ui, sans-serif;
+  font-size: clamp(27px, 3.5vw, 43px);
+  font-weight: 950;
+  letter-spacing: -.055em;
+  line-height: 1.08;
+}
+.aseflip-app .poly-militia-launch-copy h2 em {
+  color: #67dff2;
+  font-style: normal;
+  text-shadow: 0 0 28px rgba(34,211,238,.18);
+}
+.aseflip-app .poly-militia-launch-copy > p {
+  max-width: 410px;
+  margin: 0;
+  color: #a7b8c9;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.aseflip-app .poly-militia-launch-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 21px 0 25px;
+}
+.aseflip-app .poly-militia-launch-features span {
+  padding: 7px 8px;
+  border: 1px solid rgba(97,145,167,.28);
+  border-radius: 5px;
+  background: rgba(8,145,178,.08);
+  color: #b4dce7;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .08em;
+}
+.aseflip-app .poly-militia-launch-play {
+  display: flex;
+  width: 100%;
+  min-height: 49px;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  border: 1px solid rgba(253,186,116,.55);
+  border-radius: 9px;
+  background: linear-gradient(105deg, #b91c1c, #dc2626 52%, #166534);
+  color: white;
+  font-size: 10px;
+  font-weight: 950;
+  letter-spacing: .14em;
+  box-shadow: 0 10px 28px rgba(153,27,27,.24);
+  cursor: pointer;
+  transition: filter .18s ease, transform .18s ease;
+}
+.aseflip-app .poly-militia-launch-play:hover { filter: brightness(1.13); transform: translateY(-2px); }
+.aseflip-app .poly-militia-launch-continue {
+  min-height: 39px;
+  margin-top: 7px;
+  border: 0;
+  background: transparent;
+  color: #8598aa;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .11em;
+  cursor: pointer;
+}
+.aseflip-app .poly-militia-launch-continue:hover { color: #e2f6ff; }
+.aseflip-app .poly-militia-launch-signoff {
+  margin-top: 21px;
+  color: #647d91;
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: .16em;
+}
+.aseflip-app .poly-militia-launch-signoff b { padding: 0 5px; color: #54cfe4; }
+@keyframes poly-militia-launch-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes poly-militia-launch-card-in { from { opacity: 0; transform: translateY(16px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (max-width: 760px) {
+  .aseflip-app .poly-militia-launch-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(170px, 36dvh) auto;
+    width: min(560px, 100%);
+    max-height: calc(100dvh - 20px);
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .aseflip-app .poly-militia-launch-art { min-height: 170px; }
+  .aseflip-app .poly-militia-launch-art-label { left: 21px; bottom: 18px; font-size: 8px; }
+  .aseflip-app .poly-militia-launch-art-stamp { top: 22%; right: 22px; font-size: 11px; }
+  .aseflip-app .poly-militia-launch-copy { padding: 24px 23px 21px; }
+  .aseflip-app .poly-militia-launch-copy h2 { margin: 13px 0 9px; font-size: clamp(27px, 8vw, 36px); }
+  .aseflip-app .poly-militia-launch-copy > p { font-size: 11px; line-height: 1.65; }
+  .aseflip-app .poly-militia-launch-features { margin: 14px 0 16px; }
+  .aseflip-app .poly-militia-launch-play { min-height: 44px; }
+  .aseflip-app .poly-militia-launch-signoff { margin-top: 12px; }
+  .aseflip-app .poly-militia-launch-close { top: 15px; right: 15px; }
+}
+@media (max-width: 390px) {
+  .aseflip-app .poly-militia-launch-overlay { padding: 8px; }
+  .aseflip-app .poly-militia-launch-card { grid-template-rows: 155px auto; border-radius: 16px; }
+  .aseflip-app .poly-militia-launch-copy { padding: 19px 17px 17px; }
+  .aseflip-app .poly-militia-launch-features span { font-size: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aseflip-app .poly-militia-launch-overlay,
+  .aseflip-app .poly-militia-launch-card { animation: none !important; }
+  .aseflip-app .poly-militia-launch-play { transition: none !important; }
+}
