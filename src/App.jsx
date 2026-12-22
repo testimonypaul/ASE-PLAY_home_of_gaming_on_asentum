@@ -614,6 +614,8 @@ function PolyMilitiaChristmasPromo({ onPlay, onDismiss }) {
 }
 
 
+let hasShownPolyMilitiaLaunchOverlay = false;
+
 function PolyMilitiaLaunchOverlay({ onPlay, onDismiss }) {
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -699,11 +701,15 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
   const toastRef = useRef(null);
   const [pageAnimating, setPageAnimating] = useState(false);
   const [showPolyMilitiaPromo, setShowPolyMilitiaPromo] = useState(false);
-  const [showPolyMilitiaLaunchOverlay, setShowPolyMilitiaLaunchOverlay] = useState(() => page === 'lobby' || page === 'casino' || page === 'names' || page === 'presale');
+  const [showPolyMilitiaLaunchOverlay, setShowPolyMilitiaLaunchOverlay] = useState(false);
   useEffect(() => {
-    // The full-screen launch announcement is intentionally session-only: it returns on every fresh page load.
-    setShowPolyMilitiaLaunchOverlay(page === 'lobby' || page === 'casino' || page === 'names' || page === 'presale');
-  }, [page]);
+    // Show once per browser page load, then let visitors navigate freely until they refresh.
+    const isSitePage = page === 'lobby' || page === 'casino' || page === 'names' || page === 'presale';
+    if (!hasShownPolyMilitiaLaunchOverlay && isSitePage) {
+      hasShownPolyMilitiaLaunchOverlay = true;
+      setShowPolyMilitiaLaunchOverlay(true);
+    }
+  }, []);
   useEffect(() => {
     setPageAnimating(true);
     const timer = window.setTimeout(() => setPageAnimating(false), 420);
