@@ -2425,3 +2425,232 @@ a.asecasino-nav-item:focus-visible { outline: 2px solid #65dff4; outline-offset:
   .aseflip-app .poly-militia-christmas-close,
   .aseflip-app .poly-militia-christmas-cta { transition: none; }
 }
+
+
+/* ASE-PLAY seasonal atmosphere — gentle snow and warm Christmas lights */
+.aseflip-app .aseplay-christmas-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.aseflip-app .aseplay-christmas-snow span {
+  position: absolute;
+  top: -34px;
+  display: block;
+  color: rgba(226, 246, 255, .88);
+  line-height: 1;
+  text-shadow: 0 0 8px rgba(186, 230, 253, .34);
+  will-change: transform;
+  animation-name: aseplay-christmas-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes aseplay-christmas-snowfall {
+  0% { transform: translate3d(0, -5vh, 0) rotate(0deg); }
+  50% { transform: translate3d(calc(var(--snow-drift) * .55), 48vh, 0) rotate(150deg); }
+  100% { transform: translate3d(var(--snow-drift), 108vh, 0) rotate(310deg); }
+}
+.aseflip-app .aseplay-christmas-garland {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 82;
+  height: 25px;
+  pointer-events: none;
+  overflow: hidden;
+}
+.aseflip-app .aseplay-christmas-garland-wire {
+  position: absolute;
+  top: -12px;
+  left: -3%;
+  width: 106%;
+  height: 34px;
+  border-bottom: 1.5px solid rgba(154, 190, 198, .52);
+  border-radius: 0 0 50% 50%;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,.38));
+}
+.aseflip-app .aseplay-christmas-bulb {
+  position: absolute;
+  top: 9px;
+  width: 7px;
+  height: 10px;
+  border-radius: 45% 45% 55% 55%;
+  background: #facc15;
+  box-shadow: 0 0 7px currentColor, 0 0 14px currentColor;
+  transform: rotate(-8deg);
+  animation: aseplay-christmas-twinkle 2.6s ease-in-out infinite alternate;
+}
+.aseflip-app .aseplay-christmas-bulb::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 2px;
+  width: 3px;
+  height: 3px;
+  border-radius: 1px;
+  background: rgba(210, 221, 225, .9);
+}
+.aseflip-app .aseplay-christmas-bulb.bulb-0 { color: #fb7185; background: #fb7185; }
+.aseflip-app .aseplay-christmas-bulb.bulb-1 { color: #86efac; background: #86efac; }
+.aseflip-app .aseplay-christmas-bulb.bulb-2 { color: #67e8f9; background: #67e8f9; }
+.aseflip-app .aseplay-christmas-bulb.bulb-3 { color: #fcd34d; background: #fcd34d; }
+@keyframes aseplay-christmas-twinkle {
+  from { opacity: .58; filter: brightness(.82); }
+  to { opacity: 1; filter: brightness(1.28); }
+}
+.aseflip-app .aseplay-christmas-ornament {
+  position: fixed;
+  top: 27px;
+  z-index: 81;
+  width: 16px;
+  height: 19px;
+  border-radius: 48% 48% 52% 52%;
+  pointer-events: none;
+  box-shadow: inset -3px -3px 5px rgba(0,0,0,.28), 0 3px 10px rgba(0,0,0,.22), 0 0 11px currentColor;
+}
+.aseflip-app .aseplay-christmas-ornament::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: -12px;
+  width: 1px;
+  height: 12px;
+  background: rgba(202, 213, 220, .62);
+}
+.aseflip-app .aseplay-christmas-ornament::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: -2px;
+  width: 6px;
+  height: 3px;
+  border-radius: 2px 2px 0 0;
+  background: #d8c28d;
+}
+.aseflip-app .aseplay-christmas-ornament.ornament-left {
+  left: clamp(18px, 3vw, 42px);
+  color: rgba(239, 68, 68, .82);
+  background: radial-gradient(circle at 30% 25%, #fecaca, #dc2626 58%, #7f1d1d);
+}
+.aseflip-app .aseplay-christmas-ornament.ornament-right {
+  right: clamp(18px, 3vw, 42px);
+  color: rgba(250, 204, 21, .84);
+  background: radial-gradient(circle at 30% 25%, #fef3c7, #eab308 58%, #854d0e);
+}
+@media (max-width: 640px) {
+  .aseflip-app .aseplay-christmas-snow span:nth-child(3n) { display: none; }
+  .aseflip-app .aseplay-christmas-bulb { width: 6px; height: 8px; top: 8px; }
+  .aseflip-app .aseplay-christmas-ornament { width: 12px; height: 15px; top: 23px; }
+  .aseflip-app .aseplay-christmas-ornament.ornament-left { left: 9px; }
+  .aseflip-app .aseplay-christmas-ornament.ornament-right { right: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aseflip-app .aseplay-christmas-snow { display: none; }
+  .aseflip-app .aseplay-christmas-bulb { animation: none; }
+}
+
+
+/* Festive treatment for the ASE-PLAY logo marks */
+.aseflip-app .aseplay-christmas-brand-icon {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+}
+.aseflip-app .aseplay-christmas-brand-icon > img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 9px rgba(34, 211, 238, .32));
+}
+.aseflip-app .asecasino-sidebar-brand .aseplay-christmas-brand-icon {
+  display: inline-flex;
+  gap: 0;
+  min-width: 30px;
+}
+.aseflip-app .aseplay-christmas-brand-icon.is-reward {
+  width: 32px;
+  height: 32px;
+  flex-basis: 32px;
+}
+.aseflip-app .aseplay-christmas-brand-icon.is-header {
+  width: 44px;
+  height: 44px;
+  flex-basis: 44px;
+}
+.aseflip-app .aseplay-christmas-brand-hat {
+  position: absolute;
+  z-index: 4;
+  top: -5px;
+  right: 0;
+  width: 16px;
+  height: 12px;
+  transform: rotate(22deg);
+  transform-origin: 80% 90%;
+  border-radius: 80% 8% 10% 10%;
+  background: linear-gradient(145deg, #fb7185 0%, #dc2626 60%, #991b1b 100%);
+  clip-path: polygon(2% 100%, 93% 100%, 70% 0, 59% 10%, 42% 37%);
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,.38));
+}
+.aseflip-app .aseplay-christmas-brand-hat::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 5px;
+  background: #fff7ed;
+}
+.aseflip-app .aseplay-christmas-brand-hat::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 5px rgba(255,255,255,.8);
+}
+.aseflip-app .aseplay-christmas-brand-tree {
+  position: absolute;
+  z-index: 5;
+  bottom: -5px;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1;
+  text-shadow: 0 2px 5px rgba(0,0,0,.6), 0 0 5px rgba(34,197,94,.32);
+  pointer-events: none;
+}
+.aseflip-app .aseplay-christmas-brand-tree.tree-left {
+  left: -6px;
+  transform: rotate(-7deg);
+}
+.aseflip-app .aseplay-christmas-brand-tree.tree-right {
+  right: -6px;
+  bottom: -4px;
+  font-size: 10px;
+  transform: rotate(7deg);
+}
+.aseflip-app .aseplay-christmas-brand-icon.is-header .aseplay-christmas-brand-tree {
+  font-size: 15px;
+  bottom: -6px;
+}
+.aseflip-app .aseplay-christmas-brand-icon.is-header .aseplay-christmas-brand-tree.tree-left { left: -7px; }
+.aseflip-app .aseplay-christmas-brand-icon.is-header .aseplay-christmas-brand-tree.tree-right { right: -7px; font-size: 12px; }
+.aseflip-app .aseplay-christmas-brand-icon.is-reward .aseplay-christmas-brand-tree { font-size: 12px; }
+.aseflip-app .aseplay-christmas-brand-icon.is-reward .aseplay-christmas-brand-tree.tree-left { left: -5px; }
+.aseflip-app .aseplay-christmas-brand-icon.is-reward .aseplay-christmas-brand-tree.tree-right { right: -5px; font-size: 10px; }

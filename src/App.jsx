@@ -780,7 +780,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
     <div className={`asecasino-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <aside id="aseplay-sidebar" className={`asecasino-sidebar ${sidebarCollapsed ? 'is-collapsed' : ''}`} aria-label="ASE-PLAY navigation">
         <button type="button" className="asecasino-sidebar-brand" onClick={() => onNavigate('lobby')} aria-label="ASE-PLAY home">
-          <img src="/ase-play-logo-icon.png" alt="" />
+          <AsePlayChristmasBrandIcon />
           <span><strong>ASE-PLAY</strong><small>GAMING ON ASENTUM</small></span>
         </button>
         <div className="asecasino-sidebar-top">
@@ -2019,6 +2019,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       data-theme={theme}
       className={`aseflip-app relative ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col ${activePage === 'names' ? 'justify-start' : 'justify-between'} overflow-x-clip selection:bg-indigo-500 selection:text-white`}
     >
+      <AsePlayChristmasAtmosphere />
       {showConfetti && <div className="aseflip-confetti pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden="true">{Array.from({ length: 42 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 9) * 0.08}s`, animationDuration: `${1.6 + (i % 8) * 0.14}s` }}>✦</span>)}</div>}
       {dailyRewardQueue.length > 0 && !dailyRewardMinimized && (
         <div
@@ -2051,7 +2052,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <div className="relative px-5 pb-6 pt-5 sm:px-9 sm:pb-9 sm:pt-7">
               <header className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
                 <div className="flex min-w-0 items-center gap-2.5 text-left">
-                  <img src="/ase-play-logo-icon.png" alt="" className="h-8 w-auto drop-shadow-[0_0_12px_rgba(34,211,238,0.4)]" />
+                  <AsePlayChristmasBrandIcon className="is-reward" />
                   <div className="min-w-0">
                     <p className="truncate text-[10px] font-black tracking-[0.2em] text-cyan-200">ASE-PLAY</p>
                     <p className="truncate text-[9px] font-bold tracking-[0.16em] text-slate-500">COMMUNITY REWARD</p>
@@ -2293,7 +2294,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           aria-label="Go to ASE-PLAY home"
           className="flex items-center space-x-3 text-left"
         >
-          <img src="/ase-play-logo-icon.png" alt="ASE-PLAY logo" width="44" height="47" style={{ height: 44, width: 'auto', flexShrink: 0 }} />
+          <AsePlayChristmasBrandIcon className="is-header" alt="ASE-PLAY logo" />
           <span>
             <span className="block font-black tracking-[0.08em] text-lg text-white leading-none">ASE-PLAY</span>
             <span className="block text-[10px] text-indigo-400 font-semibold tracking-widest uppercase mt-1">The Home of Gaming on Asentum</span>
@@ -2646,6 +2647,56 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         onAseVault={() => { setChooserOpen(false); vault.connect(); }}
       />
     </div>
+  );
+}
+
+const CHRISTMAS_SNOWFLAKE_COUNT = 28;
+const CHRISTMAS_LIGHT_COUNT = 17;
+
+function AsePlayChristmasBrandIcon({ className = '', alt = '' }) {
+  return (
+    <span className={`aseplay-christmas-brand-icon ${className}`}>
+      <img src="/ase-play-logo-icon.png" alt={alt} />
+      <i className="aseplay-christmas-brand-hat" aria-hidden="true" />
+      <i className="aseplay-christmas-brand-tree tree-left" aria-hidden="true">🎄</i>
+      <i className="aseplay-christmas-brand-tree tree-right" aria-hidden="true">🎄</i>
+    </span>
+  );
+}
+
+function AsePlayChristmasAtmosphere() {
+  return (
+    <>
+      <div className="aseplay-christmas-snow" aria-hidden="true">
+        {Array.from({ length: CHRISTMAS_SNOWFLAKE_COUNT }, (_, index) => (
+          <span
+            key={index}
+            style={{
+              left: `${(index * 37 + 5) % 100}%`,
+              animationDelay: `-${(index * 1.9) % 18}s`,
+              animationDuration: `${13 + (index % 6) * 2.4}s`,
+              fontSize: `${8 + (index % 4) * 3}px`,
+              opacity: 0.18 + (index % 5) * 0.06,
+              '--snow-drift': `${((index * 17) % 96) - 48}px`,
+            }}
+          >
+            {index % 5 === 0 ? '✧' : '❄'}
+          </span>
+        ))}
+      </div>
+      <div className="aseplay-christmas-garland" aria-hidden="true">
+        <span className="aseplay-christmas-garland-wire" />
+        {Array.from({ length: CHRISTMAS_LIGHT_COUNT }, (_, index) => (
+          <i
+            key={index}
+            className={`aseplay-christmas-bulb bulb-${index % 4}`}
+            style={{ left: `${4 + index * 5.75}%`, animationDelay: `-${(index % 4) * 0.32}s` }}
+          />
+        ))}
+      </div>
+      <span className="aseplay-christmas-ornament ornament-left" aria-hidden="true" />
+      <span className="aseplay-christmas-ornament ornament-right" aria-hidden="true" />
+    </>
   );
 }
 
