@@ -780,7 +780,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
     <div className={`asecasino-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <aside id="aseplay-sidebar" className={`asecasino-sidebar ${sidebarCollapsed ? 'is-collapsed' : ''}`} aria-label="ASE-PLAY navigation">
         <button type="button" className="asecasino-sidebar-brand" onClick={() => onNavigate('lobby')} aria-label="ASE-PLAY home">
-          <img src="/ase-play-logo-icon.png" alt="" />
+          <AsePlayChristmasBrandIcon />
           <span><strong>ASE-PLAY</strong><small>GAMING ON ASENTUM</small></span>
         </button>
         <div className="asecasino-sidebar-top">
@@ -2052,7 +2052,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <div className="relative px-5 pb-6 pt-5 sm:px-9 sm:pb-9 sm:pt-7">
               <header className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
                 <div className="flex min-w-0 items-center gap-2.5 text-left">
-                  <img src="/ase-play-logo-icon.png" alt="" className="h-8 w-auto drop-shadow-[0_0_12px_rgba(34,211,238,0.4)]" />
+                  <AsePlayChristmasBrandIcon className="is-reward" />
                   <div className="min-w-0">
                     <p className="truncate text-[10px] font-black tracking-[0.2em] text-cyan-200">ASE-PLAY</p>
                     <p className="truncate text-[9px] font-bold tracking-[0.16em] text-slate-500">COMMUNITY REWARD</p>
@@ -2294,7 +2294,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           aria-label="Go to ASE-PLAY home"
           className="flex items-center space-x-3 text-left"
         >
-          <img src="/ase-play-logo-icon.png" alt="ASE-PLAY logo" width="44" height="47" style={{ height: 44, width: 'auto', flexShrink: 0 }} />
+          <AsePlayChristmasBrandIcon className="is-header" alt="ASE-PLAY logo" />
           <span>
             <span className="block font-black tracking-[0.08em] text-lg text-white leading-none">ASE-PLAY</span>
             <span className="block text-[10px] text-indigo-400 font-semibold tracking-widest uppercase mt-1">The Home of Gaming on Asentum</span>
@@ -2652,6 +2652,17 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
 
 const CHRISTMAS_SNOWFLAKE_COUNT = 28;
 const CHRISTMAS_LIGHT_COUNT = 17;
+
+function AsePlayChristmasBrandIcon({ className = '', alt = '' }) {
+  return (
+    <span className={`aseplay-christmas-brand-icon ${className}`}>
+      <img src="/ase-play-logo-icon.png" alt={alt} />
+      <i className="aseplay-christmas-brand-hat" aria-hidden="true" />
+      <i className="aseplay-christmas-brand-tree tree-left" aria-hidden="true">🎄</i>
+      <i className="aseplay-christmas-brand-tree tree-right" aria-hidden="true">🎄</i>
+    </span>
+  );
+}
 
 function AsePlayChristmasAtmosphere() {
   return (
