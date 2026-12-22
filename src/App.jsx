@@ -614,6 +614,81 @@ function PolyMilitiaChristmasPromo({ onPlay, onDismiss }) {
 }
 
 
+function PolyMilitiaLaunchOverlay({ onPlay, onDismiss }) {
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') onDismiss();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [onDismiss]);
+
+  return (
+    <div
+      className="poly-militia-launch-overlay"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onDismiss();
+      }}
+    >
+      <section
+        className="poly-militia-launch-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="poly-militia-launch-title"
+      >
+        <div className="poly-militia-launch-lights" aria-hidden="true">
+          <span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span />
+        </div>
+        <button
+          type="button"
+          className="poly-militia-launch-close"
+          onClick={onDismiss}
+          aria-label="Close Poly Militia announcement"
+          title="Close announcement"
+        >×</button>
+        <div className="poly-militia-launch-art">
+          <img
+            src="/games/poly-militia/POLY%20MILITIA%20IMAGE.jpeg"
+            alt="Poly Militia — Christmas Edition game artwork"
+            fetchPriority="high"
+            decoding="async"
+          />
+          <div className="poly-militia-launch-art-shade" />
+          <span className="poly-militia-launch-art-label">ASE-PLAY ORIGINAL</span>
+          <span className="poly-militia-launch-art-stamp">DEPLOY<br />NOW</span>
+          <span className="poly-militia-launch-snow snow-a" aria-hidden="true">❄</span>
+          <span className="poly-militia-launch-snow snow-b" aria-hidden="true">✧</span>
+        </div>
+        <div className="poly-militia-launch-copy">
+          <div className="poly-militia-launch-kicker"><i /> CHRISTMAS EDITION · NOW LIVE</div>
+          <h2 id="poly-militia-launch-title">THE BATTLEFIELD<br /><em>IS OPEN.</em></h2>
+          <p>
+            Strap in, fire up your jetpack and take on the bots. Choose your map,
+            pick your difficulty and fight for a place on the global leaderboard.
+          </p>
+          <div className="poly-militia-launch-features">
+            <span>7 BOTS</span><span>3 DIFFICULTIES</span><span>GLOBAL LEADERBOARD</span>
+          </div>
+          <button type="button" className="poly-militia-launch-play" onClick={onPlay}>
+            PLAY POLY MILITIA <span aria-hidden="true">↗</span>
+          </button>
+          <button type="button" className="poly-militia-launch-continue" onClick={onDismiss}>
+            CONTINUE TO ASE-PLAY
+          </button>
+          <div className="poly-militia-launch-signoff">ASE-PLAY <b>·</b> THE HOME OF GAMING ON ASENTUM</div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+
 
 function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = false, walletAddress = '', openConnect = () => {}, onOpenClaims = () => {} }) {
   const [search, setSearch] = useState('');
@@ -624,6 +699,11 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
   const toastRef = useRef(null);
   const [pageAnimating, setPageAnimating] = useState(false);
   const [showPolyMilitiaPromo, setShowPolyMilitiaPromo] = useState(false);
+  const [showPolyMilitiaLaunchOverlay, setShowPolyMilitiaLaunchOverlay] = useState(() => page === 'lobby' || page === 'casino' || page === 'names' || page === 'presale');
+  useEffect(() => {
+    // The full-screen launch announcement is intentionally session-only: it returns on every fresh page load.
+    setShowPolyMilitiaLaunchOverlay(page === 'lobby' || page === 'casino' || page === 'names' || page === 'presale');
+  }, [page]);
   useEffect(() => {
     setPageAnimating(true);
     const timer = window.setTimeout(() => setPageAnimating(false), 420);
@@ -1026,6 +1106,15 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
             <button type="button" className="asecasino-primary-button asecasino-utility-done" onClick={() => setUtilityPanel('')}>Got it</button>
           </section>
         </div>
+      )}
+      {showPolyMilitiaLaunchOverlay && (
+        <PolyMilitiaLaunchOverlay
+          onPlay={() => {
+            setShowPolyMilitiaLaunchOverlay(false);
+            onNavigate('polymilitia');
+          }}
+          onDismiss={() => setShowPolyMilitiaLaunchOverlay(false)}
+        />
       )}
       {page === 'lobby' && showPolyMilitiaPromo && (
         <PolyMilitiaChristmasPromo onPlay={launchPolyMilitiaPromo} onDismiss={dismissPolyMilitiaPromo} />
