@@ -86,6 +86,7 @@ export async function onRequestGet({ request, env }) {
       difficulty,
       scores: (result.results || []).map((row, index) => ({
         rank: index + 1,
+        wallet: String(row.wallet || ''),
         player: shortWallet(String(row.wallet || '')),
         kills: Number(row.kills || 0),
         deaths: Number(row.deaths || 0),
