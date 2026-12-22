@@ -348,7 +348,7 @@ function PolyMilitiaHost({ onExit, walletConnected, walletAddress, openConnect, 
       setConnectedPrimaryName('');
       return () => { active = false; };
     }
-    nameRegistryContract.view('primaryOf', [walletAddress])
+    nameRegistryContract.view('primaryOf', [String(walletAddress || '').trim().toLowerCase().startsWith('ase1') ? ase1ToHex(walletAddress) : walletAddress])
       .then((value) => {
         if (!active) return;
         const name = String(value || '').trim().replace(/^@/, '').toLowerCase();
@@ -371,7 +371,8 @@ function PolyMilitiaHost({ onExit, walletConnected, walletAddress, openConnect, 
         const batch = unresolved.slice(start, start + 3);
         await Promise.all(batch.map(async (wallet) => {
           try {
-            const value = await nameRegistryContract.view('primaryOf', [wallet]);
+            const registryAddress = wallet.startsWith('ase1') ? ase1ToHex(wallet) : wallet;
+            const value = await nameRegistryContract.view('primaryOf', [registryAddress]);
             const name = String(value || '').trim().replace(/^@/, '').toLowerCase();
             const validName = /^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/.test(name) && !name.includes('--');
             nameLookupCacheRef.current.set(wallet, validName ? `@${name}` : '');
