@@ -497,6 +497,18 @@ const FEATURED_SLIDES = [
     index: '03 / 04',
   },
   {
+    id: 'polymilitia',
+    image: '/games/poly-militia/POLY%20MILITIA%20IMAGE.jpeg',
+    alt: 'Poly Militia Christmas Edition cover artwork',
+    eyebrow: 'ASE-PLAY ORIGINAL / CHRISTMAS EDITION',
+    title: 'POLY MILITIA: CHRISTMAS EDITION',
+    description: 'Suit up for a festive low-poly jetpack deathmatch. Choose your difficulty and take on all 7 bots.',
+    status: 'LIVE ON ASE-PLAY',
+    action: 'Play Poly Militia',
+    page: 'polymilitia',
+    index: '04 / 05',
+  },
+  {
     id: 'minebet',
     image: '/Mineebet.png',
     alt: 'MineBet multiplayer game artwork',
@@ -506,7 +518,7 @@ const FEATURED_SLIDES = [
     status: 'PARTNER GAME',
     action: 'Play multiplayer',
     page: 'minebet',
-    index: '04 / 04',
+    index: '05 / 05',
   },
 ];
 
@@ -574,6 +586,34 @@ function FeaturedCarousel({ onNavigate, onOpenCollections }) {
 }
 
 
+function PolyMilitiaChristmasPromo({ onPlay, onDismiss }) {
+  return (
+    <aside className="poly-militia-christmas-promo" aria-label="Poly Militia Christmas Edition promotion">
+      <div className="poly-militia-christmas-garland" aria-hidden="true">
+        <span>✦</span><span>●</span><span>✦</span><span>●</span><span>✦</span><span>●</span><span>✦</span>
+      </div>
+      <span className="poly-militia-christmas-snowflake snowflake-one" aria-hidden="true">❄</span>
+      <span className="poly-militia-christmas-snowflake snowflake-two" aria-hidden="true">✧</span>
+      <button type="button" className="poly-militia-christmas-close" onClick={onDismiss} aria-label="Dismiss Poly Militia promotion">×</button>
+      <div className="poly-militia-christmas-content">
+        <img
+          src="/games/poly-militia/POLY%20MILITIA%20IMAGE.jpeg"
+          alt="Poly Militia Christmas Edition"
+          loading="eager"
+          decoding="async"
+        />
+        <div className="poly-militia-christmas-copy">
+          <span className="poly-militia-christmas-kicker">❄ CHRISTMAS EDITION · ASE-PLAY ORIGINAL</span>
+          <h3>Try out Poly-Militia today</h3>
+          <p>Jump into the festive battlefield.</p>
+          <button type="button" className="poly-militia-christmas-cta" onClick={onPlay}>PLAY NOW <span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+
 
 function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = false, walletAddress = '', openConnect = () => {}, onOpenClaims = () => {} }) {
   const [search, setSearch] = useState('');
@@ -583,11 +623,38 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
   const categoryTabsRef = useRef(null);
   const toastRef = useRef(null);
   const [pageAnimating, setPageAnimating] = useState(false);
+  const [showPolyMilitiaPromo, setShowPolyMilitiaPromo] = useState(false);
   useEffect(() => {
     setPageAnimating(true);
     const timer = window.setTimeout(() => setPageAnimating(false), 420);
     return () => window.clearTimeout(timer);
   }, [page]);
+  useEffect(() => {
+    if (page !== 'lobby') {
+      setShowPolyMilitiaPromo(false);
+      return undefined;
+    }
+    let dismissed = false;
+    try {
+      dismissed = window.localStorage.getItem('aseplay:poly-militia-christmas-promo-dismissed:v1') === 'true';
+    } catch { /* Promo remains available when browser storage is blocked. */ }
+    if (dismissed) {
+      setShowPolyMilitiaPromo(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setShowPolyMilitiaPromo(true), 1100);
+    return () => window.clearTimeout(timer);
+  }, [page]);
+  const dismissPolyMilitiaPromo = () => {
+    setShowPolyMilitiaPromo(false);
+    try {
+      window.localStorage.setItem('aseplay:poly-militia-christmas-promo-dismissed:v1', 'true');
+    } catch { /* Dismissal only persists when browser storage is available. */ }
+  };
+  const launchPolyMilitiaPromo = () => {
+    dismissPolyMilitiaPromo();
+    onNavigate('polymilitia');
+  };
 
   const triggerSidebarFeedback = (event) => {
     const button = event.currentTarget;
@@ -670,7 +737,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
     {
       id: 'polymilitia',
       title: 'Poly Militia',
-      preview: null,
+      preview: '/games/poly-militia/POLY%20MILITIA%20IMAGE.jpeg',
       status: 'LIVE',
       type: 'ASE-PLAY ORIGINAL',
       description: 'A fast low-poly jetpack deathmatch. Choose your arena, bot count, difficulty and kill limit.',
@@ -872,21 +939,14 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
             {filteredGames.map((game) => (
               <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : game.id === 'polymilitia' ? 'poly-militia-card' : game.id === 'minebet' ? 'minebet-card' : game.id === 'chickenroad' ? 'chickenroad-card' : 'flip-card'}`} onClick={() => { game.externalPath ? window.location.assign(game.externalPath) : onNavigate(game.id); }}>
                 <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : game.id === 'polymilitia' ? 'poly-militia-card-art' : game.id === 'minebet' ? 'minebet-art' : game.id === 'chickenroad' ? 'chickenroad-art' : 'flip-art'}`}>
-                  {game.id === 'polymilitia' ? (
-                    <div className="poly-militia-card-logo" aria-label="Poly Militia artwork">
-                      <span>POLY</span><strong>MILITIA</strong><small>JETPACK DEATHMATCH</small>
-                      <i aria-hidden="true">✦</i>
-                    </div>
-                  ) : (
-                    <img
-                      className="asecasino-game-preview"
-                      src={game.preview}
-                      alt={`${game.title} gameplay preview`}
-                      loading={game.id === 'chickenroad' ? 'eager' : 'lazy'}
-                      fetchPriority={game.id === 'chickenroad' ? 'high' : 'auto'}
-                      decoding="async"
-                    />
-                  )}
+                  <img
+                    className="asecasino-game-preview"
+                    src={game.preview}
+                    alt={`${game.title} cover artwork`}
+                    loading={game.id === 'chickenroad' || game.id === 'polymilitia' ? 'eager' : 'lazy'}
+                    fetchPriority={game.id === 'chickenroad' || game.id === 'polymilitia' ? 'high' : 'auto'}
+                    decoding="async"
+                  />
                   <span className={`asecasino-status-badge ${game.status === 'LIVE' || game.status === 'MULTIPLAYER' ? 'badge-live' : game.status === 'PARTNER' ? 'badge-partner' : 'badge-soon'}`}>{game.status}</span>
                 </div>
                 <div className="asecasino-game-info">
@@ -966,6 +1026,9 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
             <button type="button" className="asecasino-primary-button asecasino-utility-done" onClick={() => setUtilityPanel('')}>Got it</button>
           </section>
         </div>
+      )}
+      {page === 'lobby' && showPolyMilitiaPromo && (
+        <PolyMilitiaChristmasPromo onPlay={launchPolyMilitiaPromo} onDismiss={dismissPolyMilitiaPromo} />
       )}
       <sakuga-toast ref={toastRef} className="asecasino-sakuga-toast" duration="2.2" />
     </div>
