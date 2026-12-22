@@ -2265,3 +2265,163 @@ a.asecasino-nav-item:focus-visible { outline: 2px solid #65dff4; outline-offset:
   .aseflip-app .poly-militia-back,
   .aseflip-app .poly-militia-fullscreen { transition: none; }
 }
+
+
+/* Compact Poly Militia Christmas Edition lobby promo */
+.aseflip-app .poly-militia-christmas-promo {
+  position: fixed;
+  right: clamp(12px, 2.2vw, 26px);
+  bottom: clamp(14px, 2.4vh, 26px);
+  z-index: 125;
+  width: min(430px, calc(100vw - 24px));
+  overflow: hidden;
+  border: 1px solid rgba(239, 68, 68, .58);
+  border-radius: 17px;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(34, 197, 94, .13), transparent 52%),
+    linear-gradient(135deg, rgba(7, 22, 35, .98), rgba(18, 27, 35, .98) 56%, rgba(39, 17, 25, .98));
+  box-shadow: 0 18px 52px rgba(0, 0, 0, .46), 0 0 30px rgba(239, 68, 68, .10), inset 0 0 0 1px rgba(255,255,255,.035);
+  animation: poly-militia-christmas-in .42s cubic-bezier(.2,.8,.2,1) both;
+}
+.aseflip-app .poly-militia-christmas-promo::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  z-index: 3;
+  border: 1px dashed rgba(244, 220, 191, .2);
+  border-radius: 12px;
+  pointer-events: none;
+}
+.aseflip-app .poly-militia-christmas-garland {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 18px;
+  right: 18px;
+  height: 13px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  color: #fef3c7;
+  pointer-events: none;
+  text-shadow: 0 0 8px rgba(255,255,255,.55);
+}
+.aseflip-app .poly-militia-christmas-garland span:nth-child(odd) { color: #fbbf24; font-size: 11px; line-height: 12px; }
+.aseflip-app .poly-militia-christmas-garland span:nth-child(even) {
+  color: #fb7185;
+  font-size: 10px;
+  line-height: 12px;
+  text-shadow: 0 0 7px rgba(251,113,133,.8);
+}
+.aseflip-app .poly-militia-christmas-garland span:nth-child(3n) { color: #86efac; }
+.aseflip-app .poly-militia-christmas-snowflake {
+  position: absolute;
+  z-index: 4;
+  color: rgba(219, 242, 255, .92);
+  text-shadow: 0 0 10px rgba(191, 232, 255, .45);
+  pointer-events: none;
+}
+.aseflip-app .poly-militia-christmas-snowflake.snowflake-one { left: 9px; top: 22px; font-size: 17px; }
+.aseflip-app .poly-militia-christmas-snowflake.snowflake-two { right: 10px; bottom: 9px; color: #fcd34d; font-size: 16px; }
+.aseflip-app .poly-militia-christmas-close {
+  position: absolute;
+  z-index: 6;
+  top: 13px;
+  right: 14px;
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 50%;
+  background: rgba(3, 10, 18, .68);
+  color: #f8fafc;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background .18s ease, transform .18s ease;
+}
+.aseflip-app .poly-militia-christmas-close:hover { background: rgba(185, 28, 28, .9); transform: rotate(90deg); }
+.aseflip-app .poly-militia-christmas-content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 142px;
+  padding: 21px 22px 15px;
+}
+.aseflip-app .poly-militia-christmas-content > img {
+  flex: 0 0 124px;
+  width: 124px;
+  height: 101px;
+  border: 1px solid rgba(253, 224, 167, .46);
+  border-radius: 10px;
+  object-fit: cover;
+  object-position: center;
+  box-shadow: 0 5px 19px rgba(0,0,0,.35);
+}
+.aseflip-app .poly-militia-christmas-copy { min-width: 0; padding-right: 8px; }
+.aseflip-app .poly-militia-christmas-kicker {
+  display: block;
+  margin-bottom: 6px;
+  color: #fcd98b;
+  font-size: 8px;
+  font-weight: 950;
+  letter-spacing: .105em;
+  line-height: 1.35;
+}
+.aseflip-app .poly-militia-christmas-copy h3 {
+  margin: 0;
+  color: #f8fafc;
+  font-family: Orbitron, Rajdhani, system-ui, sans-serif;
+  font-size: clamp(14px, 1.65vw, 17px);
+  font-weight: 950;
+  letter-spacing: -.025em;
+  line-height: 1.2;
+}
+.aseflip-app .poly-militia-christmas-copy p {
+  margin: 5px 0 8px;
+  color: #cbd5e1;
+  font-size: 10px;
+  line-height: 1.35;
+}
+.aseflip-app .poly-militia-christmas-cta {
+  display: inline-flex;
+  min-height: 29px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border: 1px solid rgba(253, 186, 116, .62);
+  border-radius: 999px;
+  background: linear-gradient(110deg, #b91c1c, #dc2626 54%, #166534);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 950;
+  letter-spacing: .11em;
+  box-shadow: 0 5px 16px rgba(153, 27, 27, .25);
+  cursor: pointer;
+  transition: transform .18s ease, filter .18s ease;
+}
+.aseflip-app .poly-militia-christmas-cta:hover { transform: translateY(-1px); filter: brightness(1.12); }
+@keyframes poly-militia-christmas-in {
+  from { opacity: 0; transform: translateY(12px) scale(.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 520px) {
+  .aseflip-app .poly-militia-christmas-promo { right: 10px; bottom: 12px; width: calc(100vw - 20px); }
+  .aseflip-app .poly-militia-christmas-content { gap: 10px; min-height: 132px; padding: 20px 15px 13px; }
+  .aseflip-app .poly-militia-christmas-content > img { flex-basis: 106px; width: 106px; height: 91px; }
+  .aseflip-app .poly-militia-christmas-kicker { max-width: 225px; font-size: 7px; letter-spacing: .07em; }
+  .aseflip-app .poly-militia-christmas-copy h3 { font-size: 13px; }
+  .aseflip-app .poly-militia-christmas-copy p { font-size: 9px; }
+  .aseflip-app .poly-militia-christmas-close { top: 9px; right: 10px; }
+}
+@media (max-width: 360px) {
+  .aseflip-app .poly-militia-christmas-content > img { flex-basis: 88px; width: 88px; height: 84px; }
+  .aseflip-app .poly-militia-christmas-kicker { max-width: 180px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aseflip-app .poly-militia-christmas-promo { animation: none; }
+  .aseflip-app .poly-militia-christmas-close,
+  .aseflip-app .poly-militia-christmas-cta { transition: none; }
+}
