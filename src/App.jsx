@@ -173,89 +173,6 @@ function InfoModal({ onClose }) {
 
 
 
-const PLAY_BUY_URL = 'https://asepad.fun/asedex/terminal/asedex/85170';
-const PLAY_AURAS_URL = 'https://www.auras.finance/t/ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp?dex=auras';
-const PLAY_LAUNCH_POPUP_KEY = 'aseplay:play-token-claims-live-dismissed';
-
-function PlayLaunchPopup({ onClose, onClaim }) {
-  useEffect(() => {
-    const handleKeyDown = (event) => { if (event.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', handleKeyDown);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [onClose]);
-
-  return (
-    <div
-      className="fixed inset-0 z-[135] flex items-center justify-center overflow-y-auto bg-[#020611]/88 p-4 text-center backdrop-blur-xl sm:p-6"
-      role="presentation"
-      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
-    >
-      <section
-        className="relative my-auto w-full max-w-[35rem] overflow-hidden rounded-[1.8rem] border border-cyan-300/35 bg-[#071426]/[0.98] text-left shadow-[0_30px_110px_rgba(0,0,0,0.75),0_0_75px_rgba(34,211,238,0.16)]"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="play-launch-popup-title"
-      >
-        <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-300 to-sky-500" />
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(34,211,238,0.16),transparent_58%)]" />
-        <div className="relative p-5 sm:p-8">
-          <header className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <img src="/ase-play-logo-icon.png" alt="" className="h-9 w-auto drop-shadow-[0_0_14px_rgba(34,211,238,0.42)]" />
-              <div className="min-w-0">
-                <p className="truncate text-[10px] font-black tracking-[0.22em] text-cyan-200">ASE-PLAY</p>
-                <p className="truncate text-[9px] font-bold tracking-[0.16em] text-slate-500">TOKEN 001 · ASENTUM</p>
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-3 py-1.5 text-[9px] font-black tracking-[0.14em] text-emerald-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_9px_rgba(110,231,183,0.9)]" />
-                TOKEN + CLAIMS LIVE
-              </span>
-              <button type="button" onClick={onClose} aria-label="Close launch announcement" className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xl leading-none text-slate-400 transition hover:border-cyan-300/40 hover:text-white">×</button>
-            </div>
-          </header>
-
-          <div className="mx-auto mt-7 flex h-20 w-20 items-center justify-center rounded-[1.5rem] border border-cyan-200/30 bg-gradient-to-br from-cyan-300/15 to-blue-500/10 text-4xl font-black text-cyan-100 shadow-[0_0_40px_rgba(34,211,238,0.14)]">
-            P<span className="text-cyan-300">✦</span>
-          </div>
-          <p className="mt-6 text-center text-[9px] font-black tracking-[0.3em] text-cyan-300">THE LAUNCH IS HERE</p>
-          <h2 id="play-launch-popup-title" className="mt-2 text-center text-3xl font-black leading-tight tracking-[-0.055em] text-white sm:text-4xl">
-            $PLAY TOKEN AND <span className="text-cyan-300">CLAIM IS LIVE</span>
-          </h2>
-          <p className="mx-auto mt-3 max-w-md text-center text-sm leading-6 text-slate-400">
-            The $PLAY token is live on Asentum, and buyer claims are now open. Trade on AseDex or connect the wallet that holds your allocation to claim.
-          </p>
-
-          <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-cyan-300/20 bg-cyan-300/[0.06] px-5 py-4 text-center">
-            <p className="text-[9px] font-black tracking-[0.2em] text-cyan-200">MARKET LAUNCH PRICE</p>
-            <p className="mt-1 text-3xl font-black tracking-tight text-white">0.007 <span className="text-base font-extrabold text-cyan-300">ASE / PLAY</span></p>
-          </div>
-
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <a href={PLAY_BUY_URL} target="_blank" rel="noopener noreferrer" onClick={onClose} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-cyan-200/50 bg-gradient-to-r from-cyan-300 to-sky-400 px-4 py-3 text-center text-[10px] font-black tracking-[0.12em] text-[#031321] shadow-[0_8px_28px_rgba(34,211,238,0.18)] transition hover:-translate-y-0.5 hover:brightness-110">
-              BUY $PLAY ON ASEDEX <span aria-hidden="true">↗</span>
-            </a>
-            <button type="button" onClick={onClaim} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-cyan-300/35 bg-[#0c263b] px-4 py-3 text-center text-[10px] font-black tracking-[0.12em] text-cyan-100 transition hover:-translate-y-0.5 hover:border-cyan-200/70 hover:bg-[#12324b]">
-              CLAIM YOUR PLAY <span aria-hidden="true">→</span>
-            </button>
-          </div>
-          <p className="mt-4 text-center text-[10px] text-slate-500">
-            Also listed on <a href={PLAY_AURAS_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-cyan-300 underline decoration-cyan-300/40 underline-offset-4">Auras Finance ↗</a>
-          </p>
-          <p className="mt-3 text-center text-[9px] leading-5 text-slate-600">Use the wallet that participated in the presale to view your recorded allocation and available claim releases.</p>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-
 function pageFromPath(pathname) {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   if (path === '/Games' || path === '/casino') return 'casino';
@@ -1147,11 +1064,6 @@ function AsePlayApp() {
       return 'dark';
     }
   });
-  const [showPlayLaunchPopup, setShowPlayLaunchPopup] = useState(() => {
-    if (pageFromPath(window.location.pathname) !== 'lobby') return false;
-    try { return window.localStorage.getItem(PLAY_LAUNCH_POPUP_KEY) !== 'dismissed'; }
-    catch { return true; }
-  });
   const [activeGame, setActiveGame] = useState(() => pageFromPath(window.location.pathname) === 'wormhole' ? 'wormhole' : 'flip');
   const [muted, setMuted] = useState(() => window.localStorage.getItem('aseflip:muted') === 'true');
   const [playerStats, setPlayerStats] = useState(() => {
@@ -1204,12 +1116,7 @@ function AsePlayApp() {
     if (page === 'aseflip') setActiveGame('flip');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const dismissPlayLaunchPopup = () => {
-    setShowPlayLaunchPopup(false);
-    try { window.localStorage.setItem(PLAY_LAUNCH_POPUP_KEY, 'dismissed'); } catch { /* local storage is optional */ }
-  };
   const openPlayClaims = () => {
-    dismissPlayLaunchPopup();
     navigateTo('presale');
     window.setTimeout(() => {
       document.getElementById('play-claims-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2049,9 +1956,6 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       data-theme={theme}
       className={`aseflip-app relative ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col ${activePage === 'names' ? 'justify-start' : 'justify-between'} overflow-x-clip selection:bg-indigo-500 selection:text-white`}
     >
-      {showPlayLaunchPopup && activePage === 'lobby' && dailyRewardQueue.length === 0 && (
-        <PlayLaunchPopup onClose={dismissPlayLaunchPopup} onClaim={openPlayClaims} />
-      )}
       {showConfetti && <div className="aseflip-confetti pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden="true">{Array.from({ length: 42 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 9) * 0.08}s`, animationDuration: `${1.6 + (i % 8) * 0.14}s` }}>✦</span>)}</div>}
       {dailyRewardQueue.length > 0 && !dailyRewardMinimized && (
         <div
