@@ -299,19 +299,23 @@ function SupportLinks({ compact = false }) {
   );
 }
 
-function PolyMilitiaHost({ onExit, walletConnected, walletAddress, openConnect }) {
+function PolyMilitiaHost({ onExit, walletConnected, walletAddress, openConnect, nameRegistryContract }) {
   const frameRef = useRef(null);
   const [frameLoaded, setFrameLoaded] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState('');
   const [difficulty, setDifficulty] = useState(0);
   const [scores, setScores] = useState([]);
+  const [resolvedPlayerNames, setResolvedPlayerNames] = useState({});
+  const [connectedPrimaryName, setConnectedPrimaryName] = useState('');
+  const nameLookupCacheRef = useRef(new Map());
   const [loadingScores, setLoadingScores] = useState(false);
   const [scoreError, setScoreError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [scoreStatus, setScoreStatus] = useState('');
   const canRank = walletConnected && /^ase1[0-9a-z]{20,100}$/i.test(String(walletAddress || ''));
-  const walletLabel = canRank ? `${walletAddress.slice(0, 8)}…${walletAddress.slice(-5)}` : '';
+  const walletFallbackLabel = canRank ? `${walletAddress.slice(0, 8)}…${walletAddress.slice(-5)}` : '';
+  const walletLabel = connectedPrimaryName || walletFallbackLabel;
 
   useEffect(() => {
     const syncFullscreen = () => setFullscreen(document.fullscreenElement === frameRef.current);
@@ -337,6 +341,58 @@ function PolyMilitiaHost({ onExit, walletConnected, walletAddress, openConnect }
       .finally(() => { if (active) setLoadingScores(false); });
     return () => { active = false; };
   }, [difficulty, refresh]);
+
+  useEffect(() => {
+    let active = true;
+    if (!canRank || typeof nameRegistryContract?.view !== 'function') {
+      setConnectedPrimaryName('');
+      return () => { active = false; };
+    }
+    nameRegistryContract.view('primaryOf', [walletAddress])
+      .then((value) => {
+        if (!active) return;
+        const name = String(value || '').trim().replace(/^@/, '').toLowerCase();
+        setConnectedPrimaryName(/^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/.test(name) && !name.includes('--') ? `@${name}` : '');
+      })
+      .catch(() => { if (active) setConnectedPrimaryName(''); });
+    return () => { active = false; };
+  }, [canRank, walletAddress, nameRegistryContract]);
+
+  useEffect(() => {
+    let active = true;
+    if (typeof nameRegistryContract?.view !== 'function' || !scores.length) return () => { active = false; };
+
+    const resolveNames = async () => {
+      const wallets = [...new Set(scores.map((score) => String(score.wallet || '').trim().toLowerCase()).filter(Boolean))];
+      const unresolved = wallets.filter((wallet) => !nameLookupCacheRef.current.has(wallet));
+
+      // Keep public RPC traffic modest while resolving up to ten leaderboard entries.
+      for (let start = 0; start < unresolved.length; start += 3) {
+        const batch = unresolved.slice(start, start + 3);
+        await Promise.all(batch.map(async (wallet) => {
+          try {
+            const value = await nameRegistryContract.view('primaryOf', [wallet]);
+            const name = String(value || '').trim().replace(/^@/, '').toLowerCase();
+            const validName = /^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/.test(name) && !name.includes('--');
+            nameLookupCacheRef.current.set(wallet, validName ? `@${name}` : '');
+          } catch {
+            // Keep the shortened wallet fallback when the registry cannot be reached.
+          }
+        }));
+        if (!active) return;
+      }
+
+      const nextNames = {};
+      for (const wallet of wallets) {
+        const name = nameLookupCacheRef.current.get(wallet);
+        if (name) nextNames[wallet] = name;
+      }
+      if (active) setResolvedPlayerNames((current) => ({ ...current, ...nextNames }));
+    };
+
+    resolveNames();
+    return () => { active = false; };
+  }, [scores, nameRegistryContract]);
 
   useEffect(() => {
     let active = true;
@@ -458,7 +514,7 @@ function PolyMilitiaHost({ onExit, walletConnected, walletAddress, openConnect }
         {scoreStatus && <p className="poly-militia-score-status" role="status">{scoreStatus}</p>}
         <div className="poly-militia-leaderboard-table-wrap">
           <table className="poly-militia-leaderboard-table">
-            <thead><tr><th>RANK</th><th>PLAYER / WALLET</th><th>KILLS</th><th>DEATHS</th><th>MATCHES</th></tr></thead>
+            <thead><tr><th>RANK</th><th>PLAYER</th><th>KILLS</th><th>DEATHS</th><th>MATCHES</th></tr></thead>
             <tbody>
               {loadingScores ? (
                 <tr><td colSpan="5" className="poly-militia-leaderboard-empty">Loading global scores…</td></tr>
@@ -469,7 +525,7 @@ function PolyMilitiaHost({ onExit, walletConnected, walletAddress, openConnect }
               ) : scores.map((score) => (
                 <tr key={score.rank}>
                   <td><span className="poly-militia-rank-number">#{score.rank}</span></td>
-                  <td className="poly-militia-score-player">{score.player}</td>
+                  <td className="poly-militia-score-player">{resolvedPlayerNames[String(score.wallet || '').toLowerCase()] || score.player}</td>
                   <td className="poly-militia-score-kills">{score.kills}</td>
                   <td>{score.deaths}</td>
                   <td>{score.matches}</td>
@@ -2352,7 +2408,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           </Suspense>
         </main>
       ) : activePage === 'polymilitia' ? (
-        <PolyMilitiaHost onExit={() => navigateTo('lobby')} walletConnected={connected} walletAddress={walletNativeAddress || address} openConnect={openConnect} />
+        <PolyMilitiaHost onExit={() => navigateTo('lobby')} walletConnected={connected} walletAddress={walletNativeAddress || address} openConnect={openConnect} nameRegistryContract={nameRegistryContract} />
       ) : activePage === 'minebet' ? (
         <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 flex-col p-2 sm:p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/20 bg-[#0b1020] px-4 py-3 text-xs text-slate-300">
