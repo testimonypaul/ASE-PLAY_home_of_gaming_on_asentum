@@ -2019,6 +2019,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       data-theme={theme}
       className={`aseflip-app relative ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col ${activePage === 'names' ? 'justify-start' : 'justify-between'} overflow-x-clip selection:bg-indigo-500 selection:text-white`}
     >
+      <AsePlayChristmasAtmosphere />
       {showConfetti && <div className="aseflip-confetti pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden="true">{Array.from({ length: 42 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 9) * 0.08}s`, animationDuration: `${1.6 + (i % 8) * 0.14}s` }}>✦</span>)}</div>}
       {dailyRewardQueue.length > 0 && !dailyRewardMinimized && (
         <div
@@ -2646,6 +2647,45 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         onAseVault={() => { setChooserOpen(false); vault.connect(); }}
       />
     </div>
+  );
+}
+
+const CHRISTMAS_SNOWFLAKE_COUNT = 28;
+const CHRISTMAS_LIGHT_COUNT = 17;
+
+function AsePlayChristmasAtmosphere() {
+  return (
+    <>
+      <div className="aseplay-christmas-snow" aria-hidden="true">
+        {Array.from({ length: CHRISTMAS_SNOWFLAKE_COUNT }, (_, index) => (
+          <span
+            key={index}
+            style={{
+              left: `${(index * 37 + 5) % 100}%`,
+              animationDelay: `-${(index * 1.9) % 18}s`,
+              animationDuration: `${13 + (index % 6) * 2.4}s`,
+              fontSize: `${8 + (index % 4) * 3}px`,
+              opacity: 0.18 + (index % 5) * 0.06,
+              '--snow-drift': `${((index * 17) % 96) - 48}px`,
+            }}
+          >
+            {index % 5 === 0 ? '✧' : '❄'}
+          </span>
+        ))}
+      </div>
+      <div className="aseplay-christmas-garland" aria-hidden="true">
+        <span className="aseplay-christmas-garland-wire" />
+        {Array.from({ length: CHRISTMAS_LIGHT_COUNT }, (_, index) => (
+          <i
+            key={index}
+            className={`aseplay-christmas-bulb bulb-${index % 4}`}
+            style={{ left: `${4 + index * 5.75}%`, animationDelay: `-${(index % 4) * 0.32}s` }}
+          />
+        ))}
+      </div>
+      <span className="aseplay-christmas-ornament ornament-left" aria-hidden="true" />
+      <span className="aseplay-christmas-ornament ornament-right" aria-hidden="true" />
+    </>
   );
 }
 
