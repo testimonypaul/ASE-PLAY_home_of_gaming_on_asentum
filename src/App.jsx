@@ -299,17 +299,93 @@ function SupportLinks({ compact = false }) {
   );
 }
 
-function PolyMilitiaHost({ onExit }) {
+function PolyMilitiaHost({ onExit, walletConnected, walletAddress, openConnect }) {
   const frameRef = useRef(null);
   const [frameLoaded, setFrameLoaded] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState('');
+  const [difficulty, setDifficulty] = useState(0);
+  const [scores, setScores] = useState([]);
+  const [loadingScores, setLoadingScores] = useState(false);
+  const [scoreError, setScoreError] = useState('');
+  const [refresh, setRefresh] = useState(0);
+  const [scoreStatus, setScoreStatus] = useState('');
+  const canRank = walletConnected && /^ase1[0-9a-z]{20,100}$/i.test(String(walletAddress || ''));
+  const walletLabel = canRank ? `${walletAddress.slice(0, 8)}…${walletAddress.slice(-5)}` : '';
 
   useEffect(() => {
     const syncFullscreen = () => setFullscreen(document.fullscreenElement === frameRef.current);
     document.addEventListener('fullscreenchange', syncFullscreen);
     return () => document.removeEventListener('fullscreenchange', syncFullscreen);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingScores(true);
+    setScoreError('');
+    fetch(`/api/poly-militia-leaderboard?difficulty=${difficulty}`, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Could not load global scores.');
+        return data;
+      })
+      .then((data) => { if (active) setScores(Array.isArray(data.scores) ? data.scores : []); })
+      .catch((error) => { if (active) setScoreError(error?.message || 'Could not load global scores.'); })
+      .finally(() => { if (active) setLoadingScores(false); });
+    return () => { active = false; };
+  }, [difficulty, refresh]);
+
+  useEffect(() => {
+    let active = true;
+    const receiveResult = async (event) => {
+      if (event.origin !== window.location.origin || event.source !== frameRef.current?.contentWindow) return;
+      if (event.data?.type !== 'ASEPLAY_POLY_MILITIA_RESULT') return;
+      const result = event.data.payload || {};
+      if (!Number.isInteger(result.difficulty) || result.difficulty < 0 || result.difficulty > 2) return;
+      setDifficulty(result.difficulty);
+
+      if (result.bots !== 7) {
+        setScoreStatus('Not ranked: global high scores require all 7 bots.');
+        return;
+      }
+      if (!canRank) {
+        setScoreStatus('Match complete. Connect an Asentum wallet before your next match to save your human score.');
+        return;
+      }
+
+      setScoreStatus('Submitting your human score…');
+      try {
+        const response = await fetch('/api/poly-militia-leaderboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            wallet: walletAddress,
+            bots: result.bots,
+            difficulty: result.difficulty,
+            kills: result.kills,
+            deaths: result.deaths,
+            duration: result.duration,
+            killLimit: result.killLimit,
+            map: result.map,
+          }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Score submission failed.');
+        if (!active) return;
+        setScoreStatus(data.saved
+          ? (data.improved ? 'New personal best saved to the global leaderboard.' : 'Ranked match recorded. Your personal best remains on the board.')
+          : (data.message || 'This match did not produce a ranked score.'));
+        if (data.saved) setRefresh((value) => value + 1);
+      } catch (error) {
+        if (active) setScoreStatus(error?.message || 'Could not submit the score.');
+      }
+    };
+    window.addEventListener('message', receiveResult);
+    return () => { active = false; window.removeEventListener('message', receiveResult); };
+  }, [canRank, walletAddress]);
 
   const enterFullscreen = async () => {
     setFullscreenError('');
@@ -351,6 +427,59 @@ function PolyMilitiaHost({ onExit }) {
           onLoad={() => setFrameLoaded(true)}
         />
       </div>
+
+      <section className="poly-militia-leaderboard" aria-labelledby="poly-militia-leaderboard-title">
+        <div className="poly-militia-leaderboard-top">
+          <div>
+            <span className="poly-militia-kicker">ASE-PLAY GLOBAL RANKING</span>
+            <h2 id="poly-militia-leaderboard-title">POLY MILITIA <span>HIGH SCORES</span></h2>
+            <p>Human kills only · All 7 bots required · Best score per wallet</p>
+          </div>
+          <div className="poly-militia-wallet">
+            {canRank
+              ? <span className="poly-militia-wallet-linked">● {walletLabel}</span>
+              : <button type="button" onClick={openConnect}>Connect wallet to rank</button>}
+          </div>
+        </div>
+
+        <div className="poly-militia-rank-tabs" role="tablist" aria-label="Leaderboard difficulty">
+          {['Easy', 'Medium', 'Hard'].map((label, index) => (
+            <button
+              key={label}
+              type="button"
+              role="tab"
+              aria-selected={difficulty === index}
+              className={difficulty === index ? 'is-active' : ''}
+              onClick={() => setDifficulty(index)}
+            >{label}</button>
+          ))}
+        </div>
+
+        {scoreStatus && <p className="poly-militia-score-status" role="status">{scoreStatus}</p>}
+        <div className="poly-militia-leaderboard-table-wrap">
+          <table className="poly-militia-leaderboard-table">
+            <thead><tr><th>RANK</th><th>PLAYER / WALLET</th><th>KILLS</th><th>DEATHS</th><th>MATCHES</th></tr></thead>
+            <tbody>
+              {loadingScores ? (
+                <tr><td colSpan="5" className="poly-militia-leaderboard-empty">Loading global scores…</td></tr>
+              ) : scoreError ? (
+                <tr><td colSpan="5" className="poly-militia-leaderboard-empty is-error">{scoreError}</td></tr>
+              ) : scores.length === 0 ? (
+                <tr><td colSpan="5" className="poly-militia-leaderboard-empty">No ranked scores yet. Be the first to qualify.</td></tr>
+              ) : scores.map((score) => (
+                <tr key={score.rank}>
+                  <td><span className="poly-militia-rank-number">#{score.rank}</span></td>
+                  <td className="poly-militia-score-player">{score.player}</td>
+                  <td className="poly-militia-score-kills">{score.kills}</td>
+                  <td>{score.deaths}</td>
+                  <td>{score.matches}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="poly-militia-leaderboard-note">Separate global boards for Easy, Medium and Hard. Only the human player's own kills are submitted; bot scores never count.</p>
+      </section>
       <p className="poly-militia-footnote">Use the in-game controls for keyboard, mouse and touch. Press Esc to leave fullscreen.</p>
     </main>
   );
@@ -2223,7 +2352,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           </Suspense>
         </main>
       ) : activePage === 'polymilitia' ? (
-        <PolyMilitiaHost onExit={() => navigateTo('lobby')} />
+        <PolyMilitiaHost onExit={() => navigateTo('lobby')} walletConnected={connected} walletAddress={walletNativeAddress || address} openConnect={openConnect} />
       ) : activePage === 'minebet' ? (
         <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 flex-col p-2 sm:p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/20 bg-[#0b1020] px-4 py-3 text-xs text-slate-300">

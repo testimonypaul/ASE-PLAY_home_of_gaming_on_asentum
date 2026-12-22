@@ -78,6 +78,7 @@
   </div>
   <div class="text-center mt-6"><button id="deploy" class="big">DEPLOY ▶</button></div>
   <div class="text-center mt-3 text-xs tracking-widest text-slate-400/70">FREE-FOR-ALL · YOU vs BOTS · DRAWN ENTIRELY IN POLYGONS</div>
+  <div class="text-center mt-2 text-[10px] tracking-[.18em] text-cyan-200/80">GLOBAL HIGH SCORE QUALIFIER · 7 BOTS ONLY · HUMAN KILLS ONLY</div>
 </div></div>
 
 <!-- PAUSE -->
@@ -1174,10 +1175,28 @@ function startMatch(){
   for(let i=0;i<60;i++)updatePickups(.016);
 }
 function sortedBoard(){return fighters.slice().sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths);}
+function reportLeaderboardResult(){
+  if(window.parent===window)return;
+  try{
+    window.parent.postMessage({
+      type:'ASEPLAY_POLY_MILITIA_RESULT',
+      payload:{
+        bots:settings.bots,
+        difficulty:settings.diff,
+        kills:Math.max(0,Math.floor(player&&player.kills||0)),
+        deaths:Math.max(0,Math.floor(player&&player.deaths||0)),
+        duration:Math.max(0,Math.floor(match.time||0)),
+        killLimit:match.limit,
+        map:settings.map
+      }
+    },window.location.origin);
+  }catch(e){console.warn('Could not report Poly Militia result to ASE-PLAY.',e);}
+}
 function endMatch(winner){
   if(match.over)return;
   match.over=true;state='over';
   document.body.classList.remove('playing');
+  reportLeaderboardResult();
   const board=sortedBoard();
   const win=winner||board[0];
   const youWon=win===player;
