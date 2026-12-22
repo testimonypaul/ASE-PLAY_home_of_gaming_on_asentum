@@ -173,94 +173,12 @@ function InfoModal({ onClose }) {
 
 
 
-const PLAY_BUY_URL = 'https://asepad.fun/asedex/terminal/asedex/85170';
-const PLAY_AURAS_URL = 'https://www.auras.finance/t/ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp?dex=auras';
-const PLAY_LAUNCH_POPUP_KEY = 'aseplay:play-token-claims-live-dismissed';
-
-function PlayLaunchPopup({ onClose, onClaim }) {
-  useEffect(() => {
-    const handleKeyDown = (event) => { if (event.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', handleKeyDown);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [onClose]);
-
-  return (
-    <div
-      className="fixed inset-0 z-[135] flex items-center justify-center overflow-y-auto bg-[#020611]/88 p-4 text-center backdrop-blur-xl sm:p-6"
-      role="presentation"
-      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
-    >
-      <section
-        className="relative my-auto w-full max-w-[35rem] overflow-hidden rounded-[1.8rem] border border-cyan-300/35 bg-[#071426]/[0.98] text-left shadow-[0_30px_110px_rgba(0,0,0,0.75),0_0_75px_rgba(34,211,238,0.16)]"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="play-launch-popup-title"
-      >
-        <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-300 to-sky-500" />
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(34,211,238,0.16),transparent_58%)]" />
-        <div className="relative p-5 sm:p-8">
-          <header className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <img src="/ase-play-logo-icon.png" alt="" className="h-9 w-auto drop-shadow-[0_0_14px_rgba(34,211,238,0.42)]" />
-              <div className="min-w-0">
-                <p className="truncate text-[10px] font-black tracking-[0.22em] text-cyan-200">ASE-PLAY</p>
-                <p className="truncate text-[9px] font-bold tracking-[0.16em] text-slate-500">TOKEN 001 · ASENTUM</p>
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-3 py-1.5 text-[9px] font-black tracking-[0.14em] text-emerald-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_9px_rgba(110,231,183,0.9)]" />
-                TOKEN + CLAIMS LIVE
-              </span>
-              <button type="button" onClick={onClose} aria-label="Close launch announcement" className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xl leading-none text-slate-400 transition hover:border-cyan-300/40 hover:text-white">×</button>
-            </div>
-          </header>
-
-          <div className="mx-auto mt-7 flex h-20 w-20 items-center justify-center rounded-[1.5rem] border border-cyan-200/30 bg-gradient-to-br from-cyan-300/15 to-blue-500/10 text-4xl font-black text-cyan-100 shadow-[0_0_40px_rgba(34,211,238,0.14)]">
-            P<span className="text-cyan-300">✦</span>
-          </div>
-          <p className="mt-6 text-center text-[9px] font-black tracking-[0.3em] text-cyan-300">THE LAUNCH IS HERE</p>
-          <h2 id="play-launch-popup-title" className="mt-2 text-center text-3xl font-black leading-tight tracking-[-0.055em] text-white sm:text-4xl">
-            $PLAY TOKEN AND <span className="text-cyan-300">CLAIM IS LIVE</span>
-          </h2>
-          <p className="mx-auto mt-3 max-w-md text-center text-sm leading-6 text-slate-400">
-            The $PLAY token is live on Asentum, and buyer claims are now open. Trade on AseDex or connect the wallet that holds your allocation to claim.
-          </p>
-
-          <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-cyan-300/20 bg-cyan-300/[0.06] px-5 py-4 text-center">
-            <p className="text-[9px] font-black tracking-[0.2em] text-cyan-200">MARKET LAUNCH PRICE</p>
-            <p className="mt-1 text-3xl font-black tracking-tight text-white">0.007 <span className="text-base font-extrabold text-cyan-300">ASE / PLAY</span></p>
-          </div>
-
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <a href={PLAY_BUY_URL} target="_blank" rel="noopener noreferrer" onClick={onClose} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-cyan-200/50 bg-gradient-to-r from-cyan-300 to-sky-400 px-4 py-3 text-center text-[10px] font-black tracking-[0.12em] text-[#031321] shadow-[0_8px_28px_rgba(34,211,238,0.18)] transition hover:-translate-y-0.5 hover:brightness-110">
-              BUY $PLAY ON ASEDEX <span aria-hidden="true">↗</span>
-            </a>
-            <button type="button" onClick={onClaim} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-cyan-300/35 bg-[#0c263b] px-4 py-3 text-center text-[10px] font-black tracking-[0.12em] text-cyan-100 transition hover:-translate-y-0.5 hover:border-cyan-200/70 hover:bg-[#12324b]">
-              CLAIM YOUR PLAY <span aria-hidden="true">→</span>
-            </button>
-          </div>
-          <p className="mt-4 text-center text-[10px] text-slate-500">
-            Also listed on <a href={PLAY_AURAS_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-cyan-300 underline decoration-cyan-300/40 underline-offset-4">Auras Finance ↗</a>
-          </p>
-          <p className="mt-3 text-center text-[9px] leading-5 text-slate-600">Use the wallet that participated in the presale to view your recorded allocation and available claim releases.</p>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-
 function pageFromPath(pathname) {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   if (path === '/Games' || path === '/casino') return 'casino';
   if (path === '/Games/aseflip' || path === '/group/aseflip' || path === '/game/aseflip' || path === '/casino/group/aseflip') return 'aseflip';
   if (path === '/Games/wormhole-city' || path === '/game/wormhole-city' || path === '/casino/game/wormhole-city') return 'wormhole';
+  if (path === '/Games/poly-militia' || path === '/game/poly-militia') return 'polymilitia';
   if (path === '/game/minebet' || path === '/casino/game/minebet') return 'minebet';
   if (path === '/play-presale' || path === '/presale') return 'presale';
   if (path === '/names' || path === '/marketplace/names') return 'names';
@@ -272,6 +190,7 @@ const PAGE_PATHS = {
   casino: '/Games',
   aseflip: '/Games/aseflip',
   wormhole: '/Games/wormhole-city',
+  polymilitia: '/Games/poly-militia',
   minebet: '/game/minebet',
   names: '/names',
   presale: '/play-presale',
@@ -294,6 +213,249 @@ function SupportLinks({ compact = false }) {
         <span>X</span>
       </a>
     </div>
+  );
+}
+
+function PolyMilitiaHost({ onExit, walletConnected, walletAddress, openConnect, nameRegistryContract }) {
+  const frameRef = useRef(null);
+  const [frameLoaded, setFrameLoaded] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState('');
+  const [difficulty, setDifficulty] = useState(0);
+  const [scores, setScores] = useState([]);
+  const [resolvedPlayerNames, setResolvedPlayerNames] = useState({});
+  const [connectedPrimaryName, setConnectedPrimaryName] = useState('');
+  const nameLookupCacheRef = useRef(new Map());
+  const [loadingScores, setLoadingScores] = useState(false);
+  const [scoreError, setScoreError] = useState('');
+  const [refresh, setRefresh] = useState(0);
+  const [scoreStatus, setScoreStatus] = useState('');
+  const canRank = walletConnected && /^ase1[0-9a-z]{20,100}$/i.test(String(walletAddress || ''));
+  const walletFallbackLabel = canRank ? `${walletAddress.slice(0, 8)}…${walletAddress.slice(-5)}` : '';
+  const walletLabel = connectedPrimaryName || walletFallbackLabel;
+
+  useEffect(() => {
+    const syncFullscreen = () => setFullscreen(document.fullscreenElement === frameRef.current);
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingScores(true);
+    setScoreError('');
+    fetch(`/api/poly-militia-leaderboard?difficulty=${difficulty}`, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Could not load global scores.');
+        return data;
+      })
+      .then((data) => { if (active) setScores(Array.isArray(data.scores) ? data.scores : []); })
+      .catch((error) => { if (active) setScoreError(error?.message || 'Could not load global scores.'); })
+      .finally(() => { if (active) setLoadingScores(false); });
+    return () => { active = false; };
+  }, [difficulty, refresh]);
+
+  useEffect(() => {
+    let active = true;
+    if (!canRank || typeof nameRegistryContract?.view !== 'function') {
+      setConnectedPrimaryName('');
+      return () => { active = false; };
+    }
+    nameRegistryContract.view('primaryOf', [String(walletAddress || '').trim().toLowerCase().startsWith('ase1') ? ase1ToHex(walletAddress) : walletAddress])
+      .then((value) => {
+        if (!active) return;
+        const name = String(value || '').trim().replace(/^@/, '').toLowerCase();
+        setConnectedPrimaryName(/^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/.test(name) && !name.includes('--') ? `@${name}` : '');
+      })
+      .catch(() => { if (active) setConnectedPrimaryName(''); });
+    return () => { active = false; };
+  }, [canRank, walletAddress, nameRegistryContract]);
+
+  useEffect(() => {
+    let active = true;
+    if (typeof nameRegistryContract?.view !== 'function' || !scores.length) return () => { active = false; };
+
+    const resolveNames = async () => {
+      const wallets = [...new Set(scores.map((score) => String(score.wallet || '').trim().toLowerCase()).filter(Boolean))];
+      const unresolved = wallets.filter((wallet) => !nameLookupCacheRef.current.has(wallet));
+
+      // Keep public RPC traffic modest while resolving up to ten leaderboard entries.
+      for (let start = 0; start < unresolved.length; start += 3) {
+        const batch = unresolved.slice(start, start + 3);
+        await Promise.all(batch.map(async (wallet) => {
+          try {
+            const registryAddress = wallet.startsWith('ase1') ? ase1ToHex(wallet) : wallet;
+            const value = await nameRegistryContract.view('primaryOf', [registryAddress]);
+            const name = String(value || '').trim().replace(/^@/, '').toLowerCase();
+            const validName = /^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/.test(name) && !name.includes('--');
+            nameLookupCacheRef.current.set(wallet, validName ? `@${name}` : '');
+          } catch {
+            // Keep the shortened wallet fallback when the registry cannot be reached.
+          }
+        }));
+        if (!active) return;
+      }
+
+      const nextNames = {};
+      for (const wallet of wallets) {
+        const name = nameLookupCacheRef.current.get(wallet);
+        if (name) nextNames[wallet] = name;
+      }
+      if (active) setResolvedPlayerNames((current) => ({ ...current, ...nextNames }));
+    };
+
+    resolveNames();
+    return () => { active = false; };
+  }, [scores, nameRegistryContract]);
+
+  useEffect(() => {
+    let active = true;
+    const receiveResult = async (event) => {
+      if (event.origin !== window.location.origin || event.source !== frameRef.current?.contentWindow) return;
+      if (event.data?.type !== 'ASEPLAY_POLY_MILITIA_RESULT') return;
+      const result = event.data.payload || {};
+      if (!Number.isInteger(result.difficulty) || result.difficulty < 0 || result.difficulty > 2) return;
+      setDifficulty(result.difficulty);
+
+      if (result.bots !== 7) {
+        setScoreStatus('Not ranked: global high scores require all 7 bots.');
+        return;
+      }
+      if (!canRank) {
+        setScoreStatus('Match complete. Connect an Asentum wallet before your next match to save your human score.');
+        return;
+      }
+
+      setScoreStatus('Submitting your human score…');
+      try {
+        const response = await fetch('/api/poly-militia-leaderboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            wallet: walletAddress,
+            bots: result.bots,
+            difficulty: result.difficulty,
+            kills: result.kills,
+            deaths: result.deaths,
+            duration: result.duration,
+            killLimit: result.killLimit,
+            map: result.map,
+          }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Score submission failed.');
+        if (!active) return;
+        setScoreStatus(data.saved
+          ? (data.improved ? 'New personal best saved to the global leaderboard.' : 'Ranked match recorded. Your personal best remains on the board.')
+          : (data.message || 'This match did not produce a ranked score.'));
+        if (data.saved) setRefresh((value) => value + 1);
+      } catch (error) {
+        if (active) setScoreStatus(error?.message || 'Could not submit the score.');
+      }
+    };
+    window.addEventListener('message', receiveResult);
+    return () => { active = false; window.removeEventListener('message', receiveResult); };
+  }, [canRank, walletAddress]);
+
+  const enterFullscreen = async () => {
+    setFullscreenError('');
+    try {
+      const frame = frameRef.current;
+      if (!frame?.requestFullscreen) throw new Error('Fullscreen is not supported by this browser.');
+      await frame.requestFullscreen();
+    } catch (error) {
+      setFullscreenError(error?.message || 'Could not enter fullscreen. Check your browser permissions.');
+    }
+  };
+
+  return (
+    <main className="poly-militia-host">
+      <div className="poly-militia-toolbar">
+        <div className="poly-militia-heading">
+          <span className="poly-militia-kicker">ASE-PLAY ORIGINAL / 03</span>
+          <strong><span>POLY</span> MILITIA</strong>
+          <small>Low-poly jetpack deathmatch · Solo vs bots</small>
+        </div>
+        <div className="poly-militia-actions">
+          <button type="button" className="poly-militia-back" onClick={onExit}>← Back to Lobby</button>
+          <button type="button" className="poly-militia-fullscreen" onClick={enterFullscreen} aria-label="Enter Poly Militia fullscreen">
+            <span aria-hidden="true">⛶</span> {fullscreen ? 'Fullscreen active' : 'Play Fullscreen'}
+          </button>
+        </div>
+      </div>
+      {fullscreenError && <p className="poly-militia-error" role="status">{fullscreenError}</p>}
+      <div className="poly-militia-frame-shell">
+        {!frameLoaded && <div className="poly-militia-loading"><span className="poly-militia-loading-mark">PM</span><strong>INITIALIZING POLY MILITIA</strong><small>Loading the original game build…</small></div>}
+        <iframe
+          ref={frameRef}
+          className="poly-militia-frame"
+          src="/games/poly-militia/index.html"
+          title="Poly Militia — Low-Poly Jetpack Deathmatch"
+          allow="fullscreen; pointer-lock; autoplay; gamepad"
+          allowFullScreen
+          loading="eager"
+          onLoad={() => setFrameLoaded(true)}
+        />
+      </div>
+
+      <section className="poly-militia-leaderboard" aria-labelledby="poly-militia-leaderboard-title">
+        <div className="poly-militia-leaderboard-top">
+          <div>
+            <span className="poly-militia-kicker">ASE-PLAY GLOBAL RANKING</span>
+            <h2 id="poly-militia-leaderboard-title">POLY MILITIA <span>HIGH SCORES</span></h2>
+            <p>Human kills only · All 7 bots required · Best score per wallet</p>
+          </div>
+          <div className="poly-militia-wallet">
+            {canRank
+              ? <span className="poly-militia-wallet-linked">● {walletLabel}</span>
+              : <button type="button" onClick={openConnect}>Connect wallet to rank</button>}
+          </div>
+        </div>
+
+        <div className="poly-militia-rank-tabs" role="tablist" aria-label="Leaderboard difficulty">
+          {['Easy', 'Medium', 'Hard'].map((label, index) => (
+            <button
+              key={label}
+              type="button"
+              role="tab"
+              aria-selected={difficulty === index}
+              className={difficulty === index ? 'is-active' : ''}
+              onClick={() => setDifficulty(index)}
+            >{label}</button>
+          ))}
+        </div>
+
+        {scoreStatus && <p className="poly-militia-score-status" role="status">{scoreStatus}</p>}
+        <div className="poly-militia-leaderboard-table-wrap">
+          <table className="poly-militia-leaderboard-table">
+            <thead><tr><th>RANK</th><th>PLAYER</th><th>KILLS</th><th>DEATHS</th><th>MATCHES</th></tr></thead>
+            <tbody>
+              {loadingScores ? (
+                <tr><td colSpan="5" className="poly-militia-leaderboard-empty">Loading global scores…</td></tr>
+              ) : scoreError ? (
+                <tr><td colSpan="5" className="poly-militia-leaderboard-empty is-error">{scoreError}</td></tr>
+              ) : scores.length === 0 ? (
+                <tr><td colSpan="5" className="poly-militia-leaderboard-empty">No ranked scores yet. Be the first to qualify.</td></tr>
+              ) : scores.map((score) => (
+                <tr key={score.rank}>
+                  <td><span className="poly-militia-rank-number">#{score.rank}</span></td>
+                  <td className="poly-militia-score-player">{resolvedPlayerNames[String(score.wallet || '').toLowerCase()] || score.player}</td>
+                  <td className="poly-militia-score-kills">{score.kills}</td>
+                  <td>{score.deaths}</td>
+                  <td>{score.matches}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="poly-militia-leaderboard-note">Separate global boards for Easy, Medium and Hard. Only the human player's own kills are submitted; bot scores never count.</p>
+      </section>
+      <p className="poly-militia-footnote">Use the in-game controls for keyboard, mouse and touch. Press Esc to leave fullscreen.</p>
+    </main>
   );
 }
 
@@ -506,6 +668,16 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
       tags: ['Cartoon Town', 'Testnet'],
     },
     {
+      id: 'polymilitia',
+      title: 'Poly Militia',
+      preview: null,
+      status: 'LIVE',
+      type: 'ASE-PLAY ORIGINAL',
+      description: 'A fast low-poly jetpack deathmatch. Choose your arena, bot count, difficulty and kill limit.',
+      action: 'Deploy now',
+      tags: ['Solo vs Bots', '7 Worlds'],
+    },
+    {
       id: 'minebet',
       title: 'Mine$Bet',
       preview: '/Mineebet.png',
@@ -529,7 +701,7 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
   ];
   const query = search.trim().toLowerCase();
   const filteredGames = games.filter((game) => {
-    const isOriginal = game.id === 'aseflip' || game.id === 'wormhole';
+    const isOriginal = game.id === 'aseflip' || game.id === 'wormhole' || game.id === 'polymilitia';
     const matchesCategory = gameCategory === 'all'
       || (gameCategory === 'originals' && isOriginal)
       || (gameCategory === 'more' && !isOriginal);
@@ -601,6 +773,9 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           </button>
           <button type="button" title="Wormhole City" className={`asecasino-nav-item ${page === 'wormhole' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'wormhole', 'Wormhole City')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">🕳️</span><span>Wormhole City</span><span className="asecasino-nav-dot" />
+          </button>
+          <button type="button" title="Poly Militia" className={`asecasino-nav-item ${page === 'polymilitia' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'polymilitia', 'Poly Militia')}>
+            <span className="asecasino-nav-emoji" aria-hidden="true">✦</span><span>Poly Militia</span><span className="asecasino-nav-dot" />
           </button>
           <button type="button" title="Mine$Bet" className={`asecasino-nav-item ${page === 'minebet' ? 'is-active' : ''}`} onClick={(event) => navigateFromSidebar(event, 'minebet', 'Mine$Bet')}>
             <span className="asecasino-nav-emoji" aria-hidden="true">⛏️</span><span>Mine$Bet</span>
@@ -695,16 +870,23 @@ function AsePlayLobby({ page, onNavigate, playerStats, pending, connected = fals
           </div>
           <div className="asecasino-game-grid">
             {filteredGames.map((game) => (
-              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : game.id === 'minebet' ? 'minebet-card' : game.id === 'chickenroad' ? 'chickenroad-card' : 'flip-card'}`} onClick={() => { game.externalPath ? window.location.assign(game.externalPath) : onNavigate(game.id); }}>
-                <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : game.id === 'minebet' ? 'minebet-art' : game.id === 'chickenroad' ? 'chickenroad-art' : 'flip-art'}`}>
-                  <img
-                    className="asecasino-game-preview"
-                    src={game.preview}
-                    alt={`${game.title} gameplay preview`}
-                    loading={game.id === 'chickenroad' ? 'eager' : 'lazy'}
-                    fetchPriority={game.id === 'chickenroad' ? 'high' : 'auto'}
-                    decoding="async"
-                  />
+              <button key={game.id} type="button" className={`asecasino-game-card ${game.id === 'wormhole' ? 'wormhole-card' : game.id === 'polymilitia' ? 'poly-militia-card' : game.id === 'minebet' ? 'minebet-card' : game.id === 'chickenroad' ? 'chickenroad-card' : 'flip-card'}`} onClick={() => { game.externalPath ? window.location.assign(game.externalPath) : onNavigate(game.id); }}>
+                <div className={`asecasino-game-art ${game.id === 'wormhole' ? 'wormhole-art' : game.id === 'polymilitia' ? 'poly-militia-card-art' : game.id === 'minebet' ? 'minebet-art' : game.id === 'chickenroad' ? 'chickenroad-art' : 'flip-art'}`}>
+                  {game.id === 'polymilitia' ? (
+                    <div className="poly-militia-card-logo" aria-label="Poly Militia artwork">
+                      <span>POLY</span><strong>MILITIA</strong><small>JETPACK DEATHMATCH</small>
+                      <i aria-hidden="true">✦</i>
+                    </div>
+                  ) : (
+                    <img
+                      className="asecasino-game-preview"
+                      src={game.preview}
+                      alt={`${game.title} gameplay preview`}
+                      loading={game.id === 'chickenroad' ? 'eager' : 'lazy'}
+                      fetchPriority={game.id === 'chickenroad' ? 'high' : 'auto'}
+                      decoding="async"
+                    />
+                  )}
                   <span className={`asecasino-status-badge ${game.status === 'LIVE' || game.status === 'MULTIPLAYER' ? 'badge-live' : game.status === 'PARTNER' ? 'badge-partner' : 'badge-soon'}`}>{game.status}</span>
                 </div>
                 <div className="asecasino-game-info">
@@ -882,11 +1064,6 @@ function AsePlayApp() {
       return 'dark';
     }
   });
-  const [showPlayLaunchPopup, setShowPlayLaunchPopup] = useState(() => {
-    if (pageFromPath(window.location.pathname) !== 'lobby') return false;
-    try { return window.localStorage.getItem(PLAY_LAUNCH_POPUP_KEY) !== 'dismissed'; }
-    catch { return true; }
-  });
   const [activeGame, setActiveGame] = useState(() => pageFromPath(window.location.pathname) === 'wormhole' ? 'wormhole' : 'flip');
   const [muted, setMuted] = useState(() => window.localStorage.getItem('aseflip:muted') === 'true');
   const [playerStats, setPlayerStats] = useState(() => {
@@ -939,12 +1116,7 @@ function AsePlayApp() {
     if (page === 'aseflip') setActiveGame('flip');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const dismissPlayLaunchPopup = () => {
-    setShowPlayLaunchPopup(false);
-    try { window.localStorage.setItem(PLAY_LAUNCH_POPUP_KEY, 'dismissed'); } catch { /* local storage is optional */ }
-  };
   const openPlayClaims = () => {
-    dismissPlayLaunchPopup();
     navigateTo('presale');
     window.setTimeout(() => {
       document.getElementById('play-claims-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1784,9 +1956,6 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       data-theme={theme}
       className={`aseflip-app relative ${shakeResult ? 'aseflip-shake' : ''} bg-[#05060f] text-slate-100 font-sans min-h-screen flex flex-col ${activePage === 'names' ? 'justify-start' : 'justify-between'} overflow-x-clip selection:bg-indigo-500 selection:text-white`}
     >
-      {showPlayLaunchPopup && activePage === 'lobby' && dailyRewardQueue.length === 0 && (
-        <PlayLaunchPopup onClose={dismissPlayLaunchPopup} onClaim={openPlayClaims} />
-      )}
       {showConfetti && <div className="aseflip-confetti pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden="true">{Array.from({ length: 42 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 9) * 0.08}s`, animationDuration: `${1.6 + (i % 8) * 0.14}s` }}>✦</span>)}</div>}
       {dailyRewardQueue.length > 0 && !dailyRewardMinimized && (
         <div
@@ -2143,6 +2312,8 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             <WormholeCity onExit={() => navigateTo('lobby')} contract={wormholeContract} contractAddress={WORMHOLE_CONTRACT_ADDRESS} walletConnected={connected} walletAddress={address} walletNativeAddress={walletNativeAddress} openConnect={openConnect} waitForReceipt={waitForWormholeReceipt} refreshBalance={refresh} />
           </Suspense>
         </main>
+      ) : activePage === 'polymilitia' ? (
+        <PolyMilitiaHost onExit={() => navigateTo('lobby')} walletConnected={connected} walletAddress={walletNativeAddress || address} openConnect={openConnect} nameRegistryContract={nameRegistryContract} />
       ) : activePage === 'minebet' ? (
         <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-1 flex-col p-2 sm:p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/20 bg-[#0b1020] px-4 py-3 text-xs text-slate-300">

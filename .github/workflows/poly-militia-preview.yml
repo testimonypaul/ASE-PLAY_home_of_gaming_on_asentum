@@ -1,0 +1,35 @@
+name: Poly Militia Preview Build
+
+on:
+  push:
+    branches:
+      - preview/poly-militia-integration
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/App.jsx"
+      - "src/index.css"
+      - "public/games/poly-militia/**"
+      - ".github/workflows/poly-militia-preview.yml"
+  workflow_dispatch:
+
+# Keep this preview build on the complete Poly Militia integration head.
+permissions:
+  contents: read
+
+jobs:
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build ASE-PLAY
+        run: npm run build
