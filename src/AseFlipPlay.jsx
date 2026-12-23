@@ -249,6 +249,8 @@ export default function AseFlipPlay({
       }
       if (!play) {
         let commit = await readView('getCommit', [round.playId]);
+        if (commit && commit.status !== 'available') throw new Error('This round seed commitment is not available. Check the pending round before starting another.');
+        await approveIfNeeded(BigInt(round.stakeBaseUnits));
         if (!commit) {
           if (!round.seedHash) {
             round.seedHash = await sha256Hex('ASEFLIP-PLAY-SEED-V1|' + round.houseSeed);
@@ -258,8 +260,7 @@ export default function AseFlipPlay({
           await sendAndConfirm(contractAddress, playContract, 'commitSeed', [walletAddress, round.playId, round.seedHash], 'COMMIT ROUND SEED');
           commit = await readView('getCommit', [round.playId]);
         }
-        if (!commit || commit.status !== 'available') throw new Error('This round seed commitment is not available. Check the pending round before starting another.');
-        await approveIfNeeded(BigInt(round.stakeBaseUnits));
+        if (!commit || commit.status !== 'available') throw new Error('The seed commitment is not available yet. Press Continue to recheck it.');
         await sendAndConfirm(contractAddress, playContract, 'playPlay', [round.playId, round.playerSeed, round.stakeBaseUnits, round.multiplierHundredths], 'PLACE PLAY WAGER');
         play = await readView('getPlay', [round.playId]);
       }
