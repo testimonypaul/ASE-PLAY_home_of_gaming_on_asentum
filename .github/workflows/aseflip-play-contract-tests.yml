@@ -1,0 +1,42 @@
+name: AseFlip PLAY contract tests
+
+on:
+  push:
+    branches:
+      - main
+      - play-wager-contract-draft
+    paths:
+      - 'contracts/ase-flip-play.js'
+      - 'contracts/ase-flip-play.md'
+      - 'contracts/test/ase-flip-play.test.mjs'
+      - '.github/workflows/aseflip-play-contract-tests.yml'
+  pull_request:
+    paths:
+      - 'contracts/ase-flip-play.js'
+      - 'contracts/ase-flip-play.md'
+      - 'contracts/test/ase-flip-play.test.mjs'
+      - '.github/workflows/aseflip-play-contract-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check contract syntax
+        run: node --check contracts/ase-flip-play.js
+
+      - name: Check test syntax
+        run: node --check contracts/test/ase-flip-play.test.mjs
+
+      - name: Run mocked contract tests
+        run: node --test contracts/test/ase-flip-play.test.mjs
