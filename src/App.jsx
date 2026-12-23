@@ -1224,6 +1224,7 @@ function AsePlayApp() {
       return 'dark';
     }
   });
+  const [flipCurrency, setFlipCurrency] = useState('play');
   const [activeGame, setActiveGame] = useState(() => pageFromPath(window.location.pathname) === 'wormhole' ? 'wormhole' : 'flip');
   const [muted, setMuted] = useState(() => window.localStorage.getItem('aseflip:muted') === 'true');
   const [playerStats, setPlayerStats] = useState(() => {
@@ -2502,14 +2503,24 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             🪙 ASE Flip
           </button>
           <button
+            id="aseflip-tab-ase"
+            type="button"
+            role="tab"
+            aria-selected={flipCurrency === 'ase'}
+            onClick={() => setFlipCurrency('ase')}
+            className={flipCurrency === 'ase' ? 'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition border border-indigo-400/50 bg-indigo-500/20 text-indigo-100 shadow-md' : 'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}
+          >
+            $ASE
+          </button>
+          <button
             id="aseflip-tab-play"
             type="button"
             role="tab"
-            aria-selected={activeGame === 'play'}
-            onClick={() => setActiveGame('play')}
-            className={activeGame === 'play' ? 'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition border border-cyan-300/50 bg-gradient-to-r from-cyan-500/25 to-blue-500/20 text-cyan-100 shadow-md' : 'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}
+            aria-selected={flipCurrency === 'play'}
+            onClick={() => setFlipCurrency('play')}
+            className={flipCurrency === 'play' ? 'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition border border-cyan-300/50 bg-gradient-to-r from-cyan-500/25 to-blue-500/20 text-cyan-100 shadow-md' : 'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}
           >
-            ✨ $PLAY Flip <span className="ml-1 rounded-md border border-amber-300/30 bg-amber-300/10 px-1.5 py-0.5 text-[9px] text-amber-200">PREVIEW</span>
+            $PLAY <span className="ml-1 rounded-md border border-amber-300/30 bg-amber-300/10 px-1.5 py-0.5 text-[9px] text-amber-200">PREVIEW</span>
           </button>
           <button
             id="aseflip-tab-wormhole"
@@ -2524,7 +2535,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       </nav>
 
-      {activeGame === 'play' ? (
+      {flipCurrency === 'play' ? (
         <AseFlipPlay
           contractAddress={PLAY_WAGER_CONTRACT_ADDRESS}
           connected={connected}
@@ -2537,13 +2548,6 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         />
       ) : (
         <>
-      <section className="aseflip-player-stats relative z-10 max-w-6xl w-[calc(100%-2rem)] mx-auto mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Your local play stats">
-        <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Your wins</p><p className="text-lg font-black text-emerald-300">{playerStats.wins}</p></div>
-        <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Your losses</p><p className="text-lg font-black text-rose-300">{playerStats.losses}</p></div>
-        <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Win streak</p><p className="text-lg font-black text-cyan-300">{playerStats.streak} 🔥</p></div>
-        <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Best streak</p><p className="text-lg font-black text-amber-300">{playerStats.bestStreak} 🏆</p></div>
-      </section>
-      {musicUrl && <div className="relative z-10 max-w-6xl w-[calc(100%-2rem)] mx-auto mt-2 flex flex-wrap items-center gap-3 text-[10px] text-slate-400"><span className="max-w-[220px] truncate">♫ {musicName}</span><label className="flex items-center gap-2">Volume <input type="range" min="0" max="1" step="0.05" value={musicVolume} onChange={(e) => { const value = Number(e.target.value); setMusicVolume(value); if (musicRef.current) musicRef.current.volume = value; }} /></label></div>}
 
       {!CONTRACT_ADDRESS && (
         <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
