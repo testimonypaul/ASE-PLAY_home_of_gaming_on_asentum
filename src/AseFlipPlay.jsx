@@ -6,7 +6,6 @@ const UNIT = 10n ** 18n;
 const MIN_BALANCE = 5000n * UNIT;
 const STAKES = [500n, 1000n, 2000n, 5000n, 10000n].map((n) => n * UNIT);
 const MULTIPLIERS = ['150', '200', '250', '300', '450', '500'];
-const EXPLORER = 'https://explorer.asentum.com/address/';
 
 function randomHex(bytes) {
   if (!window.crypto || !window.crypto.getRandomValues) throw new Error('Secure browser randomness is unavailable.');
@@ -377,9 +376,6 @@ export default function AseFlipPlay({
 
   const stakeLabels = ['500', '1K', '2K', '5K', '10K'];
   const multiplierLabels = ['1.5x', '2x', '2.5x', '3x', '4.5x', '5x'];
-
-  const stakeLabels = ['500', '1K', '2K', '5K', '10K'];
-  const multiplierLabels = ['1.5x', '2x', '2.5x', '3x', '4.5x', '5x'];
   const multiplierIndex = Math.max(0, MULTIPLIERS.indexOf(multiplier));
   const maxStakeForMultiplier = (() => {
     const byPayout = payoutCap * 100n / multiplierValue;
@@ -427,7 +423,7 @@ export default function AseFlipPlay({
             <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-[11px] font-black uppercase tracking-widest text-indigo-400">Your Flip</h2>
-                <span className={`rounded-lg px-2 py-1 text-[9px] font-black ${paused ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-400/10 text-emerald-300'}`}>{paused ? 'PAUSED' : 'ZERO FEE'}</span>
+                {paused ? <span className="rounded-lg bg-rose-500/15 px-2 py-1 text-[9px] font-black text-rose-300">PAUSED</span> : null}
               </div>
 
               <div className="space-y-2">
