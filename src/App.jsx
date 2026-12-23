@@ -2490,8 +2490,8 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} connected={connected} walletAddress={walletNativeAddress || address} openConnect={openConnect} onOpenClaims={openPlayClaims} />
       ) : (
       <>
-      <nav className="aseflip-game-nav relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
-        <div role="tablist" aria-label="AseFlip games" className="inline-flex max-w-full flex-wrap gap-2 rounded-2xl border border-slate-800 bg-[#090b18] p-1.5 shadow-lg">
+      <nav className="aseflip-game-nav relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose an AseFlip token or game">
+        <div role="tablist" aria-label="AseFlip token and game tabs" className="inline-flex max-w-full flex-wrap gap-2 rounded-2xl border border-slate-800 bg-[#090b18] p-1.5 shadow-lg">
           <button
             id="aseflip-tab-flip"
             type="button"
