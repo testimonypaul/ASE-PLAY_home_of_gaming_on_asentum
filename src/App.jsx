@@ -2750,27 +2750,37 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       </main>
 
 
+        </>
+      )}
+
       <footer className="aseflip-game-footer relative z-10 text-center px-4 py-4 text-[11px] text-slate-500 border-t border-slate-900/80 bg-[#070914]/80 backdrop-blur-md space-y-1">
         <div>
           ASE-PLAY · The Home of Gaming on Asentum · Testnet environment
-          {CONTRACT_ADDRESS && (
+          {(flipCurrency === 'play' ? PLAY_WAGER_CONTRACT_ADDRESS : CONTRACT_ADDRESS) && (
             <>
               {' · '}
-              <a href={`${EXPLORER_BASE}/address/${CONTRACT_ADDRESS}`} target="_blank" rel="noreferrer" className="text-slate-400 underline hover:text-cyan-300">View ASE Flip contract</a>
+              <a
+                href={`${EXPLORER_BASE}/address/${flipCurrency === 'play' ? PLAY_WAGER_CONTRACT_ADDRESS : CONTRACT_ADDRESS}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-slate-400 underline hover:text-cyan-300"
+              >View {flipCurrency === 'play' ? '$PLAY' : 'ASE'} Flip contract</a>
             </>
           )}
         </div>
         <div className="text-indigo-400 font-medium">
-          ASE Flip and Wormhole City use Asentum testnet ASE
-          {' · '}
-          <button onClick={() => setShowInfo(true)} className="underline hover:text-indigo-300 cursor-pointer">How results work</button>
+          {flipCurrency === 'play' ? '$PLAY Flip · Zero house edge · Preview' : 'ASE Flip and Wormhole City use Asentum testnet ASE'}
+          {flipCurrency === 'ase' ? (
+            <>
+              {' · '}
+              <button onClick={() => setShowInfo(true)} className="underline hover:text-indigo-300 cursor-pointer">How results work</button>
+            </>
+          ) : null}
         </div>
       </footer>
 
-      {showInfo && <InfoModal onClose={() => setShowInfo(false)} />}
+      {flipCurrency === 'ase' && showInfo && <InfoModal onClose={() => setShowInfo(false)} />}
       <span className="sr-only" aria-live="polite">{musicPlaying ? `Music playing: ${musicName}` : 'Music paused'}</span>
-        </>
-      )}
         </>
       )}
       <WalletChooser
