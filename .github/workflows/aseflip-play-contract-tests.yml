@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - play-wager-contract-draft
+      - aseflip-play-preview
     paths:
       - 'contracts/ase-flip-play.js'
       - 'contracts/ase-flip-play.md'
