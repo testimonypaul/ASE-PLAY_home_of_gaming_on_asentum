@@ -4,6 +4,7 @@ import { AseVaultWalletProvider, WalletChooser, shortAddress, useAseVault } from
 import './aseplay-cyber.css';
 import NamesMarketplace from './NamesMarketplace.jsx';
 import PlayPresale, { PlayPresalePromo } from './PlayPresale.jsx';
+import AseFlipPlay from './AseFlipPlay.jsx';
 
 const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
@@ -11,6 +12,7 @@ const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
 // Set VITE_ASEBET_CONTRACT_ADDRESS to the contract you deployed from contracts/ase-flip.js.
 const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || '').trim();
+const PLAY_WAGER_CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEFLIP_PLAY_CONTRACT_ADDRESS || '').trim();
 const WORMHOLE_CONTRACT_ADDRESS = 'ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805';
 const NAMES_MARKETPLACE_CONTRACT_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || 'ase10d2gjp9kyme40ynfsesm9xwpntnjs42m3zzfuk').trim(); // testnet Names Marketplace deployment
 const NAME_REGISTRY_CONTRACT_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
@@ -2500,6 +2502,16 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             🪙 ASE Flip
           </button>
           <button
+            id="aseflip-tab-play"
+            type="button"
+            role="tab"
+            aria-selected={activeGame === 'play'}
+            onClick={() => setActiveGame('play')}
+            className={activeGame === 'play' ? 'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition border border-cyan-300/50 bg-gradient-to-r from-cyan-500/25 to-blue-500/20 text-cyan-100 shadow-md' : 'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}
+          >
+            ✨ $PLAY Flip <span className="ml-1 rounded-md border border-amber-300/30 bg-amber-300/10 px-1.5 py-0.5 text-[9px] text-amber-200">PREVIEW</span>
+          </button>
+          <button
             id="aseflip-tab-wormhole"
             type="button"
             role="tab"
@@ -2512,6 +2524,19 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       </nav>
 
+      {activeGame === 'play' ? (
+        <AseFlipPlay
+          contractAddress={PLAY_WAGER_CONTRACT_ADDRESS}
+          connected={connected}
+          walletAddress={marketplaceWalletAddress}
+          walletDisplayAddress={walletNativeAddress || address}
+          openConnect={openConnect}
+          vaultActive={vaultActive}
+          vaultCall={vault.call}
+          waitForReceipt={waitForWormholeReceipt}
+        />
+      ) : (
+        <>
       <section className="aseflip-player-stats relative z-10 max-w-6xl w-[calc(100%-2rem)] mx-auto mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Your local play stats">
         <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Your wins</p><p className="text-lg font-black text-emerald-300">{playerStats.wins}</p></div>
         <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Your losses</p><p className="text-lg font-black text-rose-300">{playerStats.losses}</p></div>
@@ -2732,6 +2757,8 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
 
       {showInfo && <InfoModal onClose={() => setShowInfo(false)} />}
       <span className="sr-only" aria-live="polite">{musicPlaying ? `Music playing: ${musicName}` : 'Music paused'}</span>
+        </>
+      )}
         </>
       )}
       <WalletChooser
