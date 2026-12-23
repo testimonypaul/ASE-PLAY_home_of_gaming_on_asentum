@@ -2553,6 +2553,12 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           vaultActive={vaultActive}
           vaultCall={vault.call}
           waitForReceipt={waitForWormholeReceipt}
+          onRoundSettled={(won) => setPlayerStats((previous) => {
+            const nextStreak = won ? Math.max(0, previous.streak) + 1 : 0;
+            const next = { wins: previous.wins + (won ? 1 : 0), losses: previous.losses + (won ? 0 : 1), streak: nextStreak, bestStreak: Math.max(previous.bestStreak, nextStreak) };
+            try { window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(next)); } catch {}
+            return next;
+          })}
         />
       ) : (
         <>
@@ -2769,7 +2775,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           )}
         </div>
         <div className="text-indigo-400 font-medium">
-          {flipCurrency === 'play' ? '$PLAY Flip · Zero house edge · Preview' : 'ASE Flip and Wormhole City use Asentum testnet ASE'}
+          {flipCurrency === 'play' ? '$PLAY Flip uses Asentum testnet PLAY' : 'ASE Flip and Wormhole City use Asentum testnet ASE'}
           {flipCurrency === 'ase' ? (
             <>
               {' · '}
