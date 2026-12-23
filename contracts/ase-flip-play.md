@@ -80,6 +80,16 @@ Permissionless settlement: settlePlay.
 
 Views: getPolicy, getAccounting, getPlay, getCommit, getOwner, getResolver, getPaused, getTokenAddress, getBlock.
 
+## Local checks
+
+Run the repeatable Node.js mock tests from the repository root:
+
+    node --check contracts/ase-flip-play.js
+    node --check contracts/test/ase-flip-play.test.mjs
+    node --test contracts/test/ase-flip-play.test.mjs
+
+These tests use a mocked ARC-20 token and injected contract globals. They are useful regression checks, but are not a substitute for execution in the Asentum VM.
+
 ## Verification status
 
 The source has passed JavaScript syntax parsing and a local mocked ARC-20 call-flow test covering initialization, bankroll funding, player approval, commitment, wager, settlement, refund and accounting. That mock is not the Asentum VM and is not an audit. The contract has not been deployed, initialized, funded or tested against the live $PLAY token on-chain.
