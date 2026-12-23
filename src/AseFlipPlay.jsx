@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useContract } from '@asentum/connect';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAsentum } from '@asentum/connect';
 
 const PLAY_TOKEN_ADDRESS = 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp';
 const UNIT = 10n ** 18n;
@@ -88,8 +88,9 @@ export default function AseFlipPlay({
   vaultCall,
   waitForReceipt,
 }) {
-  const playContract = useContract(contractAddress || '');
-  const tokenContract = useContract(PLAY_TOKEN_ADDRESS);
+  const client = useAsentum();
+  const clientRef = useRef(client);
+  clientRef.current = client;
   const [stake, setStake] = useState(STAKES[0].toString());
   const [multiplier, setMultiplier] = useState('200');
   const [walletBalance, setWalletBalance] = useState('0');
@@ -127,20 +128,21 @@ export default function AseFlipPlay({
     setResult(null);
   }, [walletAddress]);
 
-  const readView = useCallback((method, args = []) => playContract.view(method, args), [playContract]);
+  const readView = useCallback((method, args = []) => clientRef.current.view(contractAddress, method, args), [contractAddress]);
+  const readToken = useCallback((method, args = []) => clientRef.current.view(PLAY_TOKEN_ADDRESS, method, args), []);
 
-  const writeCall = useCallback((target, instance, method, args = []) => {
+  const writeCall = useCallback((target, method, args = []) => {
     if (!connected) throw new Error('Connect your Asentum wallet first.');
     if (vaultActive) {
       if (typeof vaultCall !== 'function') throw new Error('AseVault transaction bridge is unavailable.');
       return vaultCall(target, method, args, '0');
     }
-    return instance.call(method, args, '0');
+    return clientRef.current.call(target, method, args, '0');
   }, [connected, vaultActive, vaultCall]);
 
-  const sendAndConfirm = useCallback(async (target, instance, method, args, label) => {
+  const sendAndConfirm = useCallback(async (target, method, args, label) => {
     setStatus(label + ' — CONFIRM IN YOUR WALLET');
-    const txHash = await writeCall(target, instance, method, args);
+    const txHash = await writeCall(target, method, args);
     if (typeof txHash !== 'string' || !txHash) throw new Error(label + ' did not return a transaction hash.');
     setStatus(label + ' — WAITING FOR FINALITY');
     const receipt = await waitForReceipt(txHash, 120000);
@@ -178,8 +180,8 @@ export default function AseFlipPlay({
     }
     if (connected && walletAddress) {
       const tokenReads = await Promise.allSettled([
-        tokenContract.view('balanceOf', [walletAddress]),
-        tokenContract.view('allowance', [walletAddress, contractAddress]),
+        readToken('balanceOf', [walletAddress]),
+        readToken('allowance', [walletAddress, contractAddress]),
       ]);
       if (tokenReads[0].status === 'fulfilled') setWalletBalance(String(tokenReads[0].value || '0'));
       if (tokenReads[1].status === 'fulfilled') setAllowance(String(tokenReads[1].value || '0'));
@@ -188,7 +190,7 @@ export default function AseFlipPlay({
       setAllowance('0');
     }
     setLastRefresh(Date.now());
-  }, [contractAddress, connected, walletAddress, readView, tokenContract]);
+  }, [contractAddress, connected, walletAddress, readView, readToken]);
 
   useEffect(() => {
     refresh().catch((cause) => setError(String(cause && cause.message || cause)));
@@ -197,11 +199,11 @@ export default function AseFlipPlay({
   }, [refresh]);
 
   async function approveIfNeeded(amount) {
-    const current = BigInt(await tokenContract.view('allowance', [walletAddress, contractAddress]) || '0');
+    const current = BigInt(await readToken('allowance', [walletAddress, contractAddress]) || '0');
     setAllowance(String(current));
     if (current >= amount) return;
-    await sendAndConfirm(PLAY_TOKEN_ADDRESS, tokenContract, 'approve', [contractAddress, amount.toString()], 'APPROVE PLAY');
-    const next = BigInt(await tokenContract.view('allowance', [walletAddress, contractAddress]) || '0');
+    await sendAndConfirm(PLAY_TOKEN_ADDRESS, 'approve', [contractAddress, amount.toString()], 'APPROVE PLAY');
+    const next = BigInt(await readToken('allowance', [walletAddress, contractAddress]) || '0');
     setAllowance(String(next));
     if (next < amount) throw new Error('PLAY approval is not visible yet. Refresh and try again.');
   }
@@ -257,11 +259,11 @@ export default function AseFlipPlay({
             setPending({ ...round });
             saveRound(walletAddress, round);
           }
-          await sendAndConfirm(contractAddress, playContract, 'commitSeed', [walletAddress, round.playId, round.seedHash], 'COMMIT ROUND SEED');
+          await sendAndConfirm(contractAddress, 'commitSeed', [walletAddress, round.playId, round.seedHash], 'COMMIT ROUND SEED');
           commit = await readView('getCommit', [round.playId]);
         }
         if (!commit || commit.status !== 'available') throw new Error('The seed commitment is not available yet. Press Continue to recheck it.');
-        await sendAndConfirm(contractAddress, playContract, 'playPlay', [round.playId, round.playerSeed, round.stakeBaseUnits, round.multiplierHundredths], 'PLACE PLAY WAGER');
+        await sendAndConfirm(contractAddress, 'playPlay', [round.playId, round.playerSeed, round.stakeBaseUnits, round.multiplierHundredths], 'PLACE PLAY WAGER');
         play = await readView('getPlay', [round.playId]);
       }
       if (!play || play.status !== 'pending') {
@@ -292,7 +294,7 @@ export default function AseFlipPlay({
       if (Number(afterWait && afterWait.blockNumber) < settleAt) throw new Error('The settlement block has not arrived yet. Press Continue to resume.');
       setStatus('REVEALING THE COMMITTED SEED — CONFIRM SETTLEMENT');
       try {
-        await sendAndConfirm(contractAddress, playContract, 'settlePlay', [round.playId, round.houseSeed], 'SETTLE PLAY ROUND');
+        await sendAndConfirm(contractAddress, 'settlePlay', [round.playId, round.houseSeed], 'SETTLE PLAY ROUND');
       } catch (settlementError) {
         const afterError = await readView('getPlay', [round.playId]).catch(() => null);
         if (!afterError || afterError.status !== 'settled') throw settlementError;
@@ -341,7 +343,7 @@ export default function AseFlipPlay({
     try {
       setBusy(true);
       setError('');
-      await sendAndConfirm(contractAddress, playContract, 'refundPlay', [pending.playId], 'REFUND PLAY WAGER');
+      await sendAndConfirm(contractAddress, 'refundPlay', [pending.playId], 'REFUND PLAY WAGER');
       const play = await readView('getPlay', [pending.playId]);
       if (!play || play.status !== 'refunded') throw new Error('Refund is not visible on-chain yet. Keep this round and check again.');
       setPending(null);
@@ -369,11 +371,11 @@ export default function AseFlipPlay({
       if (amount <= 0n) throw new Error('Enter a positive PLAY funding amount.');
       setBusy(true);
       setError('');
-      const current = BigInt(await tokenContract.view('allowance', [walletAddress, contractAddress]) || '0');
-      if (current < amount) await sendAndConfirm(PLAY_TOKEN_ADDRESS, tokenContract, 'approve', [contractAddress, amount.toString()], 'APPROVE BANKROLL PLAY');
-      const approved = BigInt(await tokenContract.view('allowance', [walletAddress, contractAddress]) || '0');
+      const current = BigInt(await readToken('allowance', [walletAddress, contractAddress]) || '0');
+      if (current < amount) await sendAndConfirm(PLAY_TOKEN_ADDRESS, 'approve', [contractAddress, amount.toString()], 'APPROVE BANKROLL PLAY');
+      const approved = BigInt(await readToken('allowance', [walletAddress, contractAddress]) || '0');
       if (approved < amount) throw new Error('Bankroll approval is not visible yet. Refresh and retry.');
-      await sendAndConfirm(contractAddress, playContract, 'fundBankroll', [amount.toString()], 'FUND PLAY BANKROLL');
+      await sendAndConfirm(contractAddress, 'fundBankroll', [amount.toString()], 'FUND PLAY BANKROLL');
       setStatus(formatPlay(amount, 2) + ' PLAY ADDED TO THE BANKROLL');
       await refresh();
     } catch (cause) {
@@ -387,7 +389,7 @@ export default function AseFlipPlay({
     try {
       setBusy(true);
       setError('');
-      await sendAndConfirm(contractAddress, playContract, 'syncDonations', [], 'SYNC PLAY DONATIONS');
+      await sendAndConfirm(contractAddress, 'syncDonations', [], 'SYNC PLAY DONATIONS');
       setStatus('UNTRACKED PLAY DEPOSITS ADDED TO THE BANKROLL');
       await refresh();
     } catch (cause) {
