@@ -121,12 +121,12 @@ export default function AseFlipPlay({
   const [pending, setPending] = useState(() => loadSavedRound(walletAddress));
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState('CONNECT A WALLET TO CHECK YOUR PLAY BALANCE');
+  const [status, setStatus] = useState('READY TO FLIP');
   const [error, setError] = useState('');
   const [phase, setPhase] = useState('idle');
   const [recent, setRecent] = useState([]);
 
-  const stakeValid = /^\\d+(?:\\.\\d{1,18})?$/.test(String(stakeInput || ''));
+  const stakeValid = /^\d+(?:\.\d{1,18})?$/.test(String(stakeInput || ''));
   const stakeValue = useMemo(() => { try { return amountToBaseUnits(stakeInput || '0'); } catch { return 0n; } }, [stakeInput]);
   const multiplierValue = useMemo(() => BigInt(multiplier), [multiplier]);
   const grossPayout = useMemo(() => stakeValue * multiplierValue / 100n, [stakeValue, multiplierValue]);
@@ -189,7 +189,7 @@ export default function AseFlipPlay({
     setCurrentBlock(Number.isFinite(height) ? height : null);
     const deployedToken = String(value(5) || '').toLowerCase();
     if (deployedToken && deployedToken !== PLAY_TOKEN_ADDRESS.toLowerCase()) {
-      setError('This contract reports a different token address. Do not approve or fund it.');
+      setError('This contract reports a different token address. Do not approve it.');
     } else if (reads[1].status === 'rejected') {
       setError(String(reads[1].reason && reads[1].reason.message || 'Could not read contract accounting. Confirm that init succeeded.'));
     } else {
@@ -377,24 +377,8 @@ export default function AseFlipPlay({
 
   const stakeLabels = ['500', '1K', '2K', '5K', '10K'];
   const multiplierLabels = ['1.5x', '2x', '2.5x', '3x', '4.5x', '5x'];
-  const tracked = accounting ? accounting.trackedBalanceBaseUnits : '0';
-  const reserved = accounting ? accounting.reservedPayoutBaseUnits : '0';
 
-  return (
-    <main className="aseflip-game-main relative z-10 max-w-4xl mx-auto px-4 py-8 w-full flex-1 flex items-center justify-center">
-      <div className="w-full space-y-4">
-        {!contractAddress ? (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-            PLAY contract not configured. Add <code>VITE_ASEFLIP_PLAY_CONTRACT_ADDRESS</code> to Cloudflare Pages Preview variables and redeploy this preview.
-          </div>
-        ) : null}
-        {contractAddress && accounting && accounting.initialized !== true ? (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">PLAY contract is configured, but initialization has not been confirmed. Do not approve or fund until this is resolved.</div>
-        ) : null}
-        {error ? <div role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-[11px] leading-5 text-rose-200">{error}</div> : null}
-
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 w-full items-stretch">
-          <div className="aseflip-control-card md:col-span-5 bg-[#0b0e1d]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 flex flex-col justify-between shadow-2xl transition-all durat  const stakeLabels = ['500', '1K', '2K', '5K', '10K'];
+  const stakeLabels = ['500', '1K', '2K', '5K', '10K'];
   const multiplierLabels = ['1.5x', '2x', '2.5x', '3x', '4.5x', '5x'];
   const multiplierIndex = Math.max(0, MULTIPLIERS.indexOf(multiplier));
   const maxStakeForMultiplier = (() => {
@@ -534,7 +518,7 @@ export default function AseFlipPlay({
                 if (!connected) { if (openConnect) openConnect(); return; }
                 startRound().catch((cause) => setError(String(cause && cause.message || cause)));
               }}
-              disabled={busy || Boolean(pending) || !configReady || paused || !walletHasMinimum || !isResolver || !stakeValid || stakeValue < STAKES[0] || stakeValue > STAKES[STAKES.length - 1] || !stakeWithinWallet || !payoutWithinCap || !bankrollReady}
+              disabled={busy || (connected && (Boolean(pending) || !configReady || paused || !walletHasMinimum || !isResolver || !stakeValid || stakeValue < STAKES[0] || stakeValue > STAKES[STAKES.length - 1] || !stakeWithinWallet || !payoutWithinCap || !bankrollReady))}
               className="aseflip-play-button mt-6 w-full text-white py-3.5 rounded-xl font-black tracking-wider text-xs uppercase transition-all transform active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {busy ? 'Processing…' : !connected ? 'Connect Wallet' : pending ? 'Continue Pending Round' : !configReady ? 'Contract Not Ready' : paused ? 'PLAY Paused' : !isResolver ? 'Resolver Wallet Required' : !walletHasMinimum ? 'Need 5,000 PLAY' : customProblem || 'Flip with PLAY'}
