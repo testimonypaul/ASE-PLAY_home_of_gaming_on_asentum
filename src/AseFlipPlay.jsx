@@ -405,150 +405,160 @@ export default function AseFlipPlay({
   const reserved = accounting ? accounting.reservedPayoutBaseUnits : '0';
 
   return (
-    <section className="relative z-10 mx-auto w-[calc(100%-2rem)] max-w-6xl flex-1 py-5 sm:py-7">
-      <div className="overflow-hidden rounded-3xl border border-cyan-400/20 bg-[radial-gradient(ellipse_at_top,rgba(8,145,178,0.16),transparent_55%),linear-gradient(145deg,#07111d,#080b16_60%,#091322)] shadow-[0_22px_90px_rgba(0,0,0,0.35)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-400/10 px-5 py-5 sm:px-7">
-          <div>
-            <div className="text-[9px] font-black uppercase tracking-[0.25em] text-cyan-300/80">ASE-PLAY / TOKEN WAGER MODE</div>
-            <h1 className="mt-1 text-2xl font-black tracking-tight text-white sm:text-3xl">$PLAY <span className="text-cyan-300">FLIP</span></h1>
-            <p className="mt-1 max-w-2xl text-[11px] leading-5 text-slate-400">A separate PLAY bankroll. Your existing ASE Flip contract and balance remain untouched.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-cyan-300/25 bg-cyan-300/10 px-3 py-1.5 text-[9px] font-black tracking-widest text-cyan-200">ZERO PLAY FEE</span>
-            {contractAddress ? <a href={EXPLORER + contractAddress} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-700 px-3 py-2 text-[9px] font-bold text-slate-300 hover:border-cyan-400">CONTRACT ↗</a> : null}
-          </div>
-        </div>
-
-        <div className="grid gap-3 border-b border-cyan-400/10 px-5 py-5 sm:grid-cols-2 lg:grid-cols-4 sm:px-7">
-          <Stat label="Your PLAY balance" value={formatPlay(walletBalance, 2) + ' PLAY'} detail={connected ? String(walletDisplayAddress || walletAddress) : 'Connect wallet to read'} />
-          <Stat label="Minimum wallet hold" value="5,000 PLAY" detail="Checked before each wager" />
-          <Stat label="Tracked bankroll" value={formatPlay(tracked, 2) + ' PLAY'} detail={'Reserved: ' + formatPlay(reserved, 2) + ' PLAY'} />
-          <Stat label="Free bankroll" value={formatPlay(accounting && accounting.availableSurplusBaseUnits, 2) + ' PLAY'} detail={accounting && accounting.invariantOk === true ? 'Accounting invariant OK' : 'Waiting for contract read'} />
-        </div>
-
+    <main className="aseflip-game-main relative z-10 max-w-4xl mx-auto px-4 py-8 w-full flex-1 flex items-center justify-center">
+      <div className="w-full space-y-4">
         {!contractAddress ? (
-          <div className="m-5 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-xs text-amber-100 sm:m-7">
-            <strong className="block uppercase tracking-widest">Preview contract variable missing</strong>
-            <p className="mt-2 leading-5">Add <code className="rounded bg-black/30 px-1.5 py-0.5">VITE_ASEFLIP_PLAY_CONTRACT_ADDRESS</code> to Cloudflare Pages → Settings → Environment variables → Preview, then redeploy this preview branch.</p>
+          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+            PLAY contract not configured. Add <code>VITE_ASEFLIP_PLAY_CONTRACT_ADDRESS</code> to Cloudflare Pages Preview variables and redeploy this preview.
           </div>
         ) : null}
-
         {contractAddress && accounting && accounting.initialized !== true ? (
-          <div className="m-5 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-xs text-amber-100 sm:m-7">Contract address is configured, but initialized accounting could not be confirmed. Check init before approving or funding PLAY.</div>
+          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">PLAY contract is configured, but initialization has not been confirmed. Do not approve or fund until this is resolved.</div>
         ) : null}
+        {error ? <div role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-[11px] leading-5 text-rose-200">{error}</div> : null}
 
-        {error ? <div role="alert" className="mx-5 mt-4 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-[11px] leading-5 text-rose-200 sm:mx-7">{error}</div> : null}
-
-        <div aria-live="polite" className="mx-5 mt-3 rounded-xl border border-cyan-400/15 bg-cyan-400/[0.04] px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-cyan-100 sm:mx-7">{status}</div>
-
-        <div className="grid gap-5 p-5 md:grid-cols-[1.05fr_0.95fr] sm:p-7">
-          <div className="space-y-5">
-            <div className="rounded-2xl border border-cyan-400/15 bg-[#050c15]/80 p-4 sm:p-5">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 w-full items-stretch">
+          <div className="aseflip-control-card md:col-span-5 bg-[#0b0e1d]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 flex flex-col justify-between shadow-2xl transition-all duration-300 hover:border-cyan-500/30">
+            <div className="space-y-5">
               <div className="flex items-center justify-between gap-3">
-                <div><div className="text-[9px] font-black uppercase tracking-[0.2em] text-cyan-300">01 / Place a flip</div><h2 className="mt-1 text-sm font-black text-white">Choose your PLAY wager</h2></div>
-                <span className={'rounded-lg px-2 py-1 text-[9px] font-black ' + (paused ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-400/10 text-emerald-300')}>{paused ? 'PAUSED' : 'ACTIVE'}</span>
-              </div>
-              <div className="mt-5 space-y-2">
-                <div className="flex items-center justify-between text-[10px] font-bold text-slate-400"><span>Wager amount</span><span>PLAY</span></div>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {STAKES.map((item, index) => (
-                    <button key={String(item)} type="button" disabled={busy} onClick={() => setStake(String(item))} className={'rounded-lg border px-1 py-2.5 text-[10px] font-black transition disabled:opacity-40 ' + (stake === String(item) ? 'border-cyan-300/70 bg-cyan-400/15 text-cyan-100' : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:border-cyan-400/40')}>{stakeLabels[index]}</button>
-                  ))}
-                </div>
-              </div>
-              <div className="mt-5 space-y-2">
-                <div className="flex items-center justify-between text-[10px] font-bold text-slate-400"><span>Target multiplier</span><span className="font-mono text-cyan-200">{Number(multiplier) / 100}x</span></div>
-                <div className="grid grid-cols-3 gap-2">
-                  {MULTIPLIERS.map((item, index) => (
-                    <button key={item} type="button" disabled={busy} onClick={() => setMultiplier(item)} className={'rounded-lg border px-2 py-2.5 text-[11px] font-black transition disabled:opacity-40 ' + (multiplier === item ? 'border-cyan-300/70 bg-cyan-400/15 text-cyan-100' : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:border-cyan-400/40')}>{multiplierLabels[index]}</button>
-                  ))}
-                </div>
-              </div>
-              <div className="mt-5 space-y-2 rounded-xl border border-slate-800 bg-slate-950/80 p-3 text-[10px]">
-                <div className="flex items-center justify-between text-slate-400"><span>Win probability</span><strong className="font-mono text-white">{winChance.toFixed(2)}%</strong></div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" style={{ width: Math.min(100, winChance) + '%' }} /></div>
-                <div className="flex items-center justify-between text-slate-400"><span>Gross payout if won</span><strong className="font-mono text-cyan-200">{formatPlay(grossPayout, 2)} PLAY</strong></div>
-                <div className="flex items-center justify-between text-slate-400"><span>House edge / fee</span><strong className="font-mono text-emerald-300">0% / 0%</strong></div>
-                <p className="pt-1 leading-4 text-slate-500">Gross payout includes your original wager. Losing rounds pay no PLAY fee.</p>
+                <h2 className="text-[11px] font-black uppercase tracking-widest text-cyan-300">Your Flip</h2>
+                <span className={'rounded-lg px-2 py-1 text-[9px] font-black ' + (paused ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-400/10 text-emerald-300')}>{paused ? 'PAUSED' : 'ZERO FEE'}</span>
               </div>
 
-              {!connected ? (
-                <ActionButton disabled={busy} onClick={() => openConnect && openConnect()}>Connect wallet to test</ActionButton>
-              ) : (
-                <ActionButton disabled={busy || !configReady || !isResolver || paused || !walletHasMinimum || !bankrollReady || Boolean(pending)} onClick={() => startRound().catch((cause) => setError(String(cause && cause.message || cause)))}>
-                  {busy ? 'Processing round…' : pending ? 'Finish pending round below' : !configReady ? 'Contract not ready' : !isResolver ? 'Connect resolver wallet' : !walletHasMinimum ? 'Need 5,000 PLAY' : !bankrollReady ? 'Bankroll too low' : 'Flip with PLAY'}
-                </ActionButton>
-              )}
-              <div className="mt-3 text-center text-[9px] leading-4 text-slate-500">Preview testing is currently restricted to the resolver wallet configured at initialization.</div>
+              <div className="space-y-2">
+                <div className="flex justify-between items-center text-xs">
+                  <label htmlFor="aseflip-play-stake" className="text-slate-400 font-medium">Wager Amount</label>
+                  <span className="text-cyan-300 text-[11px] font-black">PLAY</span>
+                </div>
+                <div className="relative">
+                  <input
+                    id="aseflip-play-stake"
+                    type="number"
+                    min="500"
+                    step="1"
+                    value={stake === '0' ? '' : formatPlay(stake, 0)}
+                    onChange={(event) => {
+                      try { setStake(amountToBaseUnits(event.target.value || '0').toString()); }
+                      catch { setStake('0'); }
+                    }}
+                    inputMode="numeric"
+                    disabled={busy}
+                    aria-label="Wager amount in PLAY"
+                    className="w-full bg-[#050711] border border-slate-800/90 rounded-xl px-4 py-3 text-white font-mono text-sm font-bold focus:outline-none focus:border-cyan-500 transition shadow-inner disabled:opacity-60"
+                  />
+                  <span className="absolute right-4 top-3.5 text-xs text-cyan-300 font-bold">PLAY</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {STAKES.map((item, index) => (
+                    <button key={String(item)} type="button" disabled={busy} onClick={() => setStake(String(item))} className={'aseflip-chip px-2.5 py-1 rounded-lg text-[11px] font-extrabold font-mono border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ' + (stake === String(item) ? 'is-active bg-cyan-500/20 border-cyan-400/60 text-cyan-100' : 'bg-[#050711] border-slate-800 text-slate-400 hover:border-cyan-500/40 hover:text-slate-200')}>{stakeLabels[index]}</button>
+                  ))}
+                </div>
+                <p className="text-[10px] text-slate-500">Minimum wager 500 PLAY · Wallet must hold at least 5,000 PLAY.</p>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-slate-400 font-medium">Target Multiplier</span>
+                  <span className="text-cyan-300 font-bold font-mono text-sm">{(Number(multiplier) / 100).toFixed(2)}x</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {MULTIPLIERS.map((item, index) => (
+                    <button key={item} type="button" disabled={busy} onClick={() => setMultiplier(item)} className={'aseflip-chip px-2.5 py-1 rounded-lg text-[11px] font-extrabold font-mono border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ' + (multiplier === item ? 'is-active bg-cyan-500/20 border-cyan-400/60 text-cyan-100' : 'bg-[#050711] border-slate-800 text-slate-400 hover:border-cyan-500/40 hover:text-slate-200')}>{multiplierLabels[index]}</button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2.5 pt-3 border-t border-slate-800/60 text-xs">
+                <div className="flex justify-between items-center"><span className="text-slate-400">Win chance:</span><span className="font-mono text-white font-bold">{winChance.toFixed(2)}%</span></div>
+                <div className="h-1.5 w-full rounded-full bg-[#050711] overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-400 transition-all duration-300" style={{ width: Math.min(100, winChance) + '%' }} /></div>
+                <div className="flex justify-between items-center"><span className="text-slate-400">Gross payout if won:</span><span className="font-mono text-cyan-300 font-bold">{formatPlay(grossPayout, 2)} PLAY</span></div>
+                <div className="flex justify-between items-center"><span className="text-slate-400">House edge / fee:</span><span className="font-mono text-emerald-300 font-bold">0% / 0%</span></div>
+                <p className="text-[10px] text-slate-500">Gross payout includes your original stake. No PLAY fee is charged on wins or losses.</p>
+              </div>
+
+              {pending ? (
+                <div className="rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-3">
+                  <div className="text-[9px] font-black uppercase tracking-widest text-amber-300">Pending round recovery</div>
+                  <p className="mt-2 text-[10px] leading-5 text-slate-300">Round <span className="font-mono text-white">{String(pending.playId || '').slice(0, 12)}…</span> · {formatPlay(pending.stakeBaseUnits, 0)} PLAY · {Number(pending.multiplierHundredths) / 100}x</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <ActionButton disabled={busy || !connected} onClick={resumeRound}>{busy ? 'Checking…' : 'Continue round'}</ActionButton>
+                    {refundReady ? <ActionButton subtle disabled={busy || !connected} onClick={refundRound}>Refund PLAY</ActionButton> : <span className="self-center text-[9px] text-slate-500">{pending.refundAfterBlock ? 'Refund after block ' + pending.refundAfterBlock : 'Checking refund block…'}</span>}
+                  </div>
+                </div>
+              ) : null}
             </div>
 
-            {pending ? (
-              <div className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.06] p-4">
-                <div className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-300">Pending round recovery</div>
-                <p className="mt-2 text-[11px] leading-5 text-slate-300">Round <span className="font-mono text-white">{String(pending.playId || '').slice(0, 12)}…</span> · {formatPlay(pending.stakeBaseUnits, 0)} PLAY · {Number(pending.multiplierHundredths) / 100}x</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <ActionButton disabled={busy || !connected} onClick={resumeRound}>{busy ? 'Checking…' : 'Continue round'}</ActionButton>
-                  {refundReady ? <ActionButton subtle disabled={busy || !connected} onClick={refundRound}>Refund PLAY</ActionButton> : <span className="self-center text-[9px] text-slate-500">{pending.refundAfterBlock ? 'Refund after block ' + pending.refundAfterBlock : 'Checking refund block…'}</span>}
-                </div>
-              </div>
-            ) : null}
-
-            {result ? (
-              <div className={'rounded-2xl border p-4 ' + (result.won ? 'border-emerald-400/30 bg-emerald-400/[0.07]' : 'border-rose-400/25 bg-rose-400/[0.05]')}>
-                <div className={'text-[9px] font-black uppercase tracking-[0.2em] ' + (result.won ? 'text-emerald-300' : 'text-rose-300')}>{result.won ? 'Flip won' : 'Flip lost'}</div>
-                <div className="mt-1 text-2xl font-black text-white">{formatPlay(result.payout, 2)} <span className="text-sm text-cyan-200">PLAY paid</span></div>
-                <p className="mt-2 break-all text-[9px] text-slate-500">Result hash: {result.resultHash}</p>
-              </div>
-            ) : null}
+            {!connected ? (
+              <ActionButton disabled={busy} onClick={() => openConnect && openConnect()}>Connect wallet</ActionButton>
+            ) : (
+              <ActionButton disabled={busy || !configReady || !isResolver || paused || !walletHasMinimum || !bankrollReady || Boolean(pending)} onClick={() => startRound().catch((cause) => setError(String(cause && cause.message || cause)))}>
+                {busy ? 'Processing round…' : pending ? 'Finish pending round above' : !configReady ? 'Contract not ready' : !isResolver ? 'Resolver wallet required' : paused ? 'PLAY wagering paused' : !walletHasMinimum ? 'Need 5,000 PLAY' : !bankrollReady ? 'Bankroll too low' : 'Flip with PLAY'}
+              </ActionButton>
+            )}
+            <div className="mt-3 text-center text-[9px] leading-4 text-slate-500">Preview wagering is restricted to the resolver wallet configured at initialization.</div>
           </div>
 
-          <div className="space-y-5">
-            <div className="rounded-2xl border border-blue-400/15 bg-[#050c15]/80 p-4 sm:p-5">
-              <div className="text-[9px] font-black uppercase tracking-[0.2em] text-blue-300">02 / House bankroll</div>
-              <h2 className="mt-1 text-sm font-black text-white">PLAY liquidity controls</h2>
-              {isOwner ? (
-                <>
-                  <label className="mt-4 block text-[10px] font-bold text-slate-400">Amount to add</label>
-                  <div className="mt-1 flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950 p-3">
-                    <input value={fundAmount} onChange={(event) => setFundAmount(event.target.value)} inputMode="decimal" disabled={busy} className="min-w-0 flex-1 bg-transparent font-mono text-sm font-bold text-white outline-none" aria-label="PLAY bankroll funding amount" />
-                    <span className="text-xs font-black text-cyan-200">PLAY</span>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <ActionButton disabled={busy || !configReady} onClick={fundBankroll}>{busy ? 'Processing…' : 'Approve & fund bankroll'}</ActionButton>
-                    {untracked > 0n ? <ActionButton subtle disabled={busy} onClick={syncDonations}>Sync {formatPlay(untracked, 2)} PLAY donation</ActionButton> : null}
-                  </div>
-                  <p className="mt-3 text-[9px] leading-4 text-slate-500">Funding requests token approval first, then deposits PLAY into the contract. Only free bankroll above reserved payouts is available to withdraw.</p>
-                </>
-              ) : (
-                <p className="mt-4 rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-[10px] leading-5 text-slate-400">Connect the contract owner wallet to fund the bankroll. The contract cannot use your PLAY balance without explicit approval.</p>
-              )}
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <Stat label="Pending rounds" value={accounting ? accounting.pendingPlays : '—'} />
-                <Stat label="Total plays" value={accounting ? accounting.totalPlays : '—'} />
+          <div className="aseflip-result-card md:col-span-7 bg-[#0b0e1d]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl transition-all duration-300 hover:border-cyan-500/30 min-h-[380px]">
+            <div className="flex-1 flex flex-col items-center justify-center space-y-4">
+              <div className={'text-6xl md:text-8xl font-black font-mono tracking-tighter drop-shadow-2xl ' + (result ? (result.won ? 'text-emerald-300' : 'text-rose-300') : 'text-cyan-300')}>
+                {result ? (result.won ? 'WIN' : 'LOSS') : pending ? '…' : (Number(multiplier) / 100).toFixed(2) + 'x'}
               </div>
+              <div className="text-[11px] font-mono text-slate-400">{result ? formatPlay(result.payout, 2) + ' PLAY paid' : pending ? 'Round saved — continue when ready' : 'Ready to flip with PLAY'}</div>
+              <div aria-live="polite" className="text-[10px] font-extrabold tracking-widest uppercase text-center text-cyan-200">{status}</div>
+              {result ? <div className="text-center"><div className="text-xs font-bold text-slate-300">{result.won ? 'Congratulations — the PLAY payout is settled.' : 'This round lost. No PLAY fee was charged.'}</div><p className="mt-2 break-all text-[9px] text-slate-500">Result hash: {result.resultHash}</p></div> : null}
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
-              <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">03 / Contract checks</div>
-              <div className="mt-3 space-y-2 text-[10px]">
-                <div className="flex items-center justify-between gap-3"><span className="text-slate-500">Contract initialized</span><strong className={accounting && accounting.initialized === true ? 'text-emerald-300' : 'text-amber-300'}>{accounting && accounting.initialized === true ? 'YES' : 'NOT CONFIRMED'}</strong></div>
-                <div className="flex items-center justify-between gap-3"><span className="text-slate-500">Wallet is resolver</span><strong className={isResolver ? 'text-emerald-300' : 'text-slate-400'}>{isResolver ? 'YES' : 'NO'}</strong></div>
-                <div className="flex items-center justify-between gap-3"><span className="text-slate-500">Wallet is owner</span><strong className={isOwner ? 'text-emerald-300' : 'text-slate-400'}>{isOwner ? 'YES' : 'NO'}</strong></div>
-                <div className="flex items-center justify-between gap-3"><span className="text-slate-500">Token allowance</span><strong className="font-mono text-slate-200">{formatPlay(allowance, 2)} PLAY</strong></div>
-                <div className="flex items-center justify-between gap-3"><span className="text-slate-500">Current testnet block</span><strong className="font-mono text-slate-200">{currentBlock === null ? '—' : currentBlock}</strong></div>
-                <div className="flex items-center justify-between gap-3"><span className="text-slate-500">Accounting invariant</span><strong className={accounting && accounting.invariantOk === true ? 'text-emerald-300' : 'text-amber-300'}>{accounting && accounting.invariantOk === true ? 'OK' : 'NOT CONFIRMED'}</strong></div>
-                <div className="flex items-center justify-between gap-3"><span className="text-slate-500">Last refreshed</span><strong className="text-slate-300">{lastRefresh ? new Date(lastRefresh).toLocaleTimeString() : '—'}</strong></div>
+            <div className="border-t border-slate-800/60 pt-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                <span className="font-semibold">PLAY BANKROLL</span>
+                <span className="font-mono text-slate-300">{accounting && accounting.invariantOk === true ? 'ACCOUNTING OK' : 'CHECKING'}</span>
               </div>
-              <button type="button" disabled={busy} onClick={() => refresh().catch((cause) => setError(String(cause && cause.message || cause)))} className="mt-4 w-full rounded-lg border border-slate-800 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-slate-300 hover:border-cyan-400/40 disabled:opacity-40">Refresh contract state</button>
+              <div className="grid grid-cols-2 gap-2">
+                <Stat label="Your PLAY balance" value={formatPlay(walletBalance, 2)} detail={connected ? String(walletDisplayAddress || walletAddress) : 'Connect wallet to read'} />
+                <Stat label="Tracked bankroll" value={formatPlay(tracked, 2) + ' PLAY'} detail={'Reserved: ' + formatPlay(reserved, 2) + ' PLAY'} />
+                <Stat label="Free bankroll" value={formatPlay(accounting && accounting.availableSurplusBaseUnits, 2) + ' PLAY'} detail="Available above reserved payouts" />
+                <Stat label="Pending rounds" value={accounting ? accounting.pendingPlays : '—'} detail={accounting ? 'Total plays: ' + accounting.totalPlays : 'Contract read pending'} />
+              </div>
+
+              <details className="rounded-xl border border-slate-800 bg-[#050711]/80 p-3">
+                <summary className="cursor-pointer text-[10px] font-black uppercase tracking-widest text-slate-300">Bankroll management & contract checks</summary>
+                {isOwner ? (
+                  <>
+                    <label className="mt-4 block text-[10px] font-bold text-slate-400">Amount to add</label>
+                    <div className="mt-1 flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950 p-3">
+                      <input value={fundAmount} onChange={(event) => setFundAmount(event.target.value)} inputMode="decimal" disabled={busy} className="min-w-0 flex-1 bg-transparent font-mono text-sm font-bold text-white outline-none" aria-label="PLAY bankroll funding amount" />
+                      <span className="text-xs font-black text-cyan-200">PLAY</span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <ActionButton disabled={busy || !configReady} onClick={fundBankroll}>{busy ? 'Processing…' : 'Approve & fund bankroll'}</ActionButton>
+                      {untracked > 0n ? <ActionButton subtle disabled={busy} onClick={syncDonations}>Sync {formatPlay(untracked, 2)} PLAY</ActionButton> : null}
+                    </div>
+                    <p className="mt-3 text-[9px] leading-4 text-slate-500">Token approval is requested only for the exact amount entered. Funding deposits PLAY into this contract.</p>
+                  </>
+                ) : (
+                  <p className="mt-3 text-[10px] leading-5 text-slate-400">Owner-only funding controls. Connect the contract owner wallet to access them.</p>
+                )}
+                <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[10px]">
+                  <div className="flex justify-between gap-2"><span className="text-slate-500">Initialized</span><strong className="text-slate-200">{accounting && accounting.initialized === true ? 'YES' : 'NOT CONFIRMED'}</strong></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-500">Owner wallet</span><strong className="text-slate-200">{isOwner ? 'CONNECTED' : 'NO'}</strong></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-500">Resolver wallet</span><strong className="text-slate-200">{isResolver ? 'CONNECTED' : 'NO'}</strong></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-500">Current block</span><strong className="font-mono text-slate-200">{currentBlock === null ? '—' : currentBlock}</strong></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-500">Token allowance</span><strong className="font-mono text-slate-200">{formatPlay(allowance, 2)} PLAY</strong></div>
+                  <div className="flex justify-between gap-2"><span className="text-slate-500">Last refreshed</span><strong className="text-slate-200">{lastRefresh ? new Date(lastRefresh).toLocaleTimeString() : '—'}</strong></div>
+                </div>
+                <button type="button" disabled={busy} onClick={() => refresh().catch((cause) => setError(String(cause && cause.message || cause)))} className="mt-4 w-full rounded-lg border border-slate-800 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-slate-300 hover:border-cyan-400/40 disabled:opacity-40">Refresh PLAY state</button>
+                {contractAddress ? <a href={EXPLORER + contractAddress} target="_blank" rel="noreferrer" className="mt-3 inline-block text-[9px] text-cyan-300 underline hover:text-cyan-200">View PLAY wager contract ↗</a> : null}
+              </details>
             </div>
           </div>
         </div>
 
-        <div className="border-t border-amber-400/10 bg-amber-400/[0.035] px-5 py-4 sm:px-7">
-          <div className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-300">Testnet randomness notice</div>
-          <p className="mt-1 max-w-5xl text-[10px] leading-5 text-slate-400">This preview uses operator-assisted SHA-256 commit–reveal, not a trustless VRF. The resolver can withhold a reveal; the player can recover the original stake after the refund delay, but a withheld winning payout is not guaranteed. The round secret is stored in this browser local storage for recovery. Use testnet PLAY only while this design is independently reviewed.</p>
+        <div className="rounded-xl border border-amber-400/20 bg-amber-400/[0.035] px-4 py-3">
+          <div className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-300">Preview randomness notice</div>
+          <p className="mt-1 text-[10px] leading-5 text-slate-400">This PLAY mode uses operator-assisted SHA-256 commit–reveal, not a trustless VRF. The resolver can withhold a reveal; the player can recover the original stake after the refund delay, but a withheld winning payout is not guaranteed. The round secret is stored in this browser's local storage. Use testnet PLAY only while this design is independently reviewed.</p>
         </div>
       </div>
-    </section>
+    </main>
   );
+}
 }
