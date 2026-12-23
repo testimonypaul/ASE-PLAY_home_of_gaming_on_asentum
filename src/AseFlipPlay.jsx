@@ -105,6 +105,7 @@ export default function AseFlipPlay({
   vaultActive = false,
   vaultCall,
   waitForReceipt,
+  onRoundSettled,
 }) {
   const client = useAsentum();
   const clientRef = useRef(client);
@@ -227,6 +228,7 @@ export default function AseFlipPlay({
       playId: round.playId,
     });
     setRecent((previous) => [{ id: round.playId, label: won ? 'WIN' : 'LOSS', won }, ...previous.filter((item) => item.id !== round.playId)].slice(0, 6));
+    if (typeof onRoundSettled === 'function') onRoundSettled(won);
     setPending(null);
     saveRound(walletAddress, null);
     setStatus(won ? 'YOU WON • PAID ' + formatPlay(play.payoutBaseUnits, 2) + ' PLAY' : 'ROUND LOST • ZERO PLAY FEE');
@@ -534,12 +536,6 @@ export default function AseFlipPlay({
               </div>
               <div aria-live="polite" className={`text-[11px] font-extrabold tracking-widest uppercase text-center ${result ? (result.won ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-400'}`}>{status}</div>
               <PlayRoundSteps phase={phase} outcome={result ? result.won : null} />
-              {result ? (
-                <div className="text-center">
-                  <div className="text-xs font-bold text-slate-300">{result.won ? 'Congratulations — your PLAY payout is settled.' : 'This round lost. No PLAY fee was charged.'}</div>
-                  <p className="mt-2 break-all text-[9px] text-slate-500">Result hash: {result.resultHash}</p>
-                </div>
-              ) : null}
             </div>
 
             <div className="border-t border-slate-800/60 pt-4 flex items-center justify-between text-xs text-slate-500 gap-2">
