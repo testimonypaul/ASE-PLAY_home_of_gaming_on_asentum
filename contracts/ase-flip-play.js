@@ -16,7 +16,6 @@ const PLAY_TOKEN_ASE1 = 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp';
 const PLAY_DECIMALS = 18n;
 const PLAY_UNIT = 10n ** PLAY_DECIMALS;
 const MIN_PLAYER_BALANCE = 5000n * PLAY_UNIT;
-const MIN_STAKE = 500n * PLAY_UNIT;
 const MAX_GROSS_PAYOUT = 50000n * PLAY_UNIT;
 const SETTLEMENT_DELAY_BLOCKS = 3n;
 const REFUND_DELAY_BLOCKS = 60n;
@@ -132,6 +131,11 @@ function _requireResolver() {
   if (sender !== resolver && sender !== storage.get('owner')) throw new Error('resolver only');
   return sender;
 }
+function _nonzeroAddr(address, label) {
+  const normalized = _normAddr(address);
+  if (normalized === '0x' + '0'.repeat(40)) throw new Error((label || 'address') + ' cannot be the zero address');
+  return normalized;
+}
 function _tokenAddress() {
   const token = storage.get('token');
   if (!token) throw new Error('token not initialized');
@@ -187,7 +191,7 @@ function _transferPlay(to, amount) {
     const decimals = Number(E(token).decimals());
     if (decimals !== 18) throw new Error('configured $PLAY token must use 18 decimals');
     const owner = _normAddr(msg.sender);
-    const resolver = resolverAddress ? _normAddr(resolverAddress) : owner;
+    const resolver = resolverAddress ? _nonzeroAddr(resolverAddress, 'resolver') : owner;
     storage.set('initialized', 'true');
     storage.set('owner', owner);
     storage.set('resolver', resolver);
@@ -215,7 +219,7 @@ function _transferPlay(to, amount) {
     _requireInitialized();
     if (storage.get('paused') === 'true') throw new Error('new PLAY rounds are paused');
     _requireResolver();
-    const player = _normAddr(playerAddress);
+    const player = _nonzeroAddr(playerAddress, 'player');
     const id = String(playId || '');
     const hash = String(seedHash || '').toLowerCase();
     if (!/^[a-f0-9]{32,64}$/.test(id)) throw new Error('playId must be 32-64 lowercase hex characters');
@@ -477,7 +481,7 @@ function _transferPlay(to, amount) {
   withdrawSurplus(toAddress, amountBaseUnits) {
     _requireInitialized();
     _requireOwner();
-    const to = _normAddr(toAddress);
+    const to = _nonzeroAddr(toAddress, 'withdrawal recipient');
     const amount = _bi(amountBaseUnits, 'amountBaseUnits');
     if (amount <= 0n) throw new Error('withdrawal must be positive');
     _assertSolvent();
@@ -507,7 +511,7 @@ function _transferPlay(to, amount) {
   setResolver(nextResolver) {
     _requireInitialized();
     _requireOwner();
-    const resolver = _normAddr(nextResolver);
+    const resolver = _nonzeroAddr(nextResolver, 'resolver');
     storage.set('resolver', resolver);
     emit('PlayResolverChanged', { resolver });
     return resolver;
