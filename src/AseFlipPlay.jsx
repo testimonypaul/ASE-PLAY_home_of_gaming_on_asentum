@@ -439,6 +439,8 @@ export default function AseFlipPlay({
 
         {error ? <div role="alert" className="mx-5 mt-4 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-[11px] leading-5 text-rose-200 sm:mx-7">{error}</div> : null}
 
+        <div aria-live="polite" className="mx-5 mt-3 rounded-xl border border-cyan-400/15 bg-cyan-400/[0.04] px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-cyan-100 sm:mx-7">{status}</div>
+
         <div className="grid gap-5 p-5 md:grid-cols-[1.05fr_0.95fr] sm:p-7">
           <div className="space-y-5">
             <div className="rounded-2xl border border-cyan-400/15 bg-[#050c15]/80 p-4 sm:p-5">
