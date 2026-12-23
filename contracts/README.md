@@ -32,3 +32,12 @@ The files `names-marketplace.js` and `names-marketplace.md` describe a testnet i
 - Frontend `VITE_*` variables are public at runtime. Only public network/contract configuration belongs there.
 - Use GitHub Actions Secrets for CI signing material and keep automation disabled until the configured wallet, limits, and dry-run report have been reviewed.
 - Contract source, testnet deployments, and local tests are not a substitute for an independent audit.
+
+## AseFlip $PLAY wager contract (draft)
+
+- Source: [ase-flip-play.js](ase-flip-play.js)
+- Operating notes and transaction flow: [ase-flip-play.md](ase-flip-play.md)
+- Mocked call-flow tests: [test/ase-flip-play.test.mjs](test/ase-flip-play.test.mjs)
+- Separate from the native-ASE AseFlip contract and frontend. It uses the fixed $PLAY ARC-20 token contract and explicit token approvals.
+- Asentum testnet only (chain ID 1423). The contract is not deployed or funded.
+- Uses operator-assisted SHA-256 commit/reveal. A resolver can withhold a reveal; the player refund is a timeout recovery path, not proof of trustless fairness. Not for mainnet or real-value play without independent review and a stronger randomness/liveness design.
