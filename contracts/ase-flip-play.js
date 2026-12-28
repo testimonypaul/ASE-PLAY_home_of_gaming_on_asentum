@@ -537,24 +537,31 @@ function _transferPlay(to, amount) {
     };
   },
 
+  // This getter intentionally reads storage only. Asentum executes view calls
+  // without cross-contract access, so the ARC-20 balance must be read directly
+  // from the PLAY token contract by the caller (balanceOf(gameContractAddress)).
+  // Transaction methods still call _assertSolvent() against the live token balance
+  // before changing bankrolls, accepting wagers, settling or withdrawing funds.
   getAccounting() {
-    const actual = _tokenBalance(msg.contractAddress);
     const tracked = BigInt(storage.get('trackedPlay') || '0');
     const reserved = BigInt(storage.get('reservedPlay') || '0');
+    const ledgerInvariantOk = tracked >= reserved;
     return {
       initialized: storage.get('initialized') === 'true',
       paused: storage.get('paused') === 'true',
       tokenAddress: PLAY_TOKEN_ASE1,
-      actualBalanceBaseUnits: String(actual),
+      actualBalanceBaseUnits: null,
       trackedBalanceBaseUnits: String(tracked),
       reservedPayoutBaseUnits: String(reserved),
-      availableSurplusBaseUnits: String(tracked - reserved),
-      untrackedDonationsBaseUnits: String(actual > tracked ? actual - tracked : 0n),
+      availableSurplusBaseUnits: String(ledgerInvariantOk ? tracked - reserved : 0n),
+      untrackedDonationsBaseUnits: null,
       pendingPlays: storage.get('pendingPlays') || '0',
       totalPlays: storage.get('totalPlays') || '0',
       totalSettled: storage.get('totalSettled') || '0',
       totalRefunded: storage.get('totalRefunded') || '0',
-      invariantOk: actual >= tracked && tracked >= reserved,
+      invariantOk: ledgerInvariantOk,
+      ledgerInvariantOk,
+      liveBalanceCheckRequired: true,
     };
   },
 
