@@ -4,6 +4,7 @@ import { AseVaultWalletProvider, WalletChooser, shortAddress, useAseVault } from
 import './aseplay-cyber.css';
 import NamesMarketplace from './NamesMarketplace.jsx';
 import PlayPresale, { PlayPresalePromo } from './PlayPresale.jsx';
+import AseFlipPlay from './AseFlipPlay.jsx';
 
 const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
@@ -11,6 +12,7 @@ const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
 // Set VITE_ASEBET_CONTRACT_ADDRESS to the contract you deployed from contracts/ase-flip.js.
 const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || '').trim();
+const PLAY_WAGER_CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEFLIP_PLAY_CONTRACT_ADDRESS || '').trim();
 const WORMHOLE_CONTRACT_ADDRESS = 'ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805';
 const NAMES_MARKETPLACE_CONTRACT_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || 'ase10d2gjp9kyme40ynfsesm9xwpntnjs42m3zzfuk').trim(); // testnet Names Marketplace deployment
 const NAME_REGISTRY_CONTRACT_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
@@ -1222,6 +1224,7 @@ function AsePlayApp() {
       return 'dark';
     }
   });
+  const [flipCurrency, setFlipCurrency] = useState('play');
   const [activeGame, setActiveGame] = useState(() => pageFromPath(window.location.pathname) === 'wormhole' ? 'wormhole' : 'flip');
   const [muted, setMuted] = useState(() => window.localStorage.getItem('aseflip:muted') === 'true');
   const [playerStats, setPlayerStats] = useState(() => {
@@ -2487,8 +2490,8 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         <AsePlayLobby page={activePage} onNavigate={navigateTo} playerStats={playerStats} pending={pending} connected={connected} walletAddress={walletNativeAddress || address} openConnect={openConnect} onOpenClaims={openPlayClaims} />
       ) : (
       <>
-      <nav className="aseflip-game-nav relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose a game">
-        <div role="tablist" aria-label="AseFlip games" className="inline-flex max-w-full flex-wrap gap-2 rounded-2xl border border-slate-800 bg-[#090b18] p-1.5 shadow-lg">
+      <nav className="aseflip-game-nav relative z-20 mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl" aria-label="Choose an AseFlip token or game">
+        <div role="tablist" aria-label="AseFlip token and game tabs" className="inline-flex max-w-full flex-wrap gap-2 rounded-2xl border border-slate-800 bg-[#090b18] p-1.5 shadow-lg">
           <button
             id="aseflip-tab-flip"
             type="button"
@@ -2498,6 +2501,26 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             className={`rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition ${activeGame === 'flip' ? 'border border-indigo-400/40 bg-gradient-to-r from-indigo-600/30 to-cyan-500/20 text-cyan-100 shadow-md' : 'border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}`}
           >
             🪙 ASE Flip
+          </button>
+          <button
+            id="aseflip-tab-ase"
+            type="button"
+            role="tab"
+            aria-selected={flipCurrency === 'ase'}
+            onClick={() => setFlipCurrency('ase')}
+            className={flipCurrency === 'ase' ? 'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition border border-indigo-400/50 bg-indigo-500/20 text-indigo-100 shadow-md' : 'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}
+          >
+            $ASE
+          </button>
+          <button
+            id="aseflip-tab-play"
+            type="button"
+            role="tab"
+            aria-selected={flipCurrency === 'play'}
+            onClick={() => setFlipCurrency('play')}
+            className={flipCurrency === 'play' ? 'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition border border-cyan-300/50 bg-gradient-to-r from-cyan-500/25 to-blue-500/20 text-cyan-100 shadow-md' : 'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}
+          >
+            $PLAY <span className="ml-1 rounded-md border border-amber-300/30 bg-amber-300/10 px-1.5 py-0.5 text-[9px] text-amber-200">PREVIEW</span>
           </button>
           <button
             id="aseflip-tab-wormhole"
@@ -2519,6 +2542,26 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         <div className="rounded-xl border border-slate-800 bg-[#0b0e1d]/80 px-3 py-2"><p className="text-[9px] uppercase tracking-widest text-slate-500">Best streak</p><p className="text-lg font-black text-amber-300">{playerStats.bestStreak} 🏆</p></div>
       </section>
       {musicUrl && <div className="relative z-10 max-w-6xl w-[calc(100%-2rem)] mx-auto mt-2 flex flex-wrap items-center gap-3 text-[10px] text-slate-400"><span className="max-w-[220px] truncate">♫ {musicName}</span><label className="flex items-center gap-2">Volume <input type="range" min="0" max="1" step="0.05" value={musicVolume} onChange={(e) => { const value = Number(e.target.value); setMusicVolume(value); if (musicRef.current) musicRef.current.volume = value; }} /></label></div>}
+
+      {flipCurrency === 'play' ? (
+        <AseFlipPlay
+          contractAddress={PLAY_WAGER_CONTRACT_ADDRESS}
+          connected={connected}
+          walletAddress={marketplaceWalletAddress}
+          walletDisplayAddress={walletNativeAddress || address}
+          openConnect={openConnect}
+          vaultActive={vaultActive}
+          vaultCall={vault.call}
+          waitForReceipt={waitForWormholeReceipt}
+          onRoundSettled={(won) => setPlayerStats((previous) => {
+            const nextStreak = won ? Math.max(0, previous.streak) + 1 : 0;
+            const next = { wins: previous.wins + (won ? 1 : 0), losses: previous.losses + (won ? 0 : 1), streak: nextStreak, bestStreak: Math.max(previous.bestStreak, nextStreak) };
+            try { window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(next)); } catch {}
+            return next;
+          })}
+        />
+      ) : (
+        <>
 
       {!CONTRACT_ADDRESS && (
         <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
@@ -2713,24 +2756,36 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       </main>
 
 
+        </>
+      )}
+
       <footer className="aseflip-game-footer relative z-10 text-center px-4 py-4 text-[11px] text-slate-500 border-t border-slate-900/80 bg-[#070914]/80 backdrop-blur-md space-y-1">
         <div>
           ASE-PLAY · The Home of Gaming on Asentum · Testnet environment
-          {CONTRACT_ADDRESS && (
+          {(flipCurrency === 'play' ? PLAY_WAGER_CONTRACT_ADDRESS : CONTRACT_ADDRESS) && (
             <>
               {' · '}
-              <a href={`${EXPLORER_BASE}/address/${CONTRACT_ADDRESS}`} target="_blank" rel="noreferrer" className="text-slate-400 underline hover:text-cyan-300">View ASE Flip contract</a>
+              <a
+                href={`${EXPLORER_BASE}/address/${flipCurrency === 'play' ? PLAY_WAGER_CONTRACT_ADDRESS : CONTRACT_ADDRESS}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-slate-400 underline hover:text-cyan-300"
+              >View {flipCurrency === 'play' ? '$PLAY' : 'ASE'} Flip contract</a>
             </>
           )}
         </div>
         <div className="text-indigo-400 font-medium">
-          ASE Flip and Wormhole City use Asentum testnet ASE
-          {' · '}
-          <button onClick={() => setShowInfo(true)} className="underline hover:text-indigo-300 cursor-pointer">How results work</button>
+          {flipCurrency === 'play' ? '$PLAY Flip uses Asentum testnet PLAY' : 'ASE Flip and Wormhole City use Asentum testnet ASE'}
+          {flipCurrency === 'ase' ? (
+            <>
+              {' · '}
+              <button onClick={() => setShowInfo(true)} className="underline hover:text-indigo-300 cursor-pointer">How results work</button>
+            </>
+          ) : null}
         </div>
       </footer>
 
-      {showInfo && <InfoModal onClose={() => setShowInfo(false)} />}
+      {flipCurrency === 'ase' && showInfo && <InfoModal onClose={() => setShowInfo(false)} />}
       <span className="sr-only" aria-live="polite">{musicPlaying ? `Music playing: ${musicName}` : 'Music paused'}</span>
         </>
       )}
