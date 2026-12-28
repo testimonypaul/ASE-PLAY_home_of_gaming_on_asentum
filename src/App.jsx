@@ -4,7 +4,6 @@ import { AseVaultWalletProvider, WalletChooser, shortAddress, useAseVault } from
 import './aseplay-cyber.css';
 import NamesMarketplace from './NamesMarketplace.jsx';
 import PlayPresale, { PlayPresalePromo } from './PlayPresale.jsx';
-import AseFlipPlay from './AseFlipPlay.jsx';
 
 const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
@@ -12,7 +11,7 @@ const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
 // Set VITE_ASEBET_CONTRACT_ADDRESS to the contract you deployed from contracts/ase-flip.js.
 const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || '').trim();
-const PLAY_WAGER_CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEFLIP_PLAY_CONTRACT_ADDRESS || '').trim();
+const PLAY_TOKEN_ADDRESS = 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp';
 const WORMHOLE_CONTRACT_ADDRESS = 'ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805';
 const NAMES_MARKETPLACE_CONTRACT_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || 'ase10d2gjp9kyme40ynfsesm9xwpntnjs42m3zzfuk').trim(); // testnet Names Marketplace deployment
 const NAME_REGISTRY_CONTRACT_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
@@ -1224,7 +1223,7 @@ function AsePlayApp() {
       return 'dark';
     }
   });
-  const [flipCurrency, setFlipCurrency] = useState('play');
+  const [flipCurrency, setFlipCurrency] = useState('ase');
   const [activeGame, setActiveGame] = useState(() => pageFromPath(window.location.pathname) === 'wormhole' ? 'wormhole' : 'flip');
   const [muted, setMuted] = useState(() => window.localStorage.getItem('aseflip:muted') === 'true');
   const [playerStats, setPlayerStats] = useState(() => {
@@ -2520,7 +2519,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
             onClick={() => setFlipCurrency('play')}
             className={flipCurrency === 'play' ? 'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition border border-cyan-300/50 bg-gradient-to-r from-cyan-500/25 to-blue-500/20 text-cyan-100 shadow-md' : 'rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition border border-transparent text-slate-400 hover:border-slate-700 hover:text-white'}
           >
-            $PLAY <span className="ml-1 rounded-md border border-amber-300/30 bg-amber-300/10 px-1.5 py-0.5 text-[9px] text-amber-200">PREVIEW</span>
+            $PLAY <span className="ml-1 rounded-md border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 text-[9px] font-black tracking-wider text-amber-200">COMING SOON</span>
           </button>
           <button
             id="aseflip-tab-wormhole"
@@ -2544,22 +2543,57 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       {musicUrl && <div className="relative z-10 max-w-6xl w-[calc(100%-2rem)] mx-auto mt-2 flex flex-wrap items-center gap-3 text-[10px] text-slate-400"><span className="max-w-[220px] truncate">♫ {musicName}</span><label className="flex items-center gap-2">Volume <input type="range" min="0" max="1" step="0.05" value={musicVolume} onChange={(e) => { const value = Number(e.target.value); setMusicVolume(value); if (musicRef.current) musicRef.current.volume = value; }} /></label></div>}
 
       {flipCurrency === 'play' ? (
-        <AseFlipPlay
-          contractAddress={PLAY_WAGER_CONTRACT_ADDRESS}
-          connected={connected}
-          walletAddress={marketplaceWalletAddress}
-          walletDisplayAddress={walletNativeAddress || address}
-          openConnect={openConnect}
-          vaultActive={vaultActive}
-          vaultCall={vault.call}
-          waitForReceipt={waitForWormholeReceipt}
-          onRoundSettled={(won) => setPlayerStats((previous) => {
-            const nextStreak = won ? Math.max(0, previous.streak) + 1 : 0;
-            const next = { wins: previous.wins + (won ? 1 : 0), losses: previous.losses + (won ? 0 : 1), streak: nextStreak, bestStreak: Math.max(previous.bestStreak, nextStreak) };
-            try { window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(next)); } catch {}
-            return next;
-          })}
-        />
+        <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-4 py-10">
+          <section className="relative w-full max-w-4xl overflow-hidden rounded-3xl border border-cyan-400/25 bg-gradient-to-br from-[#101a2b] via-[#0a1220] to-[#070b14] p-6 shadow-2xl shadow-cyan-950/30 sm:p-10">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl" />
+            <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-20 h-64 w-64 rounded-full bg-blue-500/10 blur-3xl" />
+            <div className="relative">
+              <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[10px] font-black uppercase tracking-[0.24em] text-cyan-300">ASE-PLAY ORIGINALS · $PLAY</span>
+                <span className="inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-amber-300/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-amber-200">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+                  Coming Soon
+                </span>
+              </div>
+
+              <div className="max-w-2xl">
+                <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-slate-400">The next AseFlip experience</p>
+                <h2 className="text-3xl font-black leading-tight tracking-tight text-white sm:text-5xl">$PLAY Flip is coming.</h2>
+                <p className="mt-5 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">
+                  We’re completing the final round-settlement and recovery checks before $PLAY wagers go live on ASE-PLAY. The preview is turned off on the main site for now.
+                </p>
+                <p className="mt-3 text-xs leading-6 text-slate-400">
+                  Get your $PLAY tokens on Asentum testnet and keep them ready for launch.
+                </p>
+              </div>
+
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <a
+                  href="https://asedex.asepad.fun/terminal/85170"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-12 items-center justify-center gap-3 rounded-xl border border-cyan-300/50 bg-gradient-to-r from-cyan-400 to-blue-500 px-6 py-3 text-xs font-black uppercase tracking-[0.12em] text-[#04101b] shadow-lg shadow-cyan-950/30 transition hover:-translate-y-0.5 hover:brightness-110"
+                >
+                  Buy your $PLAY tokens <span aria-hidden="true">↗</span>
+                </a>
+                <a
+                  href={`${EXPLORER_BASE}/address/${PLAY_TOKEN_ADDRESS}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-700 bg-slate-900/70 px-5 py-3 text-xs font-bold text-slate-300 transition hover:border-cyan-400/50 hover:text-cyan-100"
+                >
+                  View $PLAY token contract
+                </a>
+              </div>
+
+              <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-800/80 pt-5 text-[10px] font-mono text-slate-500">
+                <span>ASENTUM TESTNET</span>
+                <span>PLAY / ASE POOL #85170</span>
+                <span>ARC-20 · 18 DECIMALS</span>
+              </div>
+            </div>
+          </section>
+        </main>
       ) : (
         <>
 
@@ -2762,20 +2796,20 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       <footer className="aseflip-game-footer relative z-10 text-center px-4 py-4 text-[11px] text-slate-500 border-t border-slate-900/80 bg-[#070914]/80 backdrop-blur-md space-y-1">
         <div>
           ASE-PLAY · The Home of Gaming on Asentum · Testnet environment
-          {(flipCurrency === 'play' ? PLAY_WAGER_CONTRACT_ADDRESS : CONTRACT_ADDRESS) && (
+          {(flipCurrency === 'play' ? PLAY_TOKEN_ADDRESS : CONTRACT_ADDRESS) && (
             <>
               {' · '}
               <a
-                href={`${EXPLORER_BASE}/address/${flipCurrency === 'play' ? PLAY_WAGER_CONTRACT_ADDRESS : CONTRACT_ADDRESS}`}
+                href={`${EXPLORER_BASE}/address/${flipCurrency === 'play' ? PLAY_TOKEN_ADDRESS : CONTRACT_ADDRESS}`}
                 target="_blank"
                 rel="noreferrer"
                 className="text-slate-400 underline hover:text-cyan-300"
-              >View {flipCurrency === 'play' ? '$PLAY' : 'ASE'} Flip contract</a>
+              >View {flipCurrency === 'play' ? '$PLAY token' : 'ASE Flip'} contract</a>
             </>
           )}
         </div>
         <div className="text-indigo-400 font-medium">
-          {flipCurrency === 'play' ? '$PLAY Flip uses Asentum testnet PLAY' : 'ASE Flip and Wormhole City use Asentum testnet ASE'}
+          {flipCurrency === 'play' ? '$PLAY Flip is coming soon · Buy PLAY on AseDex' : 'ASE Flip and Wormhole City use Asentum testnet ASE'}
           {flipCurrency === 'ase' ? (
             <>
               {' · '}
