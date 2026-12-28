@@ -28,7 +28,7 @@ Initialization checks that the fixed token contract reports 18 decimals. The con
 
 The bankroll owner first calls the PLAY token's approve method, setting this wager-contract address as spender for the desired base-unit amount. The owner then calls fundBankroll(amountBaseUnits).
 
-Only tracked funds above all pending gross payout reservations can be withdrawn. Use getAccounting() to check actual token balance, tracked balance, reserved liability and free surplus.
+Only tracked funds above all pending gross payout reservations can be withdrawn. The getAccounting() view returns the storage-backed tracked balance, reserved liability and free surplus only. Asentum view calls cannot make cross-contract ARC-20 calls, so read the live token balance separately by calling the official PLAY token's balanceOf(gameContractAddress). The view marks the live balance and unsolicited donations as unavailable rather than presenting a stale value. Transaction methods independently verify the live token balance with _assertSolvent() before accepting or moving funds.
 
 ### 3. Prepare one play commitment
 
@@ -78,7 +78,7 @@ Player: playPlay, refundPlay.
 
 Permissionless settlement: settlePlay.
 
-Views: getPolicy, getAccounting, getPlay, getCommit, getOwner, getResolver, getPaused, getTokenAddress, getBlock.
+Views: getPolicy, getAccounting, getPlay, getCommit, getOwner, getResolver, getPaused, getTokenAddress, getBlock. getAccounting is storage-only and does not return a live ARC-20 balance; read token.balanceOf(gameContractAddress) separately.
 
 ## Local checks
 
