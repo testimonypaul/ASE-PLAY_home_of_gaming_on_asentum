@@ -51,7 +51,9 @@ function makeHarness(chainId = 1423n) {
       return true;
     },
   };
+  let viewContext = false;
   const E = (address) => {
+    if (viewContext) throw new Error('E(): cross-contract calls not available in this context');
     if (address !== TOKEN) throw new Error('unexpected token contract address: ' + address);
     return token;
   };
@@ -79,7 +81,18 @@ function makeHarness(chainId = 1423n) {
     return contract[method](...args);
   }
 
-  return { storage, msg, chain, events, balances, allowances, contract, sha, call };
+  function view(sender, method, ...args) {
+    const previousViewContext = viewContext;
+    viewContext = true;
+    msg.sender = sender;
+    try {
+      return contract[method](...args);
+    } finally {
+      viewContext = previousViewContext;
+    }
+  }
+
+  return { storage, msg, chain, events, balances, allowances, contract, sha, call, view };
 }
 
 function fundedHarness(bankroll = 100_000n * UNIT) {
@@ -118,6 +131,35 @@ test('initializes only on Asentum testnet and verifies 18 token decimals', () =>
     decimals: 18,
   });
   assert.throws(() => env.call(OTHER, 'init', RESOLVER), /already initialized/);
+});
+
+test('getAccounting is view-safe and reports tracked ledger separately from live ARC-20 balance', () => {
+  const env = fundedHarness(100_000n * UNIT);
+  const accounting = env.view(OWNER, 'getAccounting');
+
+  assert.equal(accounting.initialized, true);
+  assert.equal(accounting.actualBalanceBaseUnits, null);
+  assert.equal(accounting.trackedBalanceBaseUnits, (100_000n * UNIT).toString());
+  assert.equal(accounting.reservedPayoutBaseUnits, '0');
+  assert.equal(accounting.availableSurplusBaseUnits, (100_000n * UNIT).toString());
+  assert.equal(accounting.untrackedDonationsBaseUnits, null);
+  assert.equal(accounting.ledgerInvariantOk, true);
+  assert.equal(accounting.invariantOk, true);
+  assert.equal(accounting.liveBalanceCheckRequired, true);
+
+  // The real ARC-20 balance remains directly readable from the token contract;
+  // it is deliberately not queried from inside getAccounting().
+  assert.equal(env.balances.get(CONTRACT), 100_000n * UNIT);
+});
+
+test('getAccounting reports a broken tracked-reserve ledger without returning negative surplus', () => {
+  const env = fundedHarness(100_000n * UNIT);
+  env.storage.set('reservedPlay', (100_001n * UNIT).toString());
+
+  const accounting = env.view(OWNER, 'getAccounting');
+  assert.equal(accounting.invariantOk, false);
+  assert.equal(accounting.ledgerInvariantOk, false);
+  assert.equal(accounting.availableSurplusBaseUnits, '0');
 });
 
 test('collects a PLAY wager, settles it from the committed secret and preserves accounting', () => {
