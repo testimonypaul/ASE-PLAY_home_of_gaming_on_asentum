@@ -5,6 +5,7 @@ const PLAY_TOKEN_ADDRESS = 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp';
 const UNIT = 10n ** 18n;
 const MIN_BALANCE = 5000n * UNIT;
 const STAKES = [500n, 1000n, 2000n, 5000n, 10000n].map((n) => n * UNIT);
+const REUSABLE_ALLOWANCE = 100000n * UNIT;
 const MULTIPLIERS = ['150', '200', '250', '300', '450', '500'];
 
 function randomHex(bytes) {
@@ -12,12 +13,6 @@ function randomHex(bytes) {
   const data = new Uint8Array(bytes);
   window.crypto.getRandomValues(data);
   return Array.from(data, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-async function sha256Hex(value) {
-  if (!window.crypto || !window.crypto.subtle) throw new Error('Secure SHA-256 is unavailable in this browser.');
-  const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function amountToBaseUnits(value) {
@@ -70,7 +65,8 @@ function Chip({ active = false, onClick, children, disabled = false }) {
   );
 }
 
-const ROUND_STEPS = ['Stake', 'Wait', 'Reveal', 'Result'];
+const ROUND_STEPS = ['Stake', 'Wait', 'Settle', 'Result'];
+const formatX = (hundredths) => (Number(hundredths) >= 100000 ? '1000x+' : (Math.max(0, Number(hundredths)) / 100).toFixed(2) + 'x');
 const PHASE_PROGRESS = { idle: -1, approve: 0, wait: 1, reveal: 2, done: 3 };
 
 function PlayRoundSteps({ phase, outcome }) {
@@ -115,7 +111,6 @@ export default function AseFlipPlay({
   const [walletBalance, setWalletBalance] = useState('0');
   const [policy, setPolicy] = useState(null);
   const [accounting, setAccounting] = useState(null);
-  const [resolver, setResolver] = useState('');
   const [paused, setPaused] = useState(false);
   const [currentBlock, setCurrentBlock] = useState(null);
   const [pending, setPending] = useState(() => loadSavedRound(walletAddress));
@@ -125,6 +120,13 @@ export default function AseFlipPlay({
   const [error, setError] = useState('');
   const [phase, setPhase] = useState('idle');
   const [recent, setRecent] = useState([]);
+  const [multiplierAnimating, setMultiplierAnimating] = useState(false);
+  const [multiplierLanded, setMultiplierLanded] = useState(false);
+  const [animatedMultiplier, setAnimatedMultiplier] = useState('2.00x');
+  const spinTimerRef = useRef(null);
+  const resultAnimationFrameRef = useRef(null);
+  const resultLandingTimerRef = useRef(null);
+  const spinningMultiplierRef = useRef(1);
 
   const stakeValid = /^\d+(?:\.\d{1,18})?$/.test(String(stakeInput || ''));
   const stakeValue = useMemo(() => { try { return amountToBaseUnits(stakeInput || '0'); } catch { return 0n; } }, [stakeInput]);
@@ -132,7 +134,6 @@ export default function AseFlipPlay({
   const grossPayout = useMemo(() => stakeValue * multiplierValue / 100n, [stakeValue, multiplierValue]);
   const winChance = 10000 / Number(multiplier);
   const walletKey = String(walletAddress || '').toLowerCase();
-  const isResolver = Boolean(walletKey && resolver && walletKey === String(resolver).toLowerCase());
   const tokenMatches = !policy || String(policy.tokenAddress || PLAY_TOKEN_ADDRESS).toLowerCase() === PLAY_TOKEN_ADDRESS.toLowerCase();
   const configReady = Boolean(contractAddress && policy && accounting && accounting.initialized === true && tokenMatches);
   const walletHasMinimum = BigInt(walletBalance || '0') >= MIN_BALANCE;
@@ -173,38 +174,31 @@ export default function AseFlipPlay({
     if (!contractAddress) {
       setAccounting(null);
       setPolicy(null);
-      setError('Add VITE_ASEFLIP_PLAY_CONTRACT_ADDRESS to Cloudflare Pages Preview variables, then redeploy this preview.');
+      setStatus('PLAY IS TEMPORARILY UNAVAILABLE');
       return;
     }
     const reads = await Promise.allSettled([
-      readView('getPolicy'), readView('getAccounting'), readView('getResolver'),
-      readView('getPaused'), readView('getBlock'), readView('getTokenAddress'),
+      readView('getPolicy'), readView('getAccounting'), readView('getPaused'),
+      readView('getBlock'), readView('getTokenAddress'),
     ]);
     const value = (index) => reads[index].status === 'fulfilled' ? reads[index].value : null;
     setPolicy(value(0));
     setAccounting(value(1));
-    setResolver(String(value(2) || '').toLowerCase());
-    setPaused(value(3) === true);
-    const height = Number(value(4) && value(4).blockNumber);
+    setPaused(value(2) === true);
+    const height = Number(value(3) && value(3).blockNumber);
     setCurrentBlock(Number.isFinite(height) ? height : null);
-    const deployedToken = String(value(5) || '').toLowerCase();
-    if (deployedToken && deployedToken !== PLAY_TOKEN_ADDRESS.toLowerCase()) {
-      setError('This contract reports a different token address. Do not approve it.');
-    } else if (reads[1].status === 'rejected') {
-      setError(String(reads[1].reason && reads[1].reason.message || 'Could not read contract accounting. Confirm that init succeeded.'));
-    } else {
-      setError('');
+    const deployedToken = String(value(4) || '').toLowerCase();
+    if ((deployedToken && deployedToken !== PLAY_TOKEN_ADDRESS.toLowerCase()) || reads[1].status === 'rejected') {
+      setStatus('RECONNECTING TO PLAY');
     }
     if (connected && walletAddress) {
       const tokenBalance = await readToken('balanceOf', [walletAddress]).catch(() => '0');
       setWalletBalance(String(tokenBalance || '0'));
-    } else {
-      setWalletBalance('0');
-    }
+    } else setWalletBalance('0');
   }, [contractAddress, connected, walletAddress, readView, readToken]);
 
   useEffect(() => {
-    refresh().catch((cause) => setError(String(cause && cause.message || cause)));
+    refresh().catch(() => console.warn('[AseFlip PLAY] Refresh failed; retrying automatically.'));
     const timer = window.setInterval(() => refresh().catch(() => {}), 12000);
     return () => window.clearInterval(timer);
   }, [refresh]);
@@ -212,22 +206,105 @@ export default function AseFlipPlay({
   async function approveIfNeeded(amount) {
     const current = BigInt(await readToken('allowance', [walletAddress, contractAddress]) || '0');
     if (current >= amount) return;
-    await sendAndConfirm(PLAY_TOKEN_ADDRESS, 'approve', [contractAddress, amount.toString()], 'APPROVE PLAY');
+    if (current > 0n) await sendAndConfirm(PLAY_TOKEN_ADDRESS, 'approve', [contractAddress, '0'], 'RESET PLAY APPROVAL');
+    await sendAndConfirm(PLAY_TOKEN_ADDRESS, 'approve', [contractAddress, REUSABLE_ALLOWANCE.toString()], 'APPROVE PLAY ONCE');
     const next = BigInt(await readToken('allowance', [walletAddress, contractAddress]) || '0');
-    if (next < amount) throw new Error('PLAY approval is not visible yet. Refresh and try again.');
+    if (next < amount) throw new Error('PLAY approval could not be confirmed.');
+  }
+
+  function startSpin() {
+    if (spinTimerRef.current) window.clearInterval(spinTimerRef.current);
+    if (resultAnimationFrameRef.current !== null) {
+      window.cancelAnimationFrame(resultAnimationFrameRef.current);
+      resultAnimationFrameRef.current = null;
+    }
+    setMultiplierLanded(false);
+    setMultiplierAnimating(true);
+    spinningMultiplierRef.current = 1;
+    setAnimatedMultiplier('1.00x');
+    spinTimerRef.current = window.setInterval(() => {
+      const next = 1 + Math.pow(Math.random(), 2.35) * 18;
+      spinningMultiplierRef.current = next;
+      setAnimatedMultiplier(next.toFixed(2) + 'x');
+    }, 48);
+  }
+  function stopSpin() {
+    if (spinTimerRef.current) window.clearInterval(spinTimerRef.current);
+    spinTimerRef.current = null;
+  }
+  function animateMultiplierResult(targetHundredths) {
+    stopSpin();
+    if (resultAnimationFrameRef.current !== null) window.cancelAnimationFrame(resultAnimationFrameRef.current);
+    if (resultLandingTimerRef.current) window.clearTimeout(resultLandingTimerRef.current);
+    const target = Math.max(0, Number(targetHundredths) || 0);
+    const targetValue = target / 100;
+    const startValue = Number.isFinite(spinningMultiplierRef.current) ? spinningMultiplierRef.current : 1;
+    const distance = Math.abs(targetValue - startValue);
+    const duration = Math.min(2200, Math.max(1050, 950 + Math.log10(distance + 1) * 420));
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setAnimatedMultiplier(formatX(target));
+      setMultiplierAnimating(false);
+      setMultiplierLanded(true);
+      return;
+    }
+    setMultiplierLanded(false);
+    setMultiplierAnimating(true);
+    const startedAt = performance.now();
+    let lastText = '';
+    const tick = (now) => {
+      const progress = Math.min(1, (now - startedAt) / duration);
+      const eased = 1 - Math.pow(1 - progress, 5);
+      const value = startValue + (targetValue - startValue) * eased;
+      const nextText = formatX(Math.max(0, Math.round(value * 100)));
+      if (nextText !== lastText) { lastText = nextText; setAnimatedMultiplier(nextText); }
+      if (progress < 1) {
+        resultAnimationFrameRef.current = window.requestAnimationFrame(tick);
+        return;
+      }
+      resultAnimationFrameRef.current = null;
+      setAnimatedMultiplier(formatX(target));
+      setMultiplierAnimating(false);
+      setMultiplierLanded(true);
+      resultLandingTimerRef.current = window.setTimeout(() => {
+        setMultiplierLanded(false);
+        resultLandingTimerRef.current = null;
+      }, 720);
+    };
+    resultAnimationFrameRef.current = window.requestAnimationFrame(tick);
+  }
+  useEffect(() => () => {
+    if (spinTimerRef.current) window.clearInterval(spinTimerRef.current);
+    if (resultAnimationFrameRef.current !== null) window.cancelAnimationFrame(resultAnimationFrameRef.current);
+    if (resultLandingTimerRef.current) window.clearTimeout(resultLandingTimerRef.current);
+  }, []);
+  function reportUiError(cause) {
+    const message = String(cause && cause.message || cause || '');
+    console.warn('[AseFlip PLAY]', message);
+    stopSpin();
+    setError('');
+    const saved = Boolean(loadSavedRound(walletAddress));
+    if (/rejected|dismissed|denied|cancel/i.test(message)) {
+      setPhase(saved ? 'wait' : 'idle');
+      setStatus(saved ? 'WALLET REQUEST CANCELLED • YOUR ROUND IS SAVED' : 'WALLET REQUEST CANCELLED');
+    } else if (saved || pending) {
+      setPhase('wait');
+      setStatus('ROUND SAVED • PRESS CONTINUE TO RESUME');
+    } else {
+      setPhase('idle');
+      setStatus('TRANSACTION DID NOT COMPLETE • PLEASE TRY AGAIN');
+    }
   }
 
   async function finishIfSettled(round, play) {
     if (!play || play.status !== 'settled') return false;
     const won = play.won === true;
+    const roll = Number(play.roll || 0);
+    const shown = Number(play.shownMultiplierHundredths) ||
+      Math.floor((Number(play.winChanceBps || 0) * Number(play.multiplierHundredths || round.multiplierHundredths)) / (roll + 1));
+    animateMultiplierResult(shown);
     setPhase('done');
-    setResult({
-      won,
-      payout: String(play.payoutBaseUnits || '0'),
-      resultHash: String(play.resultHash || ''),
-      playId: round.playId,
-    });
-    setRecent((previous) => [{ id: round.playId, label: won ? 'WIN' : 'LOSS', won }, ...previous.filter((item) => item.id !== round.playId)].slice(0, 6));
+    setResult({ won, payout: String(play.payoutBaseUnits || '0'), resultHash: String(play.resultHash || ''), playId: round.playId, shown });
+    setRecent((previous) => [{ id: round.playId, label: formatX(shown), won }, ...previous.filter((item) => item.id !== round.playId)].slice(0, 6));
     if (typeof onRoundSettled === 'function') onRoundSettled(won);
     setPending(null);
     saveRound(walletAddress, null);
@@ -239,121 +316,91 @@ export default function AseFlipPlay({
   async function runOrResumeRound(roundInput) {
     if (busy) return;
     if (!connected || !walletAddress) throw new Error('Connect your Asentum wallet first.');
-    if (!configReady) throw new Error('The PLAY contract is not configured or initialized yet.');
-    if (!isResolver) throw new Error('For this preview test, connect the resolver wallet that initialized the PLAY contract.');
-    if (paused) throw new Error('PLAY wagering is paused in this contract.');
+    if (!configReady) throw new Error('PLAY is not ready yet.');
+    if (paused) throw new Error('PLAY wagering is paused.');
+    const round = { ...roundInput };
+    if (round.contractAddress && round.contractAddress.toLowerCase() !== contractAddress.toLowerCase()) throw new Error('This saved round belongs to a different PLAY contract.');
+    if (round.houseSeed || round.seedHash) throw new Error('A previous-version PLAY round must be recovered using its original preview.');
     setBusy(true);
     setError('');
     setResult(null);
-    const round = { ...roundInput };
     try {
       setPending(round);
       setPhase('approve');
       saveRound(walletAddress, round);
-      let play = await readView('getPlay', [round.playId]);
-      if (play && play.status === 'settled') {
-        await finishIfSettled(round, play);
-        return;
-      }
+      let play = await readView('getPlay', [round.playId]).catch(() => null);
+      if (play && play.status === 'settled') { await finishIfSettled(round, play); return; }
       if (play && play.status === 'refunded') {
-        setPending(null);
-        saveRound(walletAddress, null);
-        setStatus('THIS PLAY ROUND WAS REFUNDED');
-        await refresh();
-        return;
+        setPending(null); saveRound(walletAddress, null); setStatus('THIS PLAY ROUND WAS REFUNDED'); setPhase('idle'); await refresh(); return;
       }
       if (!play) {
-        let commit = await readView('getCommit', [round.playId]);
-        if (commit && commit.status !== 'available') throw new Error('This round seed commitment is not available. Check the pending round before starting another.');
         await approveIfNeeded(BigInt(round.stakeBaseUnits));
-        if (!commit) {
-          if (!round.seedHash) {
-            round.seedHash = await sha256Hex('ASEFLIP-PLAY-SEED-V1|' + round.houseSeed);
-            setPending({ ...round });
-            saveRound(walletAddress, round);
-          }
-          await sendAndConfirm(contractAddress, 'commitSeed', [walletAddress, round.playId, round.seedHash], 'COMMIT ROUND SEED');
-          commit = await readView('getCommit', [round.playId]);
-        }
-        if (!commit || commit.status !== 'available') throw new Error('The seed commitment is not available yet. Press Continue to recheck it.');
-        await sendAndConfirm(contractAddress, 'playPlay', [round.playId, round.playerSeed, round.stakeBaseUnits, round.multiplierHundredths], 'PLACE PLAY WAGER');
-        play = await readView('getPlay', [round.playId]);
+        setStatus('CONFIRM YOUR PLAY WAGER IN YOUR WALLET');
+        await sendAndConfirm(contractAddress, 'playPlay',
+          [round.playId, round.playerSeed, round.stakeBaseUnits, round.multiplierHundredths],
+          'PLACE PLAY WAGER');
+        play = await readView('getPlay', [round.playId]).catch(() => null);
       }
       if (!play || play.status !== 'pending') {
-        if (play && play.status === 'settled') {
-          await finishIfSettled(round, play);
-          return;
-        }
-        throw new Error('The wager is not visible on-chain yet. Keep this round saved and press Continue.');
+        if (play && play.status === 'settled') { await finishIfSettled(round, play); return; }
+        throw new Error('The PLAY wager is not visible yet.');
       }
       round.refundAfterBlock = String(play.refundAfterBlock || round.refundAfterBlock || '');
       round.settleAfterBlock = String(play.settleAfterBlock || round.settleAfterBlock || '');
-      setPending(round);
-      saveRound(walletAddress, round);
+      setPending(round); saveRound(walletAddress, round);
       const settleAt = Number(round.settleAfterBlock);
-      if (!Number.isFinite(settleAt) || settleAt <= 0) throw new Error('Could not read the settlement block for this round.');
+      if (!Number.isFinite(settleAt) || settleAt <= 0) throw new Error('The settlement block is not available yet.');
       setPhase('wait');
-      setStatus('PLAY WAGER CONFIRMED — WAITING FOR BLOCK ' + settleAt);
+      setStatus('PLAY WAGER CONFIRMED • WAITING FOR THE RESULT');
       const deadline = Date.now() + 180000;
       while (Date.now() < deadline) {
         const block = await readView('getBlock');
         const height = Number(block && block.blockNumber);
-        if (Number.isFinite(height)) {
-          setCurrentBlock(height);
-          if (height >= settleAt) break;
-        }
+        if (Number.isFinite(height)) { setCurrentBlock(height); if (height >= settleAt) break; }
         await new Promise((resolve) => window.setTimeout(resolve, 1200));
       }
       const afterWait = await readView('getBlock');
-      if (Number(afterWait && afterWait.blockNumber) < settleAt) throw new Error('The settlement block has not arrived yet. Press Continue to resume.');
+      if (Number(afterWait && afterWait.blockNumber) < settleAt) throw new Error('The round is still waiting for its settlement block.');
       setPhase('reveal');
-      setStatus('REVEALING THE COMMITTED SEED — CONFIRM SETTLEMENT');
+      setStatus('CONFIRM THE RESULT IN YOUR WALLET');
       try {
-        await sendAndConfirm(contractAddress, 'settlePlay', [round.playId, round.houseSeed], 'SETTLE PLAY ROUND');
+        await sendAndConfirm(contractAddress, 'settlePlay', [round.playId], 'SETTLE PLAY ROUND');
       } catch (settlementError) {
         const afterError = await readView('getPlay', [round.playId]).catch(() => null);
         if (!afterError || afterError.status !== 'settled') throw settlementError;
       }
       const settled = await readView('getPlay', [round.playId]);
-      if (!await finishIfSettled(round, settled)) throw new Error('Settlement is not visible yet. Your round remains saved; press Continue again.');
-    } finally {
-      setBusy(false);
-    }
+      if (!await finishIfSettled(round, settled)) throw new Error('The result is not visible yet. Your round remains saved.');
+    } finally { setBusy(false); }
   }
 
   async function startRound() {
-    if (!connected) {
-      if (openConnect) openConnect();
-      return;
-    }
-    if (!configReady) throw new Error('The PLAY contract is not configured or initialized.');
+    if (!connected) { if (openConnect) openConnect(); return; }
+    if (!configReady) throw new Error('PLAY is not ready yet.');
     if (!stakeValid || stakeValue < STAKES[0] || stakeValue > STAKES[STAKES.length - 1]) throw new Error('Choose a PLAY wager between 500 and 10,000 PLAY.');
     if (!stakeWithinWallet) throw new Error('Your PLAY balance is lower than this wager.');
     if (!payoutWithinCap) throw new Error('This payout exceeds the contract maximum.');
-    if (!isResolver) throw new Error('For this preview test, connect the resolver wallet that initialized the PLAY contract.');
-    if (paused) throw new Error('PLAY wagering is paused in this contract.');
+    if (paused) throw new Error('PLAY wagering is paused.');
     if (!walletHasMinimum) throw new Error('You need at least 5,000 PLAY in your wallet before wagering.');
     if (!bankrollReady) throw new Error('The house bankroll cannot cover this payout yet.');
     const round = {
+      contractAddress,
       playId: randomHex(16),
       playerSeed: randomHex(32),
-      houseSeed: randomHex(32),
-      seedHash: '',
       stakeBaseUnits: stakeValue.toString(),
       multiplierHundredths: multiplier,
       settleAfterBlock: '',
       refundAfterBlock: '',
     };
+    startSpin();
     await runOrResumeRound(round);
   }
 
   async function resumeRound() {
     if (!pending) return;
+    startSpin();
     try { await runOrResumeRound(pending); }
-    catch (cause) {
-      setError(String(cause && cause.message || cause));
-      setStatus('ROUND PAUSED — SAVED ROUND NOT CLEARED');
-    }
+    catch (cause) { reportUiError(cause); }
   }
 
   async function refundRound() {
@@ -370,7 +417,7 @@ export default function AseFlipPlay({
       setStatus('FULL REFUND • ' + formatPlay(play.payoutBaseUnits, 2) + ' PLAY RETURNED');
       await refresh();
     } catch (cause) {
-      setError(String(cause && cause.message || cause));
+      reportUiError(cause);
     } finally {
       setBusy(false);
     }
@@ -400,15 +447,6 @@ export default function AseFlipPlay({
 
   return (
     <>
-      {!contractAddress ? (
-        <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-          PLAY contract not configured. Set <code>VITE_ASEFLIP_PLAY_CONTRACT_ADDRESS</code> in Cloudflare Pages Preview variables.
-        </div>
-      ) : null}
-      {contractAddress && accounting && accounting.initialized !== true ? (
-        <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">PLAY contract is configured, but initialization has not been confirmed.</div>
-      ) : null}
-      {error ? <div role="alert" className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">{error}</div> : null}
       {pending ? (
         <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-3">
           <span className="flex-1">You have an unfinished PLAY round ({formatPlay(pending.stakeBaseUnits, 0)} PLAY · {Number(pending.multiplierHundredths) / 100}x). Continue to settle it. {refundReady ? 'The refund deadline has passed; you may claim the full stake.' : pending.refundAfterBlock ? 'Refund eligibility starts at block ' + pending.refundAfterBlock + '.' : ''}</span>
@@ -516,23 +554,23 @@ export default function AseFlipPlay({
                 if (!connected) { if (openConnect) openConnect(); return; }
                 startRound().catch((cause) => setError(String(cause && cause.message || cause)));
               }}
-              disabled={busy || (connected && (Boolean(pending) || !configReady || paused || !walletHasMinimum || !isResolver || !stakeValid || stakeValue < STAKES[0] || stakeValue > STAKES[STAKES.length - 1] || !stakeWithinWallet || !payoutWithinCap || !bankrollReady))}
+              disabled={busy || (connected && (Boolean(pending) || !configReady || paused || !walletHasMinimum || !stakeValid || stakeValue < STAKES[0] || stakeValue > STAKES[STAKES.length - 1] || !stakeWithinWallet || !payoutWithinCap || !bankrollReady))}
               className="aseflip-play-button mt-6 w-full text-white py-3.5 rounded-xl font-black tracking-wider text-xs uppercase transition-all transform active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
-              {busy ? 'Processing…' : !connected ? 'Connect Wallet' : pending ? 'Continue Pending Round' : !configReady ? 'Contract Not Ready' : paused ? 'PLAY Paused' : !isResolver ? 'Resolver Wallet Required' : !walletHasMinimum ? 'Need 5,000 PLAY' : customProblem || 'Flip with PLAY'}
+              {busy ? 'Processing…' : !connected ? 'Connect Wallet' : pending ? 'Continue Pending Round' : !configReady ? 'Contract Not Ready' : paused ? 'PLAY Paused' : !walletHasMinimum ? 'Need 5,000 PLAY' : customProblem || 'Flip with PLAY'}
             </button>
           </div>
 
           <div className="aseflip-result-card md:col-span-7 bg-[#0b0e1d]/90 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl transition-all duration-300 hover:border-indigo-500/30 min-h-[380px]">
             <div className="flex-1 flex flex-col items-center justify-center space-y-4">
-              <div className={`relative aseflip-multiplier-stage ${result ? 'is-landed' : ''}`}>
-                <div className="aseflip-multiplier-aura absolute -inset-2 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 opacity-20 blur-xl animate-pulse transition-all duration-500" />
+              <div className={`relative aseflip-multiplier-stage ${multiplierAnimating ? 'is-counting' : ''} ${multiplierLanded ? 'is-landed' : ''}`}>
+                <div className={`aseflip-multiplier-aura absolute -inset-2 rounded-full bg-gradient-to-r ${result?.won ? 'from-emerald-400 to-cyan-400' : result ? 'from-rose-500 to-orange-400' : 'from-indigo-500 to-cyan-400'} opacity-20 blur-xl animate-pulse transition-all duration-500`} />
                 <div className={`relative aseflip-multiplier-value text-6xl md:text-8xl font-black font-mono tracking-tighter drop-shadow-2xl transition-colors duration-300 ${result ? (result.won ? 'text-emerald-400' : 'text-rose-400') : 'text-white'}`}>
-                  {result ? (result.won ? 'WIN' : 'LOSS') : pending ? '—' : (Number(multiplier) / 100).toFixed(2) + 'x'}
+                  {result || multiplierAnimating ? animatedMultiplier : pending ? '—' : (Number(multiplier) / 100).toFixed(2) + 'x'}
                 </div>
               </div>
               <div className="text-[11px] font-mono text-slate-400">
-                {result ? formatPlay(result.payout, 2) + ' PLAY paid' : pending ? 'Round saved — continue to settle' : 'Ready to flip'}
+                {result ? formatPlay(result.payout, 2) + ' PLAY paid • ' + (result.won ? 'WIN' : 'LOSS') : pending ? 'Round saved — continue to settle' : 'Ready to flip'}
               </div>
               <div aria-live="polite" className={`text-[11px] font-extrabold tracking-widest uppercase text-center ${result ? (result.won ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-400'}`}>{status}</div>
               <PlayRoundSteps phase={phase} outcome={result ? result.won : null} />
