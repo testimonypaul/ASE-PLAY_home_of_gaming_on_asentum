@@ -62,7 +62,7 @@ function makeHarness(chainId = 1423n) {
 
   const objectStart = SOURCE.lastIndexOf('\n({');
   assert.notEqual(objectStart, -1, 'contract object expression must exist');
-  const objectExpression = SOURCE.slice(objectStart + 1).trim().replace(/;\\s*$/, '');
+  const objectExpression = SOURCE.slice(objectStart + 1).trim().replace(/;\s*$/, '');
   const wrapped = SOURCE.slice(0, objectStart) +
     '\nreturn { contract: ' + objectExpression + ', sha: _sha256hex };';
   const factory = new Function('storage', 'msg', 'chain', 'emit', 'E', 'assert', wrapped);
