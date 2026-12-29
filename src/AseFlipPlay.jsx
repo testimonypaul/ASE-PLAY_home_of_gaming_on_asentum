@@ -141,7 +141,8 @@ export default function AseFlipPlay({
   const payoutCap = policy && policy.maximumGrossPayout != null ? BigInt(policy.maximumGrossPayout) : 50000n * UNIT;
   const stakeWithinWallet = stakeValue <= BigInt(walletBalance || '0');
   const payoutWithinCap = grossPayout <= payoutCap;
-  const refundReady = Boolean(pending && currentBlock !== null && Number(pending.refundAfterBlock || 0) > 0 && currentBlock >= Number(pending.refundAfterBlock));
+  const pendingIsLegacy = Boolean(pending && (pending.houseSeed || pending.seedHash));
+  const refundReady = Boolean(pending && !pendingIsLegacy && currentBlock !== null && Number(pending.refundAfterBlock || 0) > 0 && currentBlock >= Number(pending.refundAfterBlock));
 
   useEffect(() => {
     setPending(loadSavedRound(walletAddress));
@@ -283,6 +284,11 @@ export default function AseFlipPlay({
     stopSpin();
     setError('');
     const saved = Boolean(loadSavedRound(walletAddress));
+    if (/previous-version PLAY round/i.test(message)) {
+      setPhase('wait');
+      setStatus('OLD ROUND • OPEN THE ORIGINAL PREVIEW TO RECOVER IT');
+      return;
+    }
     if (/rejected|dismissed|denied|cancel/i.test(message)) {
       setPhase(saved ? 'wait' : 'idle');
       setStatus(saved ? 'WALLET REQUEST CANCELLED • YOUR ROUND IS SAVED' : 'WALLET REQUEST CANCELLED');
@@ -449,8 +455,9 @@ export default function AseFlipPlay({
     <>
       {pending ? (
         <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-3">
-          <span className="flex-1">You have an unfinished PLAY round ({formatPlay(pending.stakeBaseUnits, 0)} PLAY · {Number(pending.multiplierHundredths) / 100}x). Continue to settle it. {refundReady ? 'The refund deadline has passed; you may claim the full stake.' : pending.refundAfterBlock ? 'Refund eligibility starts at block ' + pending.refundAfterBlock + '.' : ''}</span>
+          <span className="flex-1">{pendingIsLegacy ? 'You have an unfinished round from the previous PLAY contract. Recover or refund it using the original preview before starting a V3 round.' : 'You have an unfinished PLAY round (' + formatPlay(pending.stakeBaseUnits, 0) + ' PLAY · ' + (Number(pending.multiplierHundredths) / 100) + 'x). Continue to settle it. ' + (refundReady ? 'The refund deadline has passed; you may claim the full stake.' : pending.refundAfterBlock ? 'Refund eligibility starts at block ' + pending.refundAfterBlock + '.' : '')}</span>
           <div className="flex items-center gap-3">
+            {pendingIsLegacy ? <a href="https://42f5ee54.aseflipgame.pages.dev/Games/aseflip" target="_blank" rel="noreferrer" className="underline font-extrabold hover:text-white whitespace-nowrap">Open original preview</a> : null}
             {refundReady ? <button type="button" onClick={refundRound} disabled={busy} className="underline font-extrabold cursor-pointer hover:text-white disabled:opacity-50 whitespace-nowrap">Refund PLAY</button> : null}
             <button type="button" onClick={resumeRound} disabled={busy} className="underline font-extrabold cursor-pointer hover:text-white disabled:opacity-50 whitespace-nowrap">Continue</button>
           </div>
