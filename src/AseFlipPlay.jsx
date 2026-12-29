@@ -132,8 +132,7 @@ export default function AseFlipPlay({
   const stakeValue = useMemo(() => { try { return amountToBaseUnits(stakeInput || '0'); } catch { return 0n; } }, [stakeInput]);
   const multiplierValue = useMemo(() => BigInt(multiplier), [multiplier]);
   const grossPayout = useMemo(() => stakeValue * multiplierValue / 100n, [stakeValue, multiplierValue]);
-  const winChance = 10000 / Number(multiplier);
-  const walletKey = String(walletAddress || '').toLowerCase();
+  const winChance = Math.floor(1000000 / Number(multiplier)) / 100;
   const tokenMatches = !policy || String(policy.tokenAddress || PLAY_TOKEN_ADDRESS).toLowerCase() === PLAY_TOKEN_ADDRESS.toLowerCase();
   const configReady = Boolean(contractAddress && policy && accounting && accounting.initialized === true && tokenMatches);
   const walletHasMinimum = BigInt(walletBalance || '0') >= MIN_BALANCE;
