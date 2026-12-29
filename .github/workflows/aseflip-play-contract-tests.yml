@@ -16,6 +16,8 @@ on:
       - '.github/workflows/aseflip-play-contract-tests.yml'
   pull_request:
     paths:
+      - 'contracts/ase-flip-play-v3.js'
+      - 'contracts/test/ase-flip-play-v3.test.mjs'
       - 'contracts/ase-flip-play.js'
       - 'contracts/ase-flip-play.md'
       - 'contracts/test/ase-flip-play.test.mjs'
