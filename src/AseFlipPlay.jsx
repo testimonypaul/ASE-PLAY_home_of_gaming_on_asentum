@@ -545,6 +545,7 @@ export default function AseFlipPlay({
                   <span className="font-mono text-slate-200 font-bold">100.00%</span>
                 </div>
                 <p className="text-[10px] text-slate-500">PLAY has zero house edge and no fee on wins or losses. Gross payout includes your original stake.</p>
+                <p className="text-[10px] text-slate-500">First use: approve up to 100,000 PLAY once. Future wagers use that allowance until it runs low.</p>
               </div>
             </div>
 
@@ -552,7 +553,7 @@ export default function AseFlipPlay({
               type="button"
               onClick={() => {
                 if (!connected) { if (openConnect) openConnect(); return; }
-                startRound().catch((cause) => setError(String(cause && cause.message || cause)));
+                startRound().catch(reportUiError);
               }}
               disabled={busy || (connected && (Boolean(pending) || !configReady || paused || !walletHasMinimum || !stakeValid || stakeValue < STAKES[0] || stakeValue > STAKES[STAKES.length - 1] || !stakeWithinWallet || !payoutWithinCap || !bankrollReady))}
               className="aseflip-play-button mt-6 w-full text-white py-3.5 rounded-xl font-black tracking-wider text-xs uppercase transition-all transform active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
