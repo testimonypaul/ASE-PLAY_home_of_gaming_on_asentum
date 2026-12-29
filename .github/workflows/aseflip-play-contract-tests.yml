@@ -6,13 +6,18 @@ on:
       - main
       - play-wager-contract-draft
       - aseflip-play-preview
+      - feat/play-coming-soon-main
     paths:
       - 'contracts/ase-flip-play.js'
+      - 'contracts/ase-flip-play-v3.js'
       - 'contracts/ase-flip-play.md'
       - 'contracts/test/ase-flip-play.test.mjs'
+      - 'contracts/test/ase-flip-play-v3.test.mjs'
       - '.github/workflows/aseflip-play-contract-tests.yml'
   pull_request:
     paths:
+      - 'contracts/ase-flip-play-v3.js'
+      - 'contracts/test/ase-flip-play-v3.test.mjs'
       - 'contracts/ase-flip-play.js'
       - 'contracts/ase-flip-play.md'
       - 'contracts/test/ase-flip-play.test.mjs'
@@ -34,10 +39,14 @@ jobs:
           node-version: '22'
 
       - name: Check contract syntax
-        run: node --check contracts/ase-flip-play.js
+        run: |
+          node --check contracts/ase-flip-play.js
+          node --check contracts/ase-flip-play-v3.js
 
       - name: Check test syntax
-        run: node --check contracts/test/ase-flip-play.test.mjs
+        run: |
+          node --check contracts/test/ase-flip-play.test.mjs
+          node --check contracts/test/ase-flip-play-v3.test.mjs
 
       - name: Run mocked contract tests
-        run: node --test contracts/test/ase-flip-play.test.mjs
+        run: node --test contracts/test/ase-flip-play.test.mjs contracts/test/ase-flip-play-v3.test.mjs
