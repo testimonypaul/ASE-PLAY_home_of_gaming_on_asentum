@@ -225,18 +225,61 @@ export default function AseFlipPlay({
     return latest;
   }
 
+  // A transaction hash is persisted before receipt polling. If RPC finality or
+  // indexing lags, recovery checks that same hash instead of submitting a
+  // second approval, commitment, wager, or settlement.
+  async function sendRoundStep(round, step, target, method, args, label) {
+    const hashKey = step + 'TxHash';
+    const confirmedKey = step + 'Confirmed';
+    if (round[confirmedKey]) return round[hashKey] || null;
+
+    let txHash = round[hashKey];
+    if (!txHash) {
+      setStatus(label + ' — CONFIRM IN YOUR WALLET');
+      txHash = await writeCall(target, method, args);
+      if (typeof txHash !== 'string' || !txHash) throw new Error(label + ' did not return a transaction hash.');
+      round[hashKey] = txHash;
+      setPending({ ...round });
+      saveRound(walletAddress, round);
+    }
+
+    setStatus(label + ' — CHECKING TRANSACTION FINALITY');
+    const receipt = await waitForReceipt(txHash, 120000);
+    if (!receipt) {
+      throw new Error(label + ' transaction is still pending. The game will check this same transaction automatically.');
+    }
+    if (receipt.success !== true) {
+      delete round[hashKey];
+      delete round[confirmedKey];
+      setPending({ ...round });
+      saveRound(walletAddress, round);
+      throw new Error(label + ' transaction failed on-chain. No duplicate transaction was sent.');
+    }
+
+    round[confirmedKey] = true;
+    setPending({ ...round });
+    saveRound(walletAddress, round);
+    return txHash;
+  }
+
   useEffect(() => {
     refresh().catch((cause) => setError(String(cause && cause.message || cause)));
     const timer = window.setInterval(() => refresh().catch(() => {}), 12000);
     return () => window.clearInterval(timer);
   }, [refresh]);
 
-  async function approveIfNeeded(amount) {
+  async function approveIfNeeded(amount, round) {
     const current = BigInt(await readToken('allowance', [walletAddress, contractAddress]) || '0');
     if (current >= amount) return;
-    await sendAndConfirm(PLAY_TOKEN_ADDRESS, 'approve', [contractAddress, amount.toString()], 'APPROVE PLAY');
-    const next = BigInt(await readToken('allowance', [walletAddress, contractAddress]) || '0');
-    if (next < amount) throw new Error('PLAY approval is not visible yet. Refresh and try again.');
+    await sendRoundStep(round, 'approval', PLAY_TOKEN_ADDRESS, 'approve', [contractAddress, amount.toString()], 'APPROVE PLAY');
+    const deadline = Date.now() + 20000;
+    let next = 0n;
+    while (Date.now() <= deadline) {
+      next = BigInt(await readToken('allowance', [walletAddress, contractAddress]).catch(() => '0') || '0');
+      if (next >= amount) return;
+      await new Promise((resolve) => window.setTimeout(resolve, 500));
+    }
+    throw new Error('PLAY approval is still syncing. The saved round will keep checking automatically.');
   }
 
   async function finishIfSettled(round, play) {
@@ -288,31 +331,43 @@ export default function AseFlipPlay({
         return;
       }
       if (!play) {
-        let commit = await readView('getCommit', [round.playId]);
-        if (commit && commit.status !== 'available') throw new Error('This round seed commitment is not available. Check the pending round before starting another.');
-        await approveIfNeeded(BigInt(round.stakeBaseUnits));
-        if (!commit) {
-          if (!round.seedHash) {
-            round.seedHash = await sha256Hex('ASEFLIP-PLAY-SEED-V1|' + round.houseSeed);
-            setPending({ ...round });
-            saveRound(walletAddress, round);
-          }
-          await sendAndConfirm(contractAddress, 'commitSeed', [walletAddress, round.playId, round.seedHash], 'COMMIT ROUND SEED');
-          commit = await waitForView(
-            'getCommit',
+        // If a wager hash is already saved, only check that transaction. Never
+        // recreate the commitment or send the stake twice while RPC catches up.
+        if (round.wagerTxHash) {
+          await sendRoundStep(round, 'wager', contractAddress, 'playPlay', [round.playId, round.playerSeed, round.stakeBaseUnits, round.multiplierHundredths], 'PLACE PLAY WAGER');
+          play = await waitForView(
+            'getPlay',
             [round.playId],
-            (value) => Boolean(value && value.status === 'available'),
+            (value) => Boolean(value && value.status),
+            20000
+          );
+        } else {
+          let commit = await readView('getCommit', [round.playId]);
+          if (commit && commit.status !== 'available') throw new Error('This round seed commitment is not available. Check the saved transaction before starting another.');
+          await approveIfNeeded(BigInt(round.stakeBaseUnits), round);
+          if (!commit) {
+            if (!round.seedHash) {
+              round.seedHash = await sha256Hex('ASEFLIP-PLAY-SEED-V1|' + round.houseSeed);
+              setPending({ ...round });
+              saveRound(walletAddress, round);
+            }
+            await sendRoundStep(round, 'commit', contractAddress, 'commitSeed', [walletAddress, round.playId, round.seedHash], 'COMMIT ROUND SEED');
+            commit = await waitForView(
+              'getCommit',
+              [round.playId],
+              (value) => Boolean(value && value.status === 'available'),
+              20000
+            );
+          }
+          if (!commit || commit.status !== 'available') throw new Error('The seed commitment is not available yet. The saved round will keep checking automatically.');
+          await sendRoundStep(round, 'wager', contractAddress, 'playPlay', [round.playId, round.playerSeed, round.stakeBaseUnits, round.multiplierHundredths], 'PLACE PLAY WAGER');
+          play = await waitForView(
+            'getPlay',
+            [round.playId],
+            (value) => Boolean(value && value.status),
             20000
           );
         }
-        if (!commit || commit.status !== 'available') throw new Error('The seed commitment is not available yet. Press Continue to recheck it.');
-        await sendAndConfirm(contractAddress, 'playPlay', [round.playId, round.playerSeed, round.stakeBaseUnits, round.multiplierHundredths], 'PLACE PLAY WAGER');
-        play = await waitForView(
-          'getPlay',
-          [round.playId],
-          (value) => Boolean(value && value.status),
-          20000
-        );
       }
       if (!play || play.status !== 'pending') {
         if (play && play.status === 'settled') {
@@ -346,7 +401,7 @@ export default function AseFlipPlay({
       setPhase('reveal');
       setStatus('REVEALING THE COMMITTED SEED — CONFIRM SETTLEMENT');
       try {
-        await sendAndConfirm(contractAddress, 'settlePlay', [round.playId, round.houseSeed], 'SETTLE PLAY ROUND');
+        await sendRoundStep(round, 'settlement', contractAddress, 'settlePlay', [round.playId, round.houseSeed], 'SETTLE PLAY ROUND');
       } catch (settlementError) {
         const afterError = await readView('getPlay', [round.playId]).catch(() => null);
         if (!afterError || afterError.status !== 'settled') throw settlementError;
@@ -432,7 +487,7 @@ export default function AseFlipPlay({
         const message = String(cause && cause.message || cause);
         setError(message);
         const walletRejected = /rejected|denied|cancel|dismiss/i.test(message);
-        const transient = /not visible|not available yet|not arrived|waiting|temporar|network|rpc|block|timeout|timed out|failed to fetch|gateway|429|stale|could not read/i.test(message);
+        const transient = /not visible|not available yet|not arrived|waiting|pending|sync|temporar|network|rpc|block|timeout|timed out|failed to fetch|gateway|429|stale|could not read/i.test(message);
         if (walletRejected || !transient) {
           setManualResumeRequired(true);
           setStatus('SAVED ROUND NEEDS YOUR ATTENTION — USE CONTINUE TO RESUME');
