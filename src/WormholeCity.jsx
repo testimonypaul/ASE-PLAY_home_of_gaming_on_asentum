@@ -2379,6 +2379,7 @@ export default function WormholeCity({
   const practiceStartRequestedRef = useRef(false);
   const chainLastLeaderboardRefreshRef = useRef('');
   const weeklyMatchCacheRef = useRef({ weekStart: 0, matches: new Map() });
+  const weeklyLeaderboardRefreshBusyRef = useRef(false);
   const submitOnchainScoreRef = useRef(null);
   const [resetToken, setResetToken] = useState(1);
   const [timeLeft, setTimeLeft] = useState(ROUND_SECONDS);
@@ -2671,95 +2672,184 @@ export default function WormholeCity({
       setWeeklyLeaderboardStatus('maintenance');
       return;
     }
-    if (!contractConfigured) {
-      setWeeklyLeaderboardStatus('unavailable');
+    if (!contractConfigured || weeklyLeaderboardRefreshBusyRef.current) {
+      if (!contractConfigured) setWeeklyLeaderboardStatus('unavailable');
       return;
     }
+
+    weeklyLeaderboardRefreshBusyRef.current = true;
     setWeeklyLeaderboardStatus('loading');
-    try {
-      const weekStart = getLagosWeekStartTimestamp();
+
+    const readWithTimeout = (method, args = [], timeoutMs = 12000) => new Promise((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error(`V12 ${method} read timed out.`)), timeoutMs);
+      Promise.resolve()
+        .then(() => readChain(method, args))
+        .then(
+          (value) => { window.clearTimeout(timer); resolve(value); },
+          (error) => { window.clearTimeout(timer); reject(error); },
+        );
+    });
+
+    const normalizeRows = (rows) => (Array.isArray(rows) ? rows : [])
+      .filter((entry) => entry && typeof entry === 'object')
+      .filter((entry) => !FLAGGED_LEADERBOARD_WALLETS.has(String(entry.wallet || '').trim().toLowerCase()))
+      .map((entry) => {
+        const wallet = String(entry.wallet || '').trim().toLowerCase();
+        const score = Number(entry.score);
+        const achievedAt = Number(entry.achievedAt || 0);
+        if (!wallet || !Number.isSafeInteger(score) || score < 0) return null;
+        return {
+          playerKey: wallet,
+          wallet,
+          name: String(entry.name || '').trim() || shortAddress(wallet),
+          score,
+          matchId: String(entry.matchId || ''),
+          updatedAt: Number.isFinite(achievedAt) && achievedAt > 0
+            ? new Date(achievedAt * 1000).toISOString()
+            : '',
+          timestamp: Number.isFinite(achievedAt) && achievedAt > 0 ? achievedAt : 0,
+        };
+      })
+      .filter(Boolean);
+
+    const scanWeekFromMatchHistory = async (weekStart) => {
       let cache = weeklyMatchCacheRef.current;
       if (!cache || cache.weekStart !== weekStart) {
         cache = { weekStart, matches: new Map() };
         weeklyMatchCacheRef.current = cache;
       }
 
-      // V12 stores each finalized match result. Rebuild this week's rankings from
-      // those records instead of presenting the contract's all-time top-three as weekly.
-      const latestValue = await readChain('getLatestMatchId');
+      const latestValue = await readWithTimeout('getLatestMatchId', [], 12000);
       let matchId = BigInt(String(latestValue ?? '0').trim() || '0');
       if (matchId < 0n) throw new Error('V12 returned an invalid latest match ID.');
 
       const bestByWallet = new Map();
       const maxWeeklyMatchScan = 300;
+      const batchSize = 10;
       let scanned = 0;
       let reachedWeekBoundary = false;
 
       while (matchId > 0n && scanned < maxWeeklyMatchScan) {
-        const id = matchId.toString();
-        let match = cache.matches.get(id);
-        const cachedPhase = String(match?.phase || match?.status || '').toLowerCase();
-
-        if (!match || !['settled', 'refunding'].includes(cachedPhase)) {
-          match = await readChain('getMatchResult', [id]);
-          if (match && typeof match === 'object') cache.matches.set(id, match);
+        const batchIds = [];
+        while (batchIds.length < batchSize && matchId > 0n && scanned + batchIds.length < maxWeeklyMatchScan) {
+          batchIds.push(matchId.toString());
+          matchId -= 1n;
         }
 
-        scanned += 1;
-        matchId -= 1n;
-        if (!match || typeof match !== 'object') continue;
+        const batch = await Promise.all(batchIds.map(async (id) => {
+          let match = cache.matches.get(id);
+          const cachedPhase = String(match?.phase || match?.status || '').toLowerCase();
+          if (!match || !['settled', 'refunding'].includes(cachedPhase)) {
+            match = await readWithTimeout('getMatchResult', [id], 15000);
+            if (match && typeof match === 'object') cache.matches.set(id, match);
+          }
+          return { id, match };
+        }));
 
-        const phase = String(match.phase || match.status || '').toLowerCase();
-        const matchTimestamp = Number(
-          match.endsAt || match.endedAt || match.completedAt || match.submitEndsAt || 0,
-        );
+        // IDs are chronological. Process each batch newest-first and stop at
+        // the first match opened before this contract week.
+        for (const { id, match } of batch) {
+          scanned += 1;
+          if (!match || typeof match !== 'object') continue;
 
-        // Match IDs are chronological, so the first older record ends this week's scan.
-        if (Number.isFinite(matchTimestamp) && matchTimestamp > 0 && matchTimestamp < weekStart) {
-          reachedWeekBoundary = true;
-          break;
-        }
-        if (phase !== 'settled' || !Number.isFinite(matchTimestamp) || matchTimestamp < weekStart) continue;
+          const phase = String(match.phase || match.status || '').toLowerCase();
+          const matchTimestamp = Number(
+            match.createdAt || match.endedAt || match.completedAt || match.endsAt || match.submitEndsAt || 0,
+          );
 
-        const runs = match.runs && typeof match.runs === 'object' ? match.runs : {};
-        for (const [address, record] of Object.entries(runs)) {
-          const wallet = String(address || '').trim().toLowerCase();
-          if (!wallet || FLAGGED_LEADERBOARD_WALLETS.has(wallet)) continue;
+          if (Number.isFinite(matchTimestamp) && matchTimestamp > 0 && matchTimestamp < weekStart) {
+            reachedWeekBoundary = true;
+            break;
+          }
+          if (phase !== 'settled' || !Number.isFinite(matchTimestamp) || matchTimestamp < weekStart) continue;
 
-          const score = Number(record?.s ?? record?.score);
-          if (!Number.isFinite(score) || score <= 0) continue;
+          const runs = match.runs && typeof match.runs === 'object' ? match.runs : {};
+          for (const [address, record] of Object.entries(runs)) {
+            const wallet = String(address || '').trim().toLowerCase();
+            if (!wallet || FLAGGED_LEADERBOARD_WALLETS.has(wallet)) continue;
 
-          const previous = bestByWallet.get(wallet);
-          if (!previous || score > previous.score || (score === previous.score && matchTimestamp > previous.timestamp)) {
-            const displayName = String(record?.n || record?.name || '').trim();
-            bestByWallet.set(wallet, {
-              playerKey: wallet,
-              wallet,
-              name: displayName || shortAddress(address),
-              score,
-              matchId: id,
-              updatedAt: new Date(matchTimestamp * 1000).toISOString(),
-              timestamp: matchTimestamp,
-            });
+            const score = Number(record?.s ?? record?.score);
+            if (!Number.isSafeInteger(score) || score < 0) continue;
+
+            const achievedAt = Number(record?.t || matchTimestamp);
+            const previous = bestByWallet.get(wallet);
+            if (!previous || score > previous.score || (
+              score === previous.score && Number.isFinite(achievedAt) && achievedAt < previous.timestamp
+            )) {
+              const displayName = String(record?.n || record?.name || '').trim();
+              bestByWallet.set(wallet, {
+                playerKey: wallet,
+                wallet,
+                name: displayName || shortAddress(address),
+                score,
+                matchId: id,
+                updatedAt: Number.isFinite(achievedAt) && achievedAt > 0
+                  ? new Date(achievedAt * 1000).toISOString()
+                  : new Date(matchTimestamp * 1000).toISOString(),
+                timestamp: Number.isFinite(achievedAt) && achievedAt > 0 ? achievedAt : matchTimestamp,
+              });
+            }
           }
         }
+
+        if (reachedWeekBoundary) break;
       }
 
       if (matchId > 0n && scanned >= maxWeeklyMatchScan && !reachedWeekBoundary) {
         throw new Error('Weekly match history exceeds the safe scan window; refusing to show incomplete rankings.');
       }
 
-      const entries = [...bestByWallet.values()]
-        .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+      return [...bestByWallet.values()]
+        .sort((a, b) => b.score - a.score || a.timestamp - b.timestamp || a.wallet.localeCompare(b.wallet))
         .slice(0, 3)
         .map(({ timestamp, ...entry }) => entry);
+    };
 
-      setWeeklyTop3(entries);
+    try {
+      // V12 maintains its own current-week top three. Read it directly so the
+      // lobby does not have to make hundreds of sequential RPC calls on load.
+      const board = await readWithTimeout('getLeaderboards', [], 12000);
+      if (!board || typeof board !== 'object' || Array.isArray(board)) {
+        throw new Error('V12 returned malformed leaderboard data.');
+      }
+
+      const rows = Array.isArray(board.weeklyTop3) ? board.weeklyTop3 : [];
+      const visibleRows = normalizeRows(rows);
+      setWeeklyTop3(visibleRows.slice(0, 3));
       setWeeklyLeaderboardStatus('ready');
+
+      // The contract stores only three rows. If a flagged wallet occupies one
+      // of those slots, scan this contract week to backfill the eligible top 3.
+      const hasFlaggedStoredEntry = rows.some((entry) =>
+        FLAGGED_LEADERBOARD_WALLETS.has(String(entry?.wallet || '').trim().toLowerCase()),
+      );
+      if (hasFlaggedStoredEntry) {
+        const weekKey = String(board.weekKey || '');
+        if (!/^[0-9]{1,12}$/.test(weekKey)) throw new Error('V12 returned an invalid leaderboard week key.');
+        const contractWeekStart = Number(BigInt(weekKey) * 604800n - 259200n);
+        if (!Number.isSafeInteger(contractWeekStart) || contractWeekStart <= 0) {
+          throw new Error('V12 returned an invalid leaderboard week boundary.');
+        }
+        const completeRows = await scanWeekFromMatchHistory(contractWeekStart);
+        setWeeklyTop3(completeRows);
+      }
     } catch (error) {
-      // Preserve the last complete weekly result if an RPC read is temporarily unavailable.
-      setWeeklyLeaderboardStatus('error');
-      console.warn('Could not refresh Wormhole City weekly leaderboard:', error);
+      // Preserve a fast contract result if one was already loaded; otherwise,
+      // fall back to a bounded, parallel match-history scan for older V12 builds.
+      if (weeklyLeaderboardStatus === 'loading') {
+        try {
+          const fallbackRows = await scanWeekFromMatchHistory(getLagosWeekStartTimestamp());
+          setWeeklyTop3(fallbackRows);
+          setWeeklyLeaderboardStatus('ready');
+        } catch (fallbackError) {
+          setWeeklyLeaderboardStatus('error');
+          console.warn('Could not refresh Wormhole City weekly leaderboard:', error, fallbackError);
+        }
+      } else {
+        console.warn('Could not backfill Wormhole City weekly leaderboard:', error);
+      }
+    } finally {
+      weeklyLeaderboardRefreshBusyRef.current = false;
     }
   }, [contractConfigured, readChain]);
 
@@ -4142,7 +4232,7 @@ export default function WormholeCity({
                   ? <div className="wh-weekly-entries">{weeklyTop3.map((entry, index) => <div className="wh-weekly-entry" key={entry.playerKey}><span className="wh-weekly-rank">{index + 1}</span><span className="wh-weekly-name">{entry.name}</span><strong>{Number(entry.score).toLocaleString()}</strong></div>)}</div>
                   : <p className="wh-weekly-empty">Local preview scores are saved only on this device and are not public leaderboard results.</p>)}
               <p className="wh-weekly-disclaimer">{contractConfigured
-                ? 'Weekly rankings reset every Monday at 00:00 Africa/Lagos. Each wallet’s best finalized competitive Lobby Play score is shown. Practice and flagged wallets are excluded. V12 testnet scores are submitted on-chain; gameplay scoring is not independently verified by the contract.'
+                ? 'V12 weekly rankings reset every Monday at 01:00 Africa/Lagos (00:00 UTC). Each wallet’s best finalized competitive Lobby Play score is shown. Practice is excluded and flagged wallets are hidden. V12 testnet scores are player-submitted; gameplay scoring is not independently verified by the contract.'
                 : 'Local preview scores are saved only on this device and do not appear in the public weekly leaderboard.'}</p>
             </section>
             )}
