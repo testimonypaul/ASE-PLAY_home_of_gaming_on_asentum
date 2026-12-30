@@ -125,6 +125,9 @@ export default function AseFlipPlay({
   const [error, setError] = useState('');
   const [phase, setPhase] = useState('idle');
   const [recent, setRecent] = useState([]);
+  const [manualResumeRequired, setManualResumeRequired] = useState(false);
+  const [autoResumeTick, setAutoResumeTick] = useState(0);
+  const autoResumeAttemptedRef = useRef('');
 
   const stakeValid = /^\d+(?:\.\d{1,18})?$/.test(String(stakeInput || ''));
   const stakeValue = useMemo(() => { try { return amountToBaseUnits(stakeInput || '0'); } catch { return 0n; } }, [stakeInput]);
@@ -145,6 +148,8 @@ export default function AseFlipPlay({
   useEffect(() => {
     setPending(loadSavedRound(walletAddress));
     setResult(null);
+    setManualResumeRequired(false);
+    autoResumeAttemptedRef.current = '';
   }, [walletAddress]);
 
   const readView = useCallback((method, args = []) => clientRef.current.view(contractAddress, method, args), [contractAddress]);
@@ -203,6 +208,23 @@ export default function AseFlipPlay({
     }
   }, [contractAddress, connected, walletAddress, readView, readToken]);
 
+  // Wait for a confirmed write to become visible to RPC reads instead of
+  // stopping the round and asking the player to press Continue.
+  async function waitForView(method, args, predicate, timeoutMs = 20000, pollMs = 500) {
+    const deadline = Date.now() + timeoutMs;
+    let latest = null;
+    while (Date.now() <= deadline) {
+      try {
+        latest = await readView(method, args);
+        if (predicate(latest)) return latest;
+      } catch {
+        // RPC indexing can briefly lag behind a successful transaction receipt.
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, pollMs));
+    }
+    return latest;
+  }
+
   useEffect(() => {
     refresh().catch((cause) => setError(String(cause && cause.message || cause)));
     const timer = window.setInterval(() => refresh().catch(() => {}), 12000);
@@ -231,6 +253,8 @@ export default function AseFlipPlay({
     if (typeof onRoundSettled === 'function') onRoundSettled(won);
     setPending(null);
     saveRound(walletAddress, null);
+    setManualResumeRequired(false);
+    autoResumeAttemptedRef.current = '';
     setStatus(won ? 'YOU WON • PAID ' + formatPlay(play.payoutBaseUnits, 2) + ' PLAY' : 'ROUND LOST • ZERO PLAY FEE');
     await refresh();
     return true;
@@ -248,6 +272,7 @@ export default function AseFlipPlay({
     const round = { ...roundInput };
     try {
       setPending(round);
+      setManualResumeRequired(false);
       setPhase('approve');
       saveRound(walletAddress, round);
       let play = await readView('getPlay', [round.playId]);
@@ -273,11 +298,21 @@ export default function AseFlipPlay({
             saveRound(walletAddress, round);
           }
           await sendAndConfirm(contractAddress, 'commitSeed', [walletAddress, round.playId, round.seedHash], 'COMMIT ROUND SEED');
-          commit = await readView('getCommit', [round.playId]);
+          commit = await waitForView(
+            'getCommit',
+            [round.playId],
+            (value) => Boolean(value && value.status === 'available'),
+            20000
+          );
         }
         if (!commit || commit.status !== 'available') throw new Error('The seed commitment is not available yet. Press Continue to recheck it.');
         await sendAndConfirm(contractAddress, 'playPlay', [round.playId, round.playerSeed, round.stakeBaseUnits, round.multiplierHundredths], 'PLACE PLAY WAGER');
-        play = await readView('getPlay', [round.playId]);
+        play = await waitForView(
+          'getPlay',
+          [round.playId],
+          (value) => Boolean(value && value.status),
+          20000
+        );
       }
       if (!play || play.status !== 'pending') {
         if (play && play.status === 'settled') {
@@ -302,10 +337,12 @@ export default function AseFlipPlay({
           setCurrentBlock(height);
           if (height >= settleAt) break;
         }
-        await new Promise((resolve) => window.setTimeout(resolve, 1200));
+        await new Promise((resolve) => window.setTimeout(resolve, 500));
       }
-      const afterWait = await readView('getBlock');
-      if (Number(afterWait && afterWait.blockNumber) < settleAt) throw new Error('The settlement block has not arrived yet. Press Continue to resume.');
+      const afterWait = await readView('getBlock').catch(() => null);
+      if (Number(afterWait && afterWait.blockNumber) < settleAt) {
+        throw new Error('The settlement block has not arrived yet. Your saved PLAY round will keep checking automatically.');
+      }
       setPhase('reveal');
       setStatus('REVEALING THE COMMITTED SEED — CONFIRM SETTLEMENT');
       try {
@@ -314,8 +351,29 @@ export default function AseFlipPlay({
         const afterError = await readView('getPlay', [round.playId]).catch(() => null);
         if (!afterError || afterError.status !== 'settled') throw settlementError;
       }
-      const settled = await readView('getPlay', [round.playId]);
-      if (!await finishIfSettled(round, settled)) throw new Error('Settlement is not visible yet. Your round remains saved; press Continue again.');
+      const settled = await waitForView(
+        'getPlay',
+        [round.playId],
+        (value) => Boolean(value && (value.status === 'settled' || value.status === 'refunded')),
+        45000,
+        650
+      );
+      if (settled && settled.status === 'refunded') {
+        setPending(null);
+        saveRound(walletAddress, null);
+        setManualResumeRequired(false);
+        setPhase('idle');
+        setStatus('THIS PLAY ROUND WAS REFUNDED');
+        await refresh();
+        return;
+      }
+      if (!await finishIfSettled(round, settled)) {
+        throw new Error('Settlement is still syncing to the game. Your saved PLAY round will keep checking automatically.');
+      }
+    } catch (cause) {
+      const message = String(cause && cause.message || cause);
+      if (/rejected|denied|cancel|dismiss/i.test(message)) setManualResumeRequired(true);
+      throw cause;
     } finally {
       setBusy(false);
     }
@@ -349,12 +407,46 @@ export default function AseFlipPlay({
 
   async function resumeRound() {
     if (!pending) return;
+    setManualResumeRequired(false);
+    autoResumeAttemptedRef.current = '';
     try { await runOrResumeRound(pending); }
     catch (cause) {
       setError(String(cause && cause.message || cause));
       setStatus('ROUND PAUSED — SAVED ROUND NOT CLEARED');
     }
   }
+
+  // Recover saved rounds in the background. Only transient RPC/indexing/block
+  // delays are retried automatically; a rejected wallet signature is left for
+  // the player to approve manually, so the wallet is never spammed with popups.
+  useEffect(() => {
+    if (!pending || !pending.playId || !connected || !configReady || !isResolver || paused || busy || manualResumeRequired) return undefined;
+    const playId = String(pending.playId);
+    if (autoResumeAttemptedRef.current === playId) return undefined;
+    const timer = window.setTimeout(async () => {
+      if (autoResumeAttemptedRef.current === playId) return;
+      autoResumeAttemptedRef.current = playId;
+      try {
+        await runOrResumeRound(pending);
+      } catch (cause) {
+        const message = String(cause && cause.message || cause);
+        setError(message);
+        const walletRejected = /rejected|denied|cancel|dismiss/i.test(message);
+        const transient = /not visible|not available yet|not arrived|waiting|temporar|network|rpc|block|timeout|timed out|failed to fetch|gateway|429|stale|could not read/i.test(message);
+        if (walletRejected || !transient) {
+          setManualResumeRequired(true);
+          setStatus('SAVED ROUND NEEDS YOUR ATTENTION — USE CONTINUE TO RESUME');
+        } else {
+          setStatus('ROUND RECOVERING AUTOMATICALLY…');
+          window.setTimeout(() => {
+            if (autoResumeAttemptedRef.current === playId) autoResumeAttemptedRef.current = '';
+            setAutoResumeTick((value) => value + 1);
+          }, 1500);
+        }
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [pending && pending.playId, connected, configReady, isResolver, paused, busy, manualResumeRequired, autoResumeTick]);
 
   async function refundRound() {
     if (!pending || busy) return;
@@ -411,10 +503,10 @@ export default function AseFlipPlay({
       {error ? <div role="alert" className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">{error}</div> : null}
       {pending ? (
         <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-3">
-          <span className="flex-1">You have an unfinished PLAY round ({formatPlay(pending.stakeBaseUnits, 0)} PLAY · {Number(pending.multiplierHundredths) / 100}x). Continue to settle it. {refundReady ? 'The refund deadline has passed; you may claim the full stake.' : pending.refundAfterBlock ? 'Refund eligibility starts at block ' + pending.refundAfterBlock + '.' : ''}</span>
+          <span className="flex-1">Saved PLAY round ({formatPlay(pending.stakeBaseUnits, 0)} PLAY · {Number(pending.multiplierHundredths) / 100}x). {manualResumeRequired ? 'A wallet confirmation or network action needs your attention.' : 'The game is checking and settling this round automatically.'} {refundReady ? 'The refund deadline has passed; you may claim the full stake.' : pending.refundAfterBlock ? 'Refund eligibility starts at block ' + pending.refundAfterBlock + '.' : ''}</span>
           <div className="flex items-center gap-3">
             {refundReady ? <button type="button" onClick={refundRound} disabled={busy} className="underline font-extrabold cursor-pointer hover:text-white disabled:opacity-50 whitespace-nowrap">Refund PLAY</button> : null}
-            <button type="button" onClick={resumeRound} disabled={busy} className="underline font-extrabold cursor-pointer hover:text-white disabled:opacity-50 whitespace-nowrap">Continue</button>
+            {manualResumeRequired ? <button type="button" onClick={resumeRound} disabled={busy} className="underline font-extrabold cursor-pointer hover:text-white disabled:opacity-50 whitespace-nowrap">Continue</button> : <span className="font-black tracking-wider text-[10px] text-cyan-200 whitespace-nowrap">AUTO-SETTLING</span>}
           </div>
         </div>
       ) : null}
@@ -519,7 +611,7 @@ export default function AseFlipPlay({
               disabled={busy || (connected && (Boolean(pending) || !configReady || paused || !walletHasMinimum || !isResolver || !stakeValid || stakeValue < STAKES[0] || stakeValue > STAKES[STAKES.length - 1] || !stakeWithinWallet || !payoutWithinCap || !bankrollReady))}
               className="aseflip-play-button mt-6 w-full text-white py-3.5 rounded-xl font-black tracking-wider text-xs uppercase transition-all transform active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
-              {busy ? 'Processing…' : !connected ? 'Connect Wallet' : pending ? 'Continue Pending Round' : !configReady ? 'Contract Not Ready' : paused ? 'PLAY Paused' : !isResolver ? 'Resolver Wallet Required' : !walletHasMinimum ? 'Need 5,000 PLAY' : customProblem || 'Flip with PLAY'}
+              {busy ? 'Processing…' : !connected ? 'Connect Wallet' : pending ? (manualResumeRequired ? 'Continue Pending Round' : 'Auto-Settling Round') : !configReady ? 'Contract Not Ready' : paused ? 'PLAY Paused' : !isResolver ? 'Resolver Wallet Required' : !walletHasMinimum ? 'Need 5,000 PLAY' : customProblem || 'Flip with PLAY'}
             </button>
           </div>
 
@@ -532,7 +624,7 @@ export default function AseFlipPlay({
                 </div>
               </div>
               <div className="text-[11px] font-mono text-slate-400">
-                {result ? formatPlay(result.payout, 2) + ' PLAY paid' : pending ? 'Round saved — continue to settle' : 'Ready to flip'}
+                {result ? formatPlay(result.payout, 2) + ' PLAY paid' : pending ? (manualResumeRequired ? 'Round saved — action needed' : 'Round saved — auto-settling') : 'Ready to flip'}
               </div>
               <div aria-live="polite" className={`text-[11px] font-extrabold tracking-widest uppercase text-center ${result ? (result.won ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-400'}`}>{status}</div>
               <PlayRoundSteps phase={phase} outcome={result ? result.won : null} />
