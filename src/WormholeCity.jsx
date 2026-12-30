@@ -2805,6 +2805,7 @@ export default function WormholeCity({
         .map(({ timestamp, ...entry }) => entry);
     };
 
+    let directBoardLoaded = false;
     try {
       // V12 maintains its own current-week top three. Read it directly so the
       // lobby does not have to make hundreds of sequential RPC calls on load.
@@ -2817,6 +2818,7 @@ export default function WormholeCity({
       const visibleRows = normalizeRows(rows);
       setWeeklyTop3(visibleRows.slice(0, 3));
       setWeeklyLeaderboardStatus('ready');
+      directBoardLoaded = true;
 
       // The contract stores only three rows. If a flagged wallet occupies one
       // of those slots, scan this contract week to backfill the eligible top 3.
@@ -2836,7 +2838,7 @@ export default function WormholeCity({
     } catch (error) {
       // Preserve a fast contract result if one was already loaded; otherwise,
       // fall back to a bounded, parallel match-history scan for older V12 builds.
-      if (weeklyLeaderboardStatus === 'loading') {
+      if (!directBoardLoaded) {
         try {
           const fallbackRows = await scanWeekFromMatchHistory(getLagosWeekStartTimestamp());
           setWeeklyTop3(fallbackRows);
