@@ -78,6 +78,12 @@ export function usePlayFlipV5({
     try { return raw.toLowerCase().startsWith('ase1') ? ase1ToHex(raw).toLowerCase() : raw.toLowerCase(); }
     catch { return ''; }
   }, [walletAddress]);
+  const ownerHex = useMemo(() => {
+    const raw = String(contractOwner || '').trim();
+    if (!raw) return '';
+    try { return raw.toLowerCase().startsWith('ase1') ? ase1ToHex(raw).toLowerCase() : raw.toLowerCase(); }
+    catch { return ''; }
+  }, [contractOwner]);
   const configured = Boolean(gameAddress && gameAddressHex && gameContract?.view && gameContract?.call);
   const storageKey = `aseplay:playflip-v3:pending:${walletHex || 'unconnected'}`;
 
@@ -139,8 +145,7 @@ export function usePlayFlipV5({
 
     const accountingValue = reads[0].status === 'fulfilled' ? parseResult(reads[0].value) : null;
     const ownerValue = reads[3].status === 'fulfilled' ? String(reads[3].value || '') : '';
-    let ownerHex = '';
-    try { ownerHex = ownerValue.toLowerCase().startsWith('ase1') ? ase1ToHex(ownerValue).toLowerCase() : ownerValue.toLowerCase(); } catch { ownerHex = ''; }
+
     const configValue = reads[4].status === 'fulfilled' ? parseResult(reads[4].value) : null;
 
     if (accountingValue && typeof accountingValue === 'object') {
