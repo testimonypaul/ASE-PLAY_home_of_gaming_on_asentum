@@ -1859,6 +1859,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       {showPlayLaunchPopup && activePage === 'lobby' && dailyRewardQueue.length === 0 && (
         <PlayLaunchPopup onClose={dismissPlayLaunchPopup} onClaim={openPlayClaims} />
       )}
+      <AsePlayNewYearCelebration />
       {showConfetti && <div className="aseflip-confetti pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden="true">{Array.from({ length: 42 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 9) * 0.08}s`, animationDuration: `${1.6 + (i % 8) * 0.14}s` }}>✦</span>)}</div>}
       {dailyRewardQueue.length > 0 && !dailyRewardMinimized && (
         <div
@@ -2540,6 +2541,63 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         onAsentum={() => { setChooserOpen(false); asentumWallet.openConnect(); }}
         onAseVault={() => { setChooserOpen(false); vault.connect(); }}
       />
+    </div>
+  );
+}
+
+const NEW_YEAR_CONFETTI_COUNT = 64;
+
+function AsePlayBrandIcon({ className = '', alt = '' }) {
+  return (
+    <span className={`aseplay-brand-icon ${className}`}>
+      <img src="/ase-play-logo-icon.png" alt={alt} />
+    </span>
+  );
+}
+
+function AsePlayNewYearCelebration() {
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    if (!visible) return undefined;
+    const timeout = window.setTimeout(() => setVisible(false), 9800);
+    return () => window.clearTimeout(timeout);
+  }, [visible]);
+
+  if (!visible) return null;
+
+  return (
+    <div className="aseplay-new-year-overlay" aria-label="ASE-PLAY New Year celebration">
+      <div className="aseplay-new-year-backdrop" aria-hidden="true" />
+      <div className="aseplay-new-year-fireworks" aria-hidden="true">
+        <i className="firework firework-one" />
+        <i className="firework firework-two" />
+        <i className="firework firework-three" />
+        <i className="firework firework-four" />
+      </div>
+      <div className="aseplay-new-year-confetti" aria-hidden="true">
+        {Array.from({ length: NEW_YEAR_CONFETTI_COUNT }, (_, index) => (
+          <i
+            key={index}
+            style={{
+              left: `${(index * 41 + 3) % 100}%`,
+              animationDelay: `-${((index * 7) % 28) / 10}s`,
+              animationDuration: `${5.5 + (index % 5) * 0.65}s`,
+              backgroundColor: ['#27d9ff', '#f8d477', '#80aaff', '#f8fafc'][index % 4],
+              '--confetti-drift': `${((index * 19) % 150) - 75}px`,
+            }}
+          />
+        ))}
+      </div>
+      <section className="aseplay-new-year-card" role="status" aria-live="polite">
+        <span className="aseplay-new-year-kicker">2027 · A NEW YEAR BEGINS</span>
+        <h1>HAPPY NEW YEAR,</h1>
+        <p>From the ASE-PLAY TEAM</p>
+        <div className="aseplay-new-year-brandline">THE HOME OF GAMING ON ASENTUM</div>
+        <button type="button" className="aseplay-new-year-close" onClick={() => setVisible(false)}>
+          ENTER ASE-PLAY <span aria-hidden="true">↗</span>
+        </button>
+      </section>
     </div>
   );
 }
