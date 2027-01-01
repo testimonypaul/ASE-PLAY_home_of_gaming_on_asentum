@@ -816,3 +816,52 @@
   .play-presale-entry-cta,
   .play-presale-entry-later { transition: none; }
 }
+
+
+/* Poly Militia global high-score boards */
+.aseflip-app .poly-militia-leaderboard {
+  margin: 18px 0 12px;
+  padding: 18px;
+  border: 1px solid rgba(56,189,248,.22);
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 85% 0%, rgba(14,165,233,.12), transparent 42%), linear-gradient(145deg, rgba(8,19,35,.98), rgba(8,13,26,.98));
+  box-shadow: 0 18px 48px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.035);
+}
+.aseflip-app .poly-militia-leaderboard-top { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.aseflip-app .poly-militia-leaderboard-top h2 { margin:5px 0 3px; color:#f8fafc; font-family:Orbitron,system-ui,sans-serif; font-size:clamp(17px,2vw,23px); font-weight:950; letter-spacing:.045em; }
+.aseflip-app .poly-militia-leaderboard-top h2 span { color:#67e8f9; }
+.aseflip-app .poly-militia-leaderboard-top p { margin:0; color:#8fa4ba; font-size:11px; font-weight:700; letter-spacing:.04em; }
+.aseflip-app .poly-militia-wallet { display:flex; align-items:center; justify-content:flex-end; }
+.aseflip-app .poly-militia-wallet button, .aseflip-app .poly-militia-wallet-linked { display:inline-flex; min-height:36px; align-items:center; justify-content:center; border:1px solid rgba(34,211,238,.32); border-radius:10px; background:rgba(34,211,238,.08); padding:8px 11px; color:#a5f3fc; font-size:10px; font-weight:900; letter-spacing:.06em; }
+.aseflip-app .poly-militia-wallet button { cursor:pointer; }
+.aseflip-app .poly-militia-wallet button:hover { background:rgba(34,211,238,.16); border-color:rgba(34,211,238,.65); }
+.aseflip-app .poly-militia-rank-tabs { display:flex; gap:7px; margin-top:16px; border-bottom:1px solid rgba(148,163,184,.15); padding-bottom:9px; }
+.aseflip-app .poly-militia-rank-tabs button { min-width:86px; border:1px solid rgba(148,163,184,.18); border-radius:9px; background:rgba(255,255,255,.025); padding:8px 13px; color:#9aacc0; font-size:10px; font-weight:950; letter-spacing:.12em; text-transform:uppercase; cursor:pointer; transition:.16s ease; }
+.aseflip-app .poly-militia-rank-tabs button:hover { border-color:rgba(34,211,238,.42); color:#dffaff; }
+.aseflip-app .poly-militia-rank-tabs button.is-active { border-color:rgba(34,211,238,.58); background:linear-gradient(135deg,rgba(14,165,233,.22),rgba(37,99,235,.15)); color:#c8f7ff; box-shadow:0 0 18px rgba(14,165,233,.12); }
+.aseflip-app .poly-militia-score-status { margin:10px 0 0; border-left:2px solid #22d3ee; padding:7px 10px; background:rgba(34,211,238,.055); color:#a5f3fc; font-size:11px; font-weight:750; }
+.aseflip-app .poly-militia-leaderboard-table-wrap { overflow-x:auto; }
+.aseflip-app .poly-militia-leaderboard-table { width:100%; min-width:520px; margin-top:11px; border-collapse:collapse; color:#b9c8da; }
+.aseflip-app .poly-militia-leaderboard-table th { border-bottom:1px solid rgba(148,163,184,.18); padding:10px 9px; color:#738aa4; font-size:9px; font-weight:950; letter-spacing:.16em; text-align:left; }
+.aseflip-app .poly-militia-leaderboard-table th:nth-child(n+3), .aseflip-app .poly-militia-leaderboard-table td:nth-child(n+3) { text-align:right; }
+.aseflip-app .poly-militia-leaderboard-table td { border-bottom:1px solid rgba(148,163,184,.09); padding:11px 9px; font-size:12px; font-weight:750; }
+.aseflip-app .poly-militia-leaderboard-table tbody tr:hover { background:rgba(34,211,238,.035); }
+.aseflip-app .poly-militia-rank-number { color:#67e8f9; font-family:Orbitron,system-ui,sans-serif; font-size:11px; }
+.aseflip-app .poly-militia-score-player { color:#e2edf8; font-weight:850; }
+.aseflip-app .poly-militia-score-kills { color:#fbbf24; font-family:Orbitron,system-ui,sans-serif; font-size:13px; font-weight:950; }
+.aseflip-app .poly-militia-leaderboard-empty { padding:24px 10px !important; color:#8fa4ba; font-size:11px !important; text-align:center !important; }
+.aseflip-app .poly-militia-leaderboard-empty.is-error { color:#fda4af; }
+.aseflip-app .poly-militia-leaderboard-note { margin:10px 0 0; color:#71859d; font-size:10px; line-height:1.6; }
+.aseflip-app[data-theme="light"] .poly-militia-leaderboard { border-color:rgba(2,132,199,.24); background:linear-gradient(145deg,#f5fbff,#eaf4fb); }
+.aseflip-app[data-theme="light"] .poly-militia-leaderboard-top h2 { color:#10243a; }
+.aseflip-app[data-theme="light"] .poly-militia-leaderboard-top p, .aseflip-app[data-theme="light"] .poly-militia-leaderboard-note { color:#526b83; }
+.aseflip-app[data-theme="light"] .poly-militia-leaderboard-table { color:#274158; }
+.aseflip-app[data-theme="light"] .poly-militia-leaderboard-table th { color:#60788e; border-color:rgba(15,55,85,.14); }
+.aseflip-app[data-theme="light"] .poly-militia-leaderboard-table td { border-color:rgba(15,55,85,.1); }
+.aseflip-app[data-theme="light"] .poly-militia-score-player { color:#173149; }
+@media (max-width:760px) {
+  .aseflip-app .poly-militia-leaderboard { padding:14px 12px; }
+  .aseflip-app .poly-militia-leaderboard-top { flex-direction:column; }
+  .aseflip-app .poly-militia-wallet { width:100%; justify-content:flex-start; }
+  .aseflip-app .poly-militia-rank-tabs button { flex:1; min-width:0; padding-inline:7px; }
+}
