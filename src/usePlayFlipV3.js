@@ -131,7 +131,7 @@ export function usePlayFlipV3({
       } catch { /* keep the round recoverable while RPC catches up */ }
     };
     check();
-    const timer = window.setInterval(check, 2500);
+    const timer = window.setInterval(check, 1000);
     return () => { stopped = true; window.clearInterval(timer); };
   }, [enabled, pending?.id, configured, gameContract, refresh]);
 
@@ -193,13 +193,13 @@ export function usePlayFlipV3({
       const seed = Array.from(window.crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
       const txHash = await gameContract.call('playPlay', [id, seed, amount.toString(), multiplierHundredths.toString()], '0');
       if (!txHash) throw new Error('Wallet did not return a wager transaction hash.');
-      const receipt = await waitForReceipt(txHash, 90000);
-      if (!receipt?.success) throw new Error('PLAY wager transaction was not confirmed.');
-      setPending({ id, txHash, stake: amount.toString(), multiplier: multiplierHundredths.toString(), submittedAt: Date.now() });
-      setPendingPlay({ status: 'pending' });
+      // Match native ASE Flip: persist the submitted transaction immediately and
+      // let the pending-round watcher detect on-chain confirmation in parallel.
+      setPending({ id, txHash, stake: amount.toString(), multiplier: multiplierHundredths.toString(), submittedAt: Date.now(), confirmed: false });
+      setPendingPlay(null);
       setLastRound(null);
-      setMessage('Wager confirmed. Waiting for the same three-block result window as ASE Flip.'); setMessageTone('success');
-      await refresh();
+      setMessage('PLAY WAGER SUBMITTED · CONFIRMING ON-CHAIN…'); setMessageTone('info');
+      refresh().catch(() => {});
       return true;
     } catch (error) { setMessage(String(error?.message || error)); setMessageTone('warning'); return false; }
     finally { setBusy(false); refreshNativeBalance(); }
