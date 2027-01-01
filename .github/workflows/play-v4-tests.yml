@@ -1,0 +1,25 @@
+name: PLAY Flip V4 verification
+on:
+  push:
+    branches:
+      - preview/play-token-wager-v4
+    paths:
+      - 'contracts/ase-flip-play-v4.js'
+      - 'contracts/test/ase-flip-play-v4.test.mjs'
+      - 'src/App.jsx'
+      - 'src/usePlayFlipV3.js'
+      - 'package.json'
+      - '.github/workflows/play-v4-tests.yml'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:play-v4
+      - run: npm run build
