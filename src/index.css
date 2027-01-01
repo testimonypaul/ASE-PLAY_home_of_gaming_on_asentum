@@ -2636,8 +2636,11 @@ a.asecasino-nav-item:focus-visible { outline: 2px solid #65dff4; outline-offset:
   .aseflip-app .aseplay-new-year-fireworks .firework-four { left: 93%; }
 }
 @media (prefers-reduced-motion: reduce) {
+  /* Keep the requested celebration visible even when the device reduces motion. */
   .aseflip-app .aseplay-new-year-confetti,
-  .aseflip-app .aseplay-new-year-fireworks { display: none; }
+  .aseflip-app .aseplay-new-year-fireworks { display: block; }
+  .aseflip-app .aseplay-new-year-confetti i { animation-duration: 8s !important; }
+  .aseflip-app .aseplay-new-year-fireworks .firework { animation-duration: 3.2s !important; }
   .aseflip-app .aseplay-new-year-overlay,
   .aseflip-app .aseplay-new-year-card { animation: none; }
   .aseflip-app .aseplay-new-year-close { transition: none; }
