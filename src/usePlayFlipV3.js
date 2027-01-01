@@ -305,8 +305,9 @@ export function usePlayFlipV3({
       if (!play || !roundIsSettled(play)) throw new Error('Settlement sent; waiting for the confirmed result to appear.');
       setLastRound(normalizeRound(play, pending.id));
       setPending(null); setPendingPlay(null);
-      setMessage(play.won ? 'PLAY WON · PAYOUT CONFIRMED' : 'ROUND COMPLETE · TRY AGAIN');
-      setMessageTone(play.won ? 'success' : 'info');
+      const won = play.won === true || ['won', 'win'].includes(roundStatus(play));
+      setMessage(won ? 'PLAY WON · PAYOUT CONFIRMED' : 'ROUND COMPLETE · TRY AGAIN');
+      setMessageTone(won ? 'success' : 'info');
       await refresh();
       return true;
     } catch (error) { setMessage(String(error?.message || error)); setMessageTone('warning'); return false; }
