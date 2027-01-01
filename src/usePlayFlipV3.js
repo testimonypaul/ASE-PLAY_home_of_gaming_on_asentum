@@ -138,6 +138,7 @@ export function usePlayFlipV3({
   const reserved = asBigInt(accounting?.reservedPayoutBaseUnits);
   const actual = asBigInt(contractTokenBalance);
   const ledgerReady = Boolean(accounting?.ledgerInvariantOk === true && tracked >= reserved && actual >= tracked);
+  const bankrollReady = ledgerReady && tracked + selectedAmount >= reserved + maxPayout;
   const eligibleByHolding = walletPlayBalance >= MIN_HOLDING;
   const multiplierAllowed = ALLOWED_MULTIPLIERS.has(multiplierHundredths.toString());
   const currentBlock = asBigInt(block?.blockNumber);
@@ -146,7 +147,7 @@ export function usePlayFlipV3({
   const readyToSettle = Boolean(pending && pendingPlay?.status === 'pending' && currentBlock >= settleAfterBlock && settleAfterBlock > 0n);
   const refundReady = Boolean(pending && pendingPlay?.status === 'pending' && currentBlock >= refundAfterBlock && refundAfterBlock > 0n);
   const canBet = configured && walletConnected && enabled && !busy && !pending
-    && accounting && !accounting.paused && ledgerReady
+    && accounting && !accounting.paused && bankrollReady
     && selectedAmount >= MIN_STAKE && selectedAmount <= MAX_STAKE
     && multiplierAllowed && maxPayout > 0n && maxPayout <= MAX_GROSS_PAYOUT
     && eligibleByHolding && walletPlayBalance >= selectedAmount && approvalReady;
@@ -245,7 +246,7 @@ export function usePlayFlipV3({
   return {
     configured, busy, message, messageTone, tokenBalance, allowance, accounting,
     contractTokenBalance, block, pending, pendingPlay, lastRound,
-    approvalReady, canBet, eligibleByHolding, readyToSettle, refundReady,
+    approvalReady, canBet, eligibleByHolding, bankrollReady, readyToSettle, refundReady,
     readiness, refresh, approveGame, play, settlePending, refundPending,
   };
 }
