@@ -1653,7 +1653,7 @@ function AsePlayApp() {
       const accepted = await playController.play({ approvalConfirmed });
       if (accepted) {
         setPhase('wait');
-        setStatusText('PLAY WAGER CONFIRMED · WAITING FOR THREE BLOCKS…');
+        setStatusText('PLAY WAGER SUBMITTED · CONFIRMING ON-CHAIN…');
         setStatusColor('text-cyan-300 font-bold');
       } else {
         stopSpin();
