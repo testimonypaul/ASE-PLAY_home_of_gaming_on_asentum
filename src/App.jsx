@@ -866,7 +866,7 @@ function AsePlayApp() {
     tokenContract: playTokenContract,
     contractAddress: PLAY_FLIP_V3_CONTRACT_ADDRESS,
     walletConnected: connected,
-    walletAddress: marketplaceWalletAddress,
+    walletAddress: walletNativeAddress || address || marketplaceWalletAddress,
     stakeInput: betAmount,
     multiplier: targetMultiplier,
     enabled: activePage === 'aseflip' && playMode,
@@ -1625,17 +1625,21 @@ function AsePlayApp() {
         playController.refresh().catch(() => {});
         return;
       }
+      let approvalConfirmed = false;
       if (!playController.approvalReady) {
         setPhase('approve');
-        setStatusText('APPROVE $PLAY ONCE IN YOUR WALLET…');
-        setStatusColor('text-purple-400 font-bold');
+        setStatusText('ONE-TIME PLAY TOKEN PERMISSION · CONFIRM IN WALLET…');
+        setStatusColor('text-cyan-300 font-bold');
         const approved = await playController.approveGame();
-        setPhase('idle');
-        setStatusText(approved ? 'PLAY APPROVED · PRESS FLIP TO WAGER' : 'PLAY APPROVAL NOT CONFIRMED');
-        setStatusColor(approved ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold');
-        return;
+        if (!approved) {
+          setPhase('idle');
+          setStatusText('PLAY PERMISSION NOT CONFIRMED');
+          setStatusColor('text-amber-400 font-bold');
+          return;
+        }
+        approvalConfirmed = true;
       }
-      if (!playController.canBet) {
+      if (!playController.canBet && !approvalConfirmed) {
         setStatusText((playController.message || 'PLAY WAGER IS NOT READY').toUpperCase().slice(0, 140));
         setStatusColor('text-amber-400 font-bold');
         return;
@@ -1644,9 +1648,9 @@ function AsePlayApp() {
       setPhase('approve');
       setCaptionText('');
       setStatusText('CONFIRM YOUR PLAY WAGER IN THE WALLET…');
-      setStatusColor('text-purple-400 font-bold');
+      setStatusColor('text-cyan-300 font-bold');
       startSpin();
-      const accepted = await playController.play();
+      const accepted = await playController.play({ approvalConfirmed });
       if (accepted) {
         setPhase('wait');
         setStatusText('PLAY WAGER CONFIRMED · WAITING FOR THREE BLOCKS…');
@@ -1840,9 +1844,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           ? 'Connect Wallet'
           : !playController.configured
             ? 'PLAY Testnet Not Ready'
-            : !playController.approvalReady
-              ? 'Approve $PLAY'
-              : 'Flip & Win with $PLAY'
+            : 'Flip & Win'
     : busy
       ? (phase === 'reveal' ? 'Settling...' : phase === 'approve' ? 'Confirm in wallet...' : 'Flipping...')
       : pending ? 'Continue Round'
