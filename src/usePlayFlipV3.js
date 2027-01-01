@@ -11,7 +11,7 @@ const ALLOWED_MULTIPLIERS = new Set(['150', '200', '250', '300', '450', '500']);
 
 function parseAmount(value) {
   const raw = String(value ?? '').trim();
-  if (!/^\\d+(?:\\.\\d{1,16})?$/.test(raw)) throw new Error('Enter a valid PLAY amount (up to 16 decimal places).');
+  if (!/^\d+(?:\.\d{1,16})?$/.test(raw)) throw new Error('Enter a valid PLAY amount (up to 16 decimal places).');
   const [whole, fraction = ''] = raw.split('.');
   return BigInt(whole) * UNIT + BigInt((fraction + '0'.repeat(18)).slice(0, 18));
 }
