@@ -249,6 +249,8 @@ export function usePlayFlipV3({
     configured, busy, message, messageTone, tokenBalance, allowance, accounting,
     contractTokenBalance, block, pending, pendingPlay, lastRound,
     approvalReady, canBet, eligibleByHolding, bankrollReady, readyToSettle, refundReady,
+    // Keep the leaderboard collection render-safe until the volume-board reader is wired in.
+    leaderboard: [],
     readiness, refresh, approveGame, play, settlePending, refundPending,
   };
 }
