@@ -87,6 +87,9 @@ export function usePlayFlipV3({
   const [tokenBalance, setTokenBalance] = useState('0');
   const [allowance, setAllowance] = useState('0');
   const [accounting, setAccounting] = useState(null);
+  const [contractOwner, setContractOwner] = useState('');
+  const [contractConfig, setContractConfig] = useState(null);
+  const [readError, setReadError] = useState('');
   const [contractTokenBalance, setContractTokenBalance] = useState('0');
   const [block, setBlock] = useState(null);
   const [pending, setPending] = useState(() => {
@@ -107,24 +110,79 @@ export function usePlayFlipV3({
   }, [pending, storageKey]);
 
   const refresh = useCallback(async () => {
-    if (walletConnected && walletHex) {
-      const reads = await Promise.allSettled([
-        tokenContract.view('balanceOf', [walletHex]),
-        configured ? tokenContract.view('allowance', [walletHex, gameAddressHex]) : Promise.resolve('0'),
-      ]);
-      if (reads[0].status === 'fulfilled') setTokenBalance(String(reads[0].value || '0'));
-      if (reads[1].status === 'fulfilled') setAllowance(String(reads[1].value || '0'));
+    if (!configured) {
+      const error = 'PLAY V4 contract address is missing or invalid in this preview deployment.';
+      setReadError(error);
+      setAccounting(null);
+      setMessage(error);
+      setMessageTone('warning');
+      return { accounting: null, error };
     }
-    if (!configured) return;
+
+    const walletReads = walletConnected && walletHex
+      ? await Promise.allSettled([
+          tokenContract.view('balanceOf', [walletHex]),
+          tokenContract.view('allowance', [walletHex, gameAddressHex]),
+        ])
+      : [];
+
+    if (walletReads[0]?.status === 'fulfilled') setTokenBalance(String(walletReads[0].value || '0'));
+    if (walletReads[1]?.status === 'fulfilled') setAllowance(String(walletReads[1].value || '0'));
+
     const reads = await Promise.allSettled([
       gameContract.view('getAccounting', []),
       readCurrentBlockNumber(),
       tokenContract.view('balanceOf', [gameAddressHex]),
+      gameContract.view('getOwner', []),
+      gameContract.view('getConfig', []),
     ]);
-    if (reads[0].status === 'fulfilled') setAccounting(parseResult(reads[0].value));
+
+    const accountingValue = reads[0].status === 'fulfilled' ? parseResult(reads[0].value) : null;
+    const ownerValue = reads[3].status === 'fulfilled' ? String(reads[3].value || '') : '';
+    const configValue = reads[4].status === 'fulfilled' ? parseResult(reads[4].value) : null;
+
+    if (accountingValue && typeof accountingValue === 'object') {
+      setAccounting(accountingValue);
+    } else {
+      setAccounting(null);
+    }
     if (reads[1].status === 'fulfilled') setBlock({ blockNumber: reads[1].value.toString() });
     if (reads[2].status === 'fulfilled') setContractTokenBalance(String(reads[2].value || '0'));
-  }, [walletConnected, walletHex, tokenContract, configured, gameAddressHex, gameContract]);
+    if (reads[3].status === 'fulfilled') setContractOwner(ownerValue);
+    if (reads[4].status === 'fulfilled') setContractConfig(configValue);
+
+    let error = '';
+    if (reads[3].status === 'fulfilled' && !ownerValue) {
+      error = 'PLAY V4 is deployed but not initialized. Open AseDex, call init() once with no arguments, then refresh this game.';
+    } else if (reads[0].status === 'rejected') {
+      error = 'PLAY V4 getAccounting() failed: ' + String(reads[0].reason?.message || reads[0].reason);
+    } else if (reads[0].status === 'fulfilled' && (!accountingValue || typeof accountingValue !== 'object')) {
+      error = 'PLAY V4 getAccounting() returned no readable accounting object. Confirm that the configured address is the V4 contract.';
+    } else if (reads[3].status === 'rejected') {
+      error = 'PLAY V4 getOwner() failed: ' + String(reads[3].reason?.message || reads[3].reason);
+    } else if (reads[4].status === 'rejected') {
+      error = 'PLAY V4 getConfig() failed: ' + String(reads[4].reason?.message || reads[4].reason);
+    }
+
+    if (!error && configValue && typeof configValue === 'object') {
+      const tokenAddress = String(configValue.tokenAddress || configValue.token || '').toLowerCase();
+      const expectedToken = 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp';
+      if (tokenAddress && tokenAddress !== expectedToken) {
+        error = 'The configured PLAY Flip contract points to a different token contract. Check the preview V4 address.';
+      }
+    }
+
+    setReadError(error);
+    if (error) {
+      setMessage(error);
+      setMessageTone('warning');
+    } else if (/^PLAY V4 /.test(message)) {
+      setMessage('PLAY V4 contract state loaded.');
+      setMessageTone('success');
+    }
+
+    return { accounting: accountingValue, owner: ownerValue, config: configValue, error };
+  }, [walletConnected, walletHex, tokenContract, configured, gameAddressHex, gameContract, message]);
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -341,7 +399,7 @@ export function usePlayFlipV3({
           : 'TESTNET READY';
 
   return {
-    configured, busy, message, messageTone, tokenBalance, allowance, accounting,
+    configured, busy, message, messageTone, readError, contractOwner, contractConfig, tokenBalance, allowance, accounting,
     contractTokenBalance, block, pending, pendingPlay, lastRound,
     approvalReady, canBet, eligibleByHolding, bankrollReady, readyToSettle, refundReady,
     // Keep the leaderboard collection render-safe until the volume-board reader is wired in.
