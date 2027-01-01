@@ -2266,9 +2266,9 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       )}
       {playMode && playController.pending && (
         <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-cyan-400/30 bg-cyan-400/[0.07] px-4 py-3 text-xs text-cyan-100 flex flex-wrap items-center justify-between gap-3">
-          <span className="min-w-0 flex-1">PLAY round <code>{String(playController.pending.id).slice(0, 12)}…</code> · {playController.readyToSettle ? 'The result is ready.' : `Waiting for block ${playController.pendingPlay?.settleAfterBlock || 'maturity'}…`}</span>
+          <span className="min-w-0 flex-1">PLAY round <code>{String(playController.pending.id).slice(0, 12)}…</code> · {playController.readyToSettle ? 'Your round is ready. Continue to reveal the result.' : `Waiting for block ${playController.pendingPlay?.settleAfterBlock || playController.pending?.settleAfterBlock || 'maturity'}…`}</span>
           <div className="flex flex-wrap items-center gap-3">
-            {playController.readyToSettle && <button type="button" onClick={async () => { setPhase('reveal'); setStatusText('SETTLING PLAY RESULT…'); setStatusColor('text-cyan-300 font-bold'); startSpin(); await playController.settlePending(); stopSpin(); }} disabled={playController.busy} className="rounded-lg border border-cyan-300/40 bg-cyan-300/15 px-3 py-2 font-black text-cyan-100 hover:bg-cyan-300/25 disabled:opacity-50">Settle Result</button>}
+            <button type="button" onClick={async () => { if (!playController.readyToSettle) { await playController.refresh(); return; } setPhase('reveal'); setStatusText('SETTLING PLAY RESULT…'); setStatusColor('text-cyan-300 font-bold'); startSpin(); await playController.settlePending(); stopSpin(); }} disabled={playController.busy || !playController.readyToSettle} className="rounded-lg border border-cyan-300/40 bg-cyan-300/15 px-3 py-2 font-black text-cyan-100 hover:bg-cyan-300/25 disabled:opacity-50">{playController.readyToSettle ? 'Continue round' : 'Continue round · waiting'}</button>
             {playController.refundReady && <button type="button" onClick={() => playController.refundPending()} disabled={playController.busy} className="underline font-bold hover:text-white disabled:opacity-50">Refund stake</button>}
           </div>
         </div>
