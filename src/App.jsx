@@ -2845,21 +2845,10 @@ function AsePlayBrandIcon({ className = '', alt = '' }) {
 }
 
 function AsePlayNewYearCelebration() {
-  const [visible, setVisible] = useState(() => {
-    try {
-      return window.sessionStorage.getItem('aseplay:new-year-2027-seen') !== 'true';
-    } catch {
-      return true;
-    }
-  });
+  const [visible, setVisible] = useState(true);
 
   useEffect(() => {
     if (!visible) return undefined;
-    try {
-      window.sessionStorage.setItem('aseplay:new-year-2027-seen', 'true');
-    } catch {
-      // The greeting still works when browser storage is unavailable.
-    }
     const timeout = window.setTimeout(() => setVisible(false), 9800);
     return () => window.clearTimeout(timeout);
   }, [visible]);
