@@ -7,6 +7,7 @@ const MAX_STAKE = 10000n * UNIT;
 const MIN_HOLDING = 5000n * UNIT;
 const MAX_GROSS_PAYOUT = 50000n * UNIT;
 const MAX_APPROVAL = MAX_STAKE;
+const ALLOWED_STAKES = new Set(['500', '1000', '2000', '5000', '10000']);
 const ALLOWED_MULTIPLIERS = new Set(['150', '200', '250', '300', '450', '500']);
 
 function parseAmount(value) {
@@ -140,6 +141,7 @@ export function usePlayFlipV3({
   const ledgerReady = Boolean(accounting?.ledgerInvariantOk === true && tracked >= reserved && actual >= tracked);
   const bankrollReady = ledgerReady && tracked + selectedAmount >= reserved + maxPayout;
   const eligibleByHolding = walletPlayBalance >= MIN_HOLDING;
+  const stakeAllowed = ALLOWED_STAKES.has(String(stakeInput).trim());
   const multiplierAllowed = ALLOWED_MULTIPLIERS.has(multiplierHundredths.toString());
   const currentBlock = asBigInt(block?.blockNumber);
   const settleAfterBlock = asBigInt(pendingPlay?.settleAfterBlock || pending?.settleAfterBlock);
@@ -148,7 +150,7 @@ export function usePlayFlipV3({
   const refundReady = Boolean(pending && pendingPlay?.status === 'pending' && currentBlock >= refundAfterBlock && refundAfterBlock > 0n);
   const canBet = configured && walletConnected && enabled && !busy && !pending
     && accounting && !accounting.paused && bankrollReady
-    && selectedAmount >= MIN_STAKE && selectedAmount <= MAX_STAKE
+    && stakeAllowed && selectedAmount >= MIN_STAKE && selectedAmount <= MAX_STAKE
     && multiplierAllowed && maxPayout > 0n && maxPayout <= MAX_GROSS_PAYOUT
     && eligibleByHolding && walletPlayBalance >= selectedAmount && approvalReady;
 
@@ -173,7 +175,7 @@ export function usePlayFlipV3({
     if (!configured || !accounting) { setMessage('Loading the PLAY game contract…'); setMessageTone('warning'); return false; }
     if (pending) { setMessage('Finish your previous PLAY round first.'); setMessageTone('warning'); return false; }
     const amount = selectedAmount;
-    if (amount < MIN_STAKE || amount > MAX_STAKE) { setMessage('PLAY stake must be between 500 and 10,000.'); setMessageTone('warning'); return false; }
+    if (!ALLOWED_STAKES.has(String(stakeInput).trim()) || amount < MIN_STAKE || amount > MAX_STAKE) { setMessage('Choose a supported PLAY stake: 500, 1,000, 2,000, 5,000 or 10,000.'); setMessageTone('warning'); return false; }
     if (walletPlayBalance < MIN_HOLDING) { setMessage('Your wallet must hold at least 5,000 PLAY.'); setMessageTone('warning'); return false; }
     if (walletPlayBalance < amount) { setMessage('Your PLAY balance is lower than this wager.'); setMessageTone('warning'); return false; }
     if (!multiplierAllowed || maxPayout > MAX_GROSS_PAYOUT) { setMessage('Choose a supported multiplier and keep the gross payout at or below 50,000 PLAY.'); setMessageTone('warning'); return false; }
