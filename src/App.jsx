@@ -724,7 +724,7 @@ function AsePlayApp() {
   const namesMarketplaceAsentumContract = useContract(NAMES_MARKETPLACE_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
   const nameRegistryAsentumContract = useContract(NAME_REGISTRY_CONTRACT_ADDRESS);
   const playTokenAsentumContract = useContract(PLAY_TOKEN_CONTRACT_ADDRESS);
-  const playFlipV3AsentumContract = useContract(PLAY_FLIP_V4_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
+  const playFlipV4AsentumContract = useContract(PLAY_FLIP_V4_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
   const asentumWallet = useWallet();
   const vault = useAseVault();
   const vaultActive = Boolean(vault.address);
@@ -776,16 +776,16 @@ function AsePlayApp() {
 
   const playFlipV3Contract = useMemo(() => ({
     view: (method, args = []) => {
-      if (!PLAY_FLIP_V4_CONTRACT_ADDRESS) throw new Error('PLAY Flip V3 contract is not configured for this preview.');
-      return playFlipV3AsentumContract.view(method, args);
+      if (!PLAY_FLIP_V4_CONTRACT_ADDRESS) throw new Error('PLAY Flip V4 contract is not configured for this preview.');
+      return playFlipV4AsentumContract.view(method, args);
     },
     call: (method, args = [], value = '0') => {
-      if (!PLAY_FLIP_V4_CONTRACT_ADDRESS) throw new Error('PLAY Flip V3 contract is not configured for this preview.');
+      if (!PLAY_FLIP_V4_CONTRACT_ADDRESS) throw new Error('PLAY Flip V4 contract is not configured for this preview.');
       return vaultActive
         ? vault.call(PLAY_FLIP_V4_CONTRACT_ADDRESS, method, args, value)
-        : playFlipV3AsentumContract.call(method, args, value);
+        : playFlipV4AsentumContract.call(method, args, value);
     },
-  }), [vaultActive, playFlipV3AsentumContract, vault.call]);
+  }), [vaultActive, playFlipV4AsentumContract, vault.call]);
 
   const waitForWormholeReceipt = useCallback(async (txHash, timeoutMs = 60000) => {
     const receipt = await clientRef.current.waitReceipt(txHash, timeoutMs);
