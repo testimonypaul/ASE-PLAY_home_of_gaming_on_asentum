@@ -2444,7 +2444,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                     <span className="font-mono text-slate-200 font-bold">{shownMath.rtp.toFixed(2)}%</span>
                   </div>
                   <p className="text-[10px] text-slate-500">{playMode
-                    ? 'PLAY wagers use 0% game fees and 0% configured house edge. Approve a PLAY allowance; wagers then use one wallet transaction until the allowance is spent. A house relayer must submit the reveal.'
+                    ? 'PLAY wagers use 0% game fees and 0% configured house edge. Approve the PLAY allowance once, place your wager, then settle after the three-block wait — just like ASE Flip. No resolver wallet is involved.'
                     : 'A full refund has no fee. The ASE wager follows the existing ASE contract fee and settlement rules.'}</p>
                 </div>
               )}
