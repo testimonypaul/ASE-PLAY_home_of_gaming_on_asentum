@@ -15,7 +15,7 @@ const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || 
 const WORMHOLE_CONTRACT_ADDRESS = 'ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805';
 const PLAY_TOKEN_CONTRACT_ADDRESS = 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp';
 const PLAY_FLIP_V3_CONTRACT_ADDRESS = String(import.meta.env.VITE_PLAY_FLIP_V3_CONTRACT_ADDRESS || '').trim();
-const PLAY_FLIP_V3_RELAYER_READY = String(import.meta.env.VITE_PLAY_FLIP_V3_RELAYER_READY || '').trim().toLowerCase() === 'true';
+
 const NAMES_MARKETPLACE_CONTRACT_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || 'ase10d2gjp9kyme40ynfsesm9xwpntnjs42m3zzfuk').trim(); // testnet Names Marketplace deployment
 const NAME_REGISTRY_CONTRACT_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
 const DAILY_REWARD_WINS_URL = String(import.meta.env.VITE_DAILY_REWARD_API_URL || '').trim();
@@ -155,7 +155,7 @@ function InfoModal({ onClose, asset = 'ASE', contractAddress = CONTRACT_ADDRESS 
           <li><span className="font-bold text-white">Choose your stake and target multiplier.</span> The higher the target, the lower your win chance. Your {asset} wager is handled by the selected on-chain game contract.</li>
           {isPlay ? <>
             <li><span className="font-bold text-white">Approve a PLAY allowance.</span> After approval, wagers use one wallet transaction until the allowance is spent.</li>
-            <li><span className="font-bold text-white">House reveal settlement.</span> A house relayer must submit the reveal; the player does not sign a second settlement transaction. The relayer still needs to be deployed and tested.</li>
+            <li><span className="font-bold text-white">Wait three blocks, then settle.</span> Once the result window matures, press Settle Result and confirm the settlement in your wallet. No resolver or relayer wallet is involved.</li>
             <li><span className="font-bold text-white">Zero configured game fees and house edge.</span> Every completed PLAY wager is recorded toward the current 14-day volume competition.</li>
           </> : <>
             <li><span className="font-bold text-white">Wait a few blocks.</span> The ASE contract only allows the result to be drawn after a short delay.</li>
@@ -865,7 +865,6 @@ function AsePlayApp() {
     gameContract: playFlipV3Contract,
     tokenContract: playTokenContract,
     contractAddress: PLAY_FLIP_V3_CONTRACT_ADDRESS,
-    relayerReady: PLAY_FLIP_V3_RELAYER_READY,
     walletConnected: connected,
     walletAddress: marketplaceWalletAddress,
     stakeInput: betAmount,
@@ -886,7 +885,7 @@ function AsePlayApp() {
     const shown = multH > 0 ? Math.floor((100 * multH) / (roll + 1)) : 0;
     stopSpin();
     animateMultiplierResult(shown);
-    setCaptionText(`Needed ${(multH / 100).toFixed(2)}x or more · PLAY fee 0%`);
+    setCaptionText(`Target ${(multH / 100).toFixed(2)}x · PLAY fee 0%`);
     setLastResult({ won, shown, target: multH, payoutWei: round.payout || '0', feeWei: '0', stakeWei: round.stake || '0' });
     setPlayerStats((previous) => {
       const nextStreak = won ? Math.max(0, previous.streak) + 1 : 0;
@@ -1214,13 +1213,11 @@ function AsePlayApp() {
     customProblem = `House bankroll can't cover this payout right now (max profit available: ${formatWei(freeBankroll, 2)} ${wagerCurrency}).`;
   } else if (customChance < 1n) customProblem = 'Multiplier too high.';
   else if (playMode && !playController.configured) customProblem = 'The PLAY testnet game contract is not configured yet.';
-  else if (playMode && !playController.relayerReady) customProblem = 'The PLAY house reveal relayer is not configured yet. Wagers are disabled until it is ready.';
   else if (playMode && playController.pending) customProblem = 'Your previous PLAY round is still pending. Wait for settlement before starting another.';
   else if (playMode && playController.accounting?.paused) customProblem = 'PLAY wagering is paused.';
-  else if (playMode && playController.queue && !playController.queueReady) customProblem = BigInt(playController.queue.queued || '0') === 0n ? 'The house randomness queue is empty. Try again later.' : `Waiting for a mature house seed at block ${playController.queue.nextMatureAtBlock}.`;
   else if (playMode && BigInt(playController.tokenBalance || '0') < PLAY_MIN_HOLDING) customProblem = 'You must hold at least 5,000 $PLAY in your wallet to wager with $PLAY.';
   else if (playMode && BigInt(playController.tokenBalance || '0') < customStakeWei) customProblem = 'Your $PLAY balance is too low for this wager.';
-  else if (playMode && playController.accounting && playController.accounting.accountingInvariantOk !== true) customProblem = 'PLAY bankroll cannot cover reserved payouts right now.';
+  else if (playMode && playController.accounting && playController.accounting.ledgerInvariantOk !== true) customProblem = 'PLAY bankroll is temporarily unavailable.';
 
   // ----- plan for PRESETS mode -----
   const selectedPreset = presetFlips.find((f) => f.id === selectedId) || null;
@@ -1622,7 +1619,7 @@ function AsePlayApp() {
         setStatusColor('text-rose-400 font-bold');
         return;
       }
-      if (!playController.queue || !playController.accounting) {
+      if (!playController.accounting) {
         setStatusText('LOADING PLAY CONTRACT STATE…');
         setStatusColor('text-amber-400 font-bold');
         playController.refresh().catch(() => {});
@@ -1652,7 +1649,7 @@ function AsePlayApp() {
       const accepted = await playController.play();
       if (accepted) {
         setPhase('wait');
-        setStatusText('PLAY WAGER CONFIRMED · WAITING FOR HOUSE REVEAL…');
+        setStatusText('PLAY WAGER CONFIRMED · WAITING FOR THREE BLOCKS…');
         setStatusColor('text-cyan-300 font-bold');
       } else {
         stopSpin();
@@ -2267,8 +2264,12 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       )}
       {playMode && playController.pending && (
-        <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-          <span>PLAY round <code>{String(playController.pending.id).slice(0, 12)}…</code> is pending. A house relayer must submit the reveal; no second player settlement signature is required. The reveal service still needs to be deployed and tested.</span>
+        <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-cyan-400/30 bg-cyan-400/[0.07] px-4 py-3 text-xs text-cyan-100 flex flex-wrap items-center justify-between gap-3">
+          <span className="min-w-0 flex-1">PLAY round <code>{String(playController.pending.id).slice(0, 12)}…</code> · {playController.readyToSettle ? 'The result is ready.' : `Waiting for block ${playController.pendingPlay?.settleAfterBlock || 'maturity'}…`}</span>
+          <div className="flex flex-wrap items-center gap-3">
+            {playController.readyToSettle && <button type="button" onClick={() => playController.settlePending()} disabled={playController.busy} className="rounded-lg border border-cyan-300/40 bg-cyan-300/15 px-3 py-2 font-black text-cyan-100 hover:bg-cyan-300/25 disabled:opacity-50">Settle Result</button>}
+            {playController.refundReady && <button type="button" onClick={() => playController.refundPending()} disabled={playController.busy} className="underline font-bold hover:text-white disabled:opacity-50">Refund stake</button>}
+          </div>
         </div>
       )}
 
