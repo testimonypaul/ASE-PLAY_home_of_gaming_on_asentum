@@ -35,7 +35,12 @@ export function usePlayFlipV3({
     try { return gameAddress.toLowerCase().startsWith('ase1') ? ase1ToHex(gameAddress).toLowerCase() : gameAddress.toLowerCase(); }
     catch { return ''; }
   }, [gameAddress]);
-  const walletHex = String(walletAddress || '').toLowerCase();
+  const walletHex = useMemo(() => {
+    const raw = String(walletAddress || '').trim();
+    if (!raw) return '';
+    try { return raw.toLowerCase().startsWith('ase1') ? ase1ToHex(raw).toLowerCase() : raw.toLowerCase(); }
+    catch { return ''; }
+  }, [walletAddress]);
   const configured = Boolean(gameAddress && gameAddressHex && gameContract?.view && gameContract?.call);
   const storageKey = `aseplay:playflip-v3:pending:${walletHex || 'unconnected'}`;
 
@@ -163,6 +168,7 @@ export function usePlayFlipV3({
       if (!txHash) throw new Error('Wallet did not return an approval transaction hash.');
       const receipt = await waitForReceipt(txHash, 90000);
       if (!receipt?.success) throw new Error('PLAY approval was not confirmed.');
+      setAllowance(MAX_APPROVAL.toString());
       await refresh();
       setMessage('PLAY approved. Your AseFlip controls are ready.'); setMessageTone('success');
       return true;
@@ -170,7 +176,7 @@ export function usePlayFlipV3({
     finally { setBusy(false); }
   }
 
-  async function play() {
+  async function play({ approvalConfirmed = false } = {}) {
     if (!walletConnected) { openConnect(); return false; }
     if (!configured || !accounting) { setMessage('Loading the PLAY game contract…'); setMessageTone('warning'); return false; }
     if (pending) { setMessage('Finish your previous PLAY round first.'); setMessageTone('warning'); return false; }
@@ -179,7 +185,7 @@ export function usePlayFlipV3({
     if (walletPlayBalance < MIN_HOLDING) { setMessage('Your wallet must hold at least 5,000 PLAY.'); setMessageTone('warning'); return false; }
     if (walletPlayBalance < amount) { setMessage('Your PLAY balance is lower than this wager.'); setMessageTone('warning'); return false; }
     if (!multiplierAllowed || maxPayout > MAX_GROSS_PAYOUT) { setMessage('Choose a supported multiplier and keep the gross payout at or below 50,000 PLAY.'); setMessageTone('warning'); return false; }
-    if (!approvalReady) { setMessage('Approve the PLAY allowance first. This is a one-time wallet approval.'); setMessageTone('warning'); return false; }
+    if (!approvalReady && !approvalConfirmed) { setMessage('PLAY allowance approval is required before the first wager.'); setMessageTone('warning'); return false; }
     if (accounting.paused || !ledgerReady || !bankrollReady) { setMessage('PLAY bankroll cannot cover this payout right now.'); setMessageTone('warning'); return false; }
     setBusy(true); setMessage('Confirm your PLAY wager in your wallet…'); setMessageTone('info');
     try {
