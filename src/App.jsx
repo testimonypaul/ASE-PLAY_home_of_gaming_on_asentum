@@ -1216,7 +1216,7 @@ function AsePlayApp() {
   else if (playMode && playController.accounting?.paused) customProblem = 'PLAY wagering is paused.';
   else if (playMode && BigInt(playController.tokenBalance || '0') < PLAY_MIN_HOLDING) customProblem = 'You must hold at least 5,000 $PLAY in your wallet to wager with $PLAY.';
   else if (playMode && BigInt(playController.tokenBalance || '0') < customStakeWei) customProblem = 'Your $PLAY balance is too low for this wager.';
-  else if (playMode && playController.accounting && playController.accounting.ledgerInvariantOk !== true) customProblem = 'PLAY bankroll is temporarily unavailable.';
+  else if (playMode && playController.accounting && !playController.bankrollReady) customProblem = 'PLAY bankroll cannot cover this payout right now.';
 
   // ----- plan for PRESETS mode -----
   const selectedPreset = presetFlips.find((f) => f.id === selectedId) || null;
