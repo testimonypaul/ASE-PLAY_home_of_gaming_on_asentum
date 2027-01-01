@@ -166,7 +166,7 @@ function InfoModal({ onClose, asset = 'ASE', contractAddress = CONTRACT_ADDRESS 
 
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-[11px] text-amber-200/90 leading-relaxed">
           <span className="font-bold">Testnet warning:</span> {isPlay
-            ? 'PLAY Results uses matured SHA-256 commit–reveal.'
+            ? 'PLAY results use block-derived testnet entropy after a three-block maturity window. This is not a secure VRF.'
             : 'ASE results use block timestamp/number data. A technical player may predict or grind outcomes, and refunding an unresolved play after the deadline creates an opt-out risk. This is not provably fair and is not safe for real-value play.'}
         </div>
 
@@ -879,10 +879,9 @@ function AsePlayApp() {
     const round = playController.lastRound;
     if (!playMode || !round?.id || lastHandledPlayIdRef.current === String(round.id)) return;
     lastHandledPlayIdRef.current = String(round.id);
-    const won = round.status === 'won' || round.status === 'forced' || round.outcome === 'win' || round.outcome === 'house-non-reveal';
+    const won = round.won === true;
     const multH = Number(round.multiplierHundredths || Math.round(targetMultiplier * 100));
-    const roll = Math.max(0, Number(round.roll || 0));
-    const shown = multH > 0 ? Math.floor((100 * multH) / (roll + 1)) : 0;
+    const shown = Number(round.shownMultiplierHundredths || 0);
     stopSpin();
     animateMultiplierResult(shown);
     setCaptionText(`Target ${(multH / 100).toFixed(2)}x · PLAY fee 0%`);
@@ -1840,9 +1839,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
           ? 'Connect Wallet'
           : !playController.configured
             ? 'PLAY Testnet Not Ready'
-            : !playController.relayerReady
-              ? 'PLAY Reveal Service Not Ready'
-              : !playController.approvalReady
+            : !playController.approvalReady
               ? 'Approve $PLAY'
               : 'Flip & Win with $PLAY'
     : busy
@@ -2250,7 +2247,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       )}
       {playMode && !playController.configured && (
         <div className="relative z-10 max-w-4xl w-[calc(100%-2rem)] mx-auto mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-          $PLAY mode uses this same ASE Flip screen. The PLAY testnet game contract still needs to be deployed and configured before wagers can be sent.
+          $PLAY uses the same AseFlip controls as $ASE. Connect your wallet, approve PLAY once, and flip.
         </div>
       )}
 
