@@ -238,8 +238,9 @@ export function usePlayFlipV3({
   const currentBlock = asBigInt(block?.blockNumber);
   const settleAfterBlock = asBigInt(pendingPlay?.settleAfterBlock ?? pendingPlay?.settle_after_block ?? pending?.settleAfterBlock);
   const refundAfterBlock = asBigInt(pendingPlay?.refundAfterBlock ?? pendingPlay?.refund_after_block ?? pending?.refundAfterBlock);
-  const readyToSettle = Boolean(pending && ['pending', 'open', 'waiting'].includes(roundStatus(pendingPlay)) && currentBlock >= settleAfterBlock && settleAfterBlock > 0n);
-  const refundReady = Boolean(pending && ['pending', 'open', 'waiting'].includes(roundStatus(pendingPlay)) && currentBlock >= refundAfterBlock && refundAfterBlock > 0n);
+  const activeRound = Boolean(pending && pendingPlay && !roundIsSettled(pendingPlay) && !roundIsRefunded(pendingPlay));
+  const readyToSettle = Boolean(activeRound && currentBlock >= settleAfterBlock && settleAfterBlock > 0n);
+  const refundReady = Boolean(activeRound && currentBlock >= refundAfterBlock && refundAfterBlock > 0n);
   const canBet = configured && walletConnected && enabled && !busy && !pending
     && accounting && !accounting.paused && bankrollReady
     && stakeAllowed && selectedAmount >= MIN_STAKE && selectedAmount <= MAX_STAKE
