@@ -1,25 +1,16 @@
-// ASE-PLAY $PLAY Flip V4 — single-transaction instant-settlement prototype.
-//
-// IMPORTANT SECURITY NOTICE:
-// This prototype intentionally mirrors the native ASE Flip testnet model:
-// outcome = SHA-256(block timestamp | block number | player | client seed | play id).
-// This is NOT VRF, is not manipulation-resistant, and must remain testnet-only.
-// A player can grind client seeds and block producers may influence block data.
-// Do not deploy to mainnet or accept valuable wagers until independently audited.
-//
-// V4 objective: one player transaction per wager after token allowance is granted.
-// The wager is pulled, outcome calculated, and any payout transferred atomically.
-// No resolver, relayer, house seed queue, reveal transaction, or pending-round delay.
+// ASE-PLAY $PLAY FLIP V4 — resolver-free permissionless settlement.
+// No resolver, house wallet, seed-provider wallet, or external signer is used.
+// TESTNET ONLY: block timestamp/number entropy is predictable/manipulable.
+// This is not VRF or cryptographically secure randomness. Do not use for
+// real-value wagering or mainnet without a secure randomness redesign/audit.
 
-const PLAY_TOKEN = '0x2bda01c4e1d6d61652a1646734c9035fdd5d9783';
-const PLAY_TOKEN_ASE1 = 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp';
-const PLAY_UNIT = 10n ** 18n;
-const MIN_HOLDING = 5000n * PLAY_UNIT;
-const MIN_STAKE = 500n * PLAY_UNIT;
-const MAX_STAKE = 10000n * PLAY_UNIT;
-const MULTIPLIERS = [150n, 200n, 250n, 300n, 450n, 500n];
-const MAX_GROSS_PAYOUT = 50000n * PLAY_UNIT;
-const ZERO_ADDRESS = '0x' + '0'.repeat(40);
+const PLAY_TOKEN='0x2bda01c4e1d6d61652a1646734c9035fdd5d9783';
+const PLAY_TOKEN_ASE1='ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp';
+const UNIT=10n**18n, MIN_HOLDING=5000n*UNIT, MIN_STAKE=500n*UNIT;
+const MAX_STAKE=10000n*UNIT, MAX_GROSS_PAYOUT=50000n*UNIT;
+const ALLOWED_STAKES=['500','1000','2000','5000','10000'];
+const MULTIPLIERS=[150n,200n,250n,300n,450n,500n];
+const SETTLE_DELAY_BLOCKS=3n, ZERO_ADDRESS='0x'+'0'.repeat(40);
 
 function _sha256hex(ascii) {
   const K = [
@@ -75,198 +66,131 @@ function _sha256hex(ascii) {
 }
 
 
-const lc = (v) => String(v || '').toLowerCase();
-const HEX_ADDR = /^0x[0-9a-f]{40}$/;
-const BECH32_CHARS = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
-const BECH32_GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
-function _normAddr(value) {
-  const a = lc(value);
-  if (HEX_ADDR.test(a)) return a;
-  assert(/^ase1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}$/.test(a), 'bad address');
-  const data = [];
-  for (let i = 4; i < a.length; i++) data.push(BECH32_CHARS.indexOf(a.charAt(i)));
-  const vals = [3, 3, 3, 0, 1, 19, 5].concat(data);
-  let chk = 1;
-  for (const v of vals) {
-    const top = chk >>> 25;
-    chk = (((chk & 0x1ffffff) << 5) ^ v) >>> 0;
-    for (let i = 0; i < 5; i++) if ((top >>> i) & 1) chk = (chk ^ BECH32_GEN[i]) >>> 0;
-  }
-  assert(chk === 1, 'address checksum invalid');
-  let acc = 0, bits = 0, hex = '';
-  for (let j = 0; j < 32; j++) {
-    acc = (acc << 5) | data[j];
-    bits += 5;
-    while (bits >= 8) {
-      bits -= 8;
-      hex += ((acc >> bits) & 255).toString(16).padStart(2, '0');
-      acc &= (1 << bits) - 1;
-    }
-  }
-  return '0x' + hex;
+const lc=v=>String(v||'').toLowerCase();
+const HEX_ADDR=/^0x[0-9a-f]{40}$/;
+const BECH32_CHARS='qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+const BECH32_GEN=[0x3b6a57b2,0x26508e6d,0x1ea119fa,0x3d4233dd,0x2a1462b3];
+function _normAddr(value){
+ const a=lc(value);if(HEX_ADDR.test(a))return a;
+ assert(/^ase1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}$/.test(a),'bad address');
+ const data=[];for(let i=4;i<a.length;i++)data.push(BECH32_CHARS.indexOf(a.charAt(i)));
+ const vals=[3,3,3,0,1,19,5].concat(data);let chk=1;
+ for(const v of vals){const top=chk>>>25;chk=(((chk&0x1ffffff)<<5)^v)>>>0;for(let i=0;i<5;i++)if((top>>>i)&1)chk=(chk^BECH32_GEN[i])>>>0;}
+ assert(chk===1,'address checksum invalid');
+ let acc=0,bits=0,hex='';for(let j=0;j<32;j++){acc=(acc<<5)|data[j];bits+=5;while(bits>=8){bits-=8;hex+=((acc>>bits)&255).toString(16).padStart(2,'0');acc&=(1<<bits)-1;}}
+ return '0x'+hex;
 }
-
-function _big(key) { return BigInt(storage.get(key) || '0'); }
-function _setBig(key, value) { storage.set(key, BigInt(value).toString()); }
-function _now() { return BigInt(chain.blockTimestamp); }
-function _owner() { assert(_normAddr(msg.sender) === storage.get('owner'), 'owner only'); }
-function _pullPlay(from, amount) {
-  const self = storage.get('self');
-  const before = BigInt(E(PLAY_TOKEN).balanceOf(self));
-  assert(E(PLAY_TOKEN).transferFrom(_normAddr(from), self, amount.toString()) === true, 'PLAY transferFrom failed; approve this game contract first');
-  const received = BigInt(E(PLAY_TOKEN).balanceOf(self)) - before;
-  assert(received === amount, 'PLAY transfer was not exact; fee-on-transfer tokens are unsupported');
+function _big(k){return BigInt(storage.get(k)||'0');}
+function _setBig(k,v){storage.set(k,BigInt(v).toString());}
+function _owner(){assert(_normAddr(msg.sender)===storage.get('owner'),'owner only');}
+function _balance(){return BigInt(E(PLAY_TOKEN).balanceOf(storage.get('self')));}
+function _pull(from,amount){
+ const before=_balance();
+ assert(E(PLAY_TOKEN).transferFrom(_normAddr(from),storage.get('self'),amount.toString())===true,'PLAY transferFrom failed; approve this contract first');
+ assert(_balance()-before===amount,'non-exact PLAY transfer unsupported');
 }
-function _playBalance() { return BigInt(E(PLAY_TOKEN).balanceOf(storage.get('self'))); }
-function _recordVolume(player, amount) {
-  const total = _big('volume:' + player) + amount;
-  _setBig('volume:' + player, total);
-  _setBig('totalVolume', _big('totalVolume') + amount);
-  emit('WagerVolumeRecorded', { player, token: PLAY_TOKEN_ASE1, amount: amount.toString(), totalVolume: total.toString() });
+function _pay(to,amount){if(amount>0n)assert(E(PLAY_TOKEN).transfer(_normAddr(to),amount.toString())===true,'PLAY payout failed');}
+function _round(id){const raw=storage.get('round:'+String(id));assert(raw,'unknown play');return JSON.parse(raw);}
+function _save(r){storage.set('round:'+r.id,JSON.stringify(r));}
+function _roll(r){
+ const input='ase-play-v4|'+String(chain.blockTimestamp)+'|'+String(chain.blockNumber)+'|'+r.player+'|'+r.playerSeed+'|'+r.id;
+ return BigInt('0x'+_sha256hex(input))%10000n;
 }
-function _resultHash(player, seed, id) {
-  // Explicitly mirrors the current native ASE testnet block-derived model.
-  return _sha256hex(String(chain.blockTimestamp) + '|' + String(chain.blockNumber) + '|' + player + '|' + seed + '|' + id);
+function _accounting(){
+ const actual=_balance(),reserved=_big('reserved');
+ return {initialized:storage.get('initialized')==='1',paused:storage.get('paused')==='1',
+  actualBalance:actual.toString(),contractBalance:actual.toString(),
+  trackedBalanceBaseUnits:actual.toString(),trackedBank:actual.toString(),
+  reservedPayoutBaseUnits:reserved.toString(),reserved:reserved.toString(),
+  ledgerInvariantOk:actual>=reserved,accountingInvariantOk:actual>=reserved,
+  pendingCount:_big('pendingCount').toString(),totalRounds:_big('rounds').toString(),
+  tokenAddress:PLAY_TOKEN_ASE1,feeBps:'0',houseEdgeBps:'0',
+  randomness:'block-timestamp-number-sha256-testnet-only',settleDelayBlocks:SETTLE_DELAY_BLOCKS.toString()};
+}
+function _settle(r){
+ assert(r.status==='pending','play is not pending');
+ assert(BigInt(chain.blockNumber)>=BigInt(r.settleAfterBlock),'settlement is not mature yet');
+ const actual=_balance(),reserved=_big('reserved'),reserve=BigInt(r.maxPayout);
+ assert(reserved>=reserve,'reserved liability underflow');
+ assert(actual>=reserved,'PLAY balance below pending player reserves');
+ const roll=_roll(r),won=roll<BigInt(r.winChanceBps),payout=won?reserve:0n;
+ assert(actual-payout>=reserved-reserve,'payout would breach other pending reserves');
+ _setBig('reserved',reserved-reserve);_setBig('pendingCount',_big('pendingCount')-1n);
+ storage.delete('open:'+r.player);
+ r.status=won?'won':'lost';r.won=won;r.roll=roll.toString();r.payout=payout.toString();
+ r.settledAt=String(chain.blockTimestamp);r.settlementBlock=String(chain.blockNumber);
+ r.settledBy=_normAddr(msg.sender);_save(r);_pay(r.player,payout);
+ emit('PlaySettled',{id:r.id,player:r.player,status:r.status,won,roll:r.roll,
+  winChanceBps:r.winChanceBps,stake:r.stake,multiplierHundredths:r.multiplierHundredths,
+  payout:payout.toString(),settlementBlock:r.settlementBlock});
+ return {id:r.id,status:r.status,won,roll:r.roll,payout:payout.toString()};
 }
 
 ({
-  init() {
-    assert(!storage.get('initialized'), 'already initialized');
-    const owner = _normAddr(msg.sender);
-    const self = _normAddr(msg.contractAddress);
-    assert(owner !== ZERO_ADDRESS && self !== ZERO_ADDRESS, 'invalid owner or contract address');
-    storage.set('initialized', '1');
-    storage.set('owner', owner);
-    storage.set('self', self);
-    storage.set('paused', '0');
-    storage.set('rounds', '0');
-    storage.set('totalVolume', '0');
-    storage.set('totalWins', '0');
-    storage.set('totalLosses', '0');
-    emit('PlayFlipV4Initialized', {
-      owner, playToken: PLAY_TOKEN_ASE1, feeBps: '0', houseEdgeBps: '0',
-      outcomeMode: 'block-derived-testnet-only', settlement: 'same-transaction',
-    });
-    return 'initialized';
-  },
-
-  fundBankroll(amount) {
-    _owner();
-    const value = BigInt(amount);
-    assert(value > 0n, 'fund amount must be positive');
-    _pullPlay(msg.sender, value);
-    emit('BankrollFunded', { from: _normAddr(msg.sender), amount: value.toString(), balance: _playBalance().toString() });
-    return _playBalance().toString();
-  },
-
-  setPaused(paused) {
-    _owner();
-    assert(paused === true || paused === false, 'paused must be boolean');
-    storage.set('paused', paused ? '1' : '0');
-    emit('PauseChanged', { paused });
-    return paused;
-  },
-
-  // Single player transaction: pull stake -> calculate outcome -> pay win -> return final result.
-  betPlay(playId, playerSeed, multiplierHundredths, amount) {
-    assert(storage.get('initialized') === '1', 'not initialized');
-    assert(storage.get('paused') !== '1', 'new PLAY wagers are paused');
-    assert(BigInt(msg.value || 0n) === 0n, 'do not attach native ASE to a PLAY wager');
-    const player = _normAddr(msg.sender);
-    assert(BigInt(E(PLAY_TOKEN).balanceOf(player)) >= MIN_HOLDING, 'wallet must hold at least 5,000 PLAY');
-    const id = String(playId || '');
-    const seed = lc(playerSeed);
-    assert(/^[0-9a-f]{32,64}$/.test(id), 'playId must be 32..64 lowercase hex');
-    assert(/^[0-9a-f]{16,128}$/.test(seed), 'playerSeed must be 16..128 lowercase hex');
-    assert(!storage.get('used:' + id), 'playId already used');
-
-    const mult = BigInt(multiplierHundredths);
-    const stake = BigInt(amount);
-    assert(MULTIPLIERS.includes(mult), 'unsupported multiplier');
-    assert(stake >= MIN_STAKE && stake <= MAX_STAKE, 'PLAY stake must be between 500 and 10,000 PLAY');
-    assert(stake % 100n === 0n, 'stake must be divisible by 100 base units');
-    const payoutCap = (stake * mult) / 100n;
-    assert(payoutCap > 0n && payoutCap <= MAX_GROSS_PAYOUT, 'maximum payout exceeds 50,000 PLAY');
-
-    // Pull and validate the exact ARC-20 amount.
-    _pullPlay(player, stake);
-    const balanceAfterStake = _playBalance();
-    assert(balanceAfterStake >= payoutCap, 'PLAY bankroll cannot cover this maximum payout');
-
-    const digest = _resultHash(player, seed, id);
-    const roll = BigInt('0x' + digest) % mult;
-    const won = roll < 100n;
-    const payout = won ? payoutCap : 0n;
-
-    // Transfer is in the same atomic transaction as the wager.
-    if (payout > 0n) {
-      assert(balanceAfterStake >= payout, 'insufficient PLAY liquidity for payout');
-      assert(E(PLAY_TOKEN).transfer(player, payout.toString()) === true, 'PLAY payout failed');
-    }
-
-    storage.set('used:' + id, '1');
-    const roundNumber = _big('rounds') + 1n;
-    _setBig('rounds', roundNumber);
-    if (won) _setBig('totalWins', _big('totalWins') + 1n);
-    else _setBig('totalLosses', _big('totalLosses') + 1n);
-    _recordVolume(player, stake);
-    const round = {
-      id, number: roundNumber.toString(), player, stake: stake.toString(),
-      multiplierHundredths: mult.toString(), won, outcome: won ? 'win' : 'loss',
-      roll: roll.toString(), digest, payout: payout.toString(),
-      blockNumber: String(chain.blockNumber), blockTimestamp: String(chain.blockTimestamp),
-      status: 'settled',
-    };
-    storage.set('round:' + id, JSON.stringify(round));
-
-    const finalBalance = _playBalance();
-    emit('PlayFlipV4Settled', {
-      id, number: roundNumber.toString(), player, token: PLAY_TOKEN_ASE1,
-      stake: stake.toString(), multiplierHundredths: mult.toString(),
-      won, roll: roll.toString(), digest, payout: payout.toString(),
-      blockNumber: String(chain.blockNumber), blockTimestamp: String(chain.blockTimestamp),
-      contractBalance: finalBalance.toString(),
-    });
-    return {
-      id, number: roundNumber.toString(), status: 'settled', won,
-      outcome: won ? 'win' : 'loss', roll: roll.toString(),
-      stake: stake.toString(), multiplierHundredths: mult.toString(),
-      payout: payout.toString(), digest,
-    };
-  },
-
-  // Emergency-only recovery: pauses first, then transfers the complete contract balance.
-  emergencyRecover(to) {
-    _owner();
-    const destination = _normAddr(to || msg.sender);
-    assert(destination !== ZERO_ADDRESS && destination !== storage.get('self'), 'invalid recovery destination');
-    storage.set('paused', '1');
-    const amount = _playBalance();
-    if (amount > 0n) assert(E(PLAY_TOKEN).transfer(destination, amount.toString()) === true, 'PLAY recovery failed');
-    emit('EmergencyRecovered', { to: destination, amount: amount.toString(), paused: true });
-    return { paused: true, recovered: amount.toString() };
-  },
-
-  getPlayToken() { return PLAY_TOKEN_ASE1; },
-  getOwner() { return storage.get('owner') || ''; },
-  getPaused() { return storage.get('paused') === '1'; },
-  getBlock() { return { blockNumber: String(chain.blockNumber), blockTimestamp: String(chain.blockTimestamp) }; },
-  getAccounting() {
-    return {
-      initialized: storage.get('initialized') === '1',
-      paused: storage.get('paused') === '1',
-      tokenAddress: PLAY_TOKEN_ASE1,
-      contractBalance: _playBalance().toString(),
-      totalRounds: _big('rounds').toString(),
-      totalVolume: _big('totalVolume').toString(),
-      totalWins: _big('totalWins').toString(),
-      totalLosses: _big('totalLosses').toString(),
-      ledgerInvariantOk: true,
-      settlementMode: 'same-transaction',
-      randomnessMode: 'block-derived-testnet-only',
-    };
-  },
-  getPlayerVolume(player) { return _big('volume:' + _normAddr(player)).toString(); },
-  getPlay(id) { const raw = storage.get('round:' + String(id || '')); return raw ? JSON.parse(raw) : null; },
-  getRoundCount() { return _big('rounds').toString(); },
+ init(){
+  assert(!storage.get('initialized'),'already initialized');
+  const owner=_normAddr(msg.sender),self=_normAddr(msg.contractAddress);
+  assert(owner!==ZERO_ADDRESS&&self!==ZERO_ADDRESS,'invalid owner or contract address');
+  storage.set('initialized','1');storage.set('owner',owner);storage.set('self',self);
+  storage.set('paused','0');storage.set('reserved','0');storage.set('pendingCount','0');storage.set('rounds','0');
+  emit('PlayFlipV4Initialized',{owner,token:PLAY_TOKEN_ASE1,resolver:null,house:null,seedProvider:null,
+   feeBps:'0',houseEdgeBps:'0',randomness:'block-timestamp-number-sha256-testnet-only'});
+  return 'initialized';
+ },
+ playPlay(playId,playerSeed,amount,multiplierHundredths){
+  assert(storage.get('initialized')==='1','not initialized');
+  assert(storage.get('paused')!=='1','new PLAY wagers are paused');
+  assert(BigInt(msg.value||0n)===0n,'PLAY wager does not accept native ASE');
+  const player=_normAddr(msg.sender);
+  assert(BigInt(E(PLAY_TOKEN).balanceOf(player))>=MIN_HOLDING,'wallet must hold at least 5,000 PLAY');
+  const id=String(playId||''),seed=lc(playerSeed);
+  assert(/^[0-9a-f]{32,64}$/.test(id),'playId must be 32..64 lowercase hex');
+  assert(/^[0-9a-f]{16,128}$/.test(seed),'playerSeed must be 16..128 lowercase hex');
+  assert(!storage.get('round:'+id),'playId already used');
+  assert(!storage.get('open:'+player),'settle your existing PLAY round first');
+  const stake=BigInt(amount),mult=BigInt(multiplierHundredths);
+  assert(stake>=MIN_STAKE&&stake<=MAX_STAKE&&stake%UNIT===0n&&ALLOWED_STAKES.includes((stake/UNIT).toString()),
+   'stake must be 500, 1,000, 2,000, 5,000 or 10,000 PLAY');
+  assert(MULTIPLIERS.includes(mult),'unsupported multiplier');
+  const maxPayout=stake*mult/100n;
+  assert(maxPayout>0n&&maxPayout<=MAX_GROSS_PAYOUT,'maximum payout exceeds 50,000 PLAY');
+  const reserved=_big('reserved'),before=_balance();
+  assert(before>=reserved,'PLAY balance below existing reserves');
+  assert(before+stake>=reserved+maxPayout,'PLAY bankroll cannot cover maximum payout');
+  _pull(player,stake);
+  const after=_balance();assert(after>=reserved+maxPayout,'bankroll cannot cover this round');
+  const created=BigInt(chain.blockNumber),settleAt=created+SETTLE_DELAY_BLOCKS;
+  const r={id,player,playerSeed:seed,stake:stake.toString(),multiplierHundredths:mult.toString(),
+   winChanceBps:(1000000n/mult).toString(),maxPayout:maxPayout.toString(),
+   createdBlock:created.toString(),settleAfterBlock:settleAt.toString(),refundAfterBlock:'0',
+   status:'pending',payout:'0',won:null};
+  _setBig('reserved',reserved+maxPayout);_setBig('pendingCount',_big('pendingCount')+1n);
+  _setBig('rounds',_big('rounds')+1n);storage.set('open:'+player,id);_save(r);
+  emit('PlayOpened',{id,player,token:PLAY_TOKEN_ASE1,stake:r.stake,
+   multiplierHundredths:r.multiplierHundredths,winChanceBps:r.winChanceBps,
+   maxPayout:r.maxPayout,createdBlock:r.createdBlock,settleAfterBlock:r.settleAfterBlock});
+  return {id,status:'pending',settleAfterBlock:r.settleAfterBlock,refundAfterBlock:'0'};
+ },
+ // Permissionless: player or any caller may settle; no privileged wallet exists.
+ settlePlay(playId){return _settle(_round(playId));},
+ getPlay(playId){const raw=storage.get('round:'+String(playId));return raw?JSON.parse(raw):null;},
+ getAccounting(){return _accounting();},
+ getConfig(){return {tokenAddress:PLAY_TOKEN_ASE1,minHolding:MIN_HOLDING.toString(),
+  minStake:MIN_STAKE.toString(),maxStake:MAX_STAKE.toString(),maxGrossPayout:MAX_GROSS_PAYOUT.toString(),
+  allowedMultipliers:MULTIPLIERS.map(String),settleDelayBlocks:SETTLE_DELAY_BLOCKS.toString(),
+  feeBps:'0',houseEdgeBps:'0',randomness:'block-timestamp-number-sha256-testnet-only'};},
+ getOwner(){return storage.get('owner')||null;},
+ getPaused(){return storage.get('paused')==='1';},
+ setPaused(paused){_owner();assert(paused===true||paused===false,'paused must be boolean');
+  storage.set('paused',paused?'1':'0');emit('PauseChanged',{paused});return paused;},
+ fundBankroll(amount){_owner();const value=BigInt(amount);assert(value>0n,'fund amount must be positive');
+  _pull(msg.sender,value);emit('BankrollFunded',{from:_normAddr(msg.sender),amount:value.toString(),balance:_balance().toString()});
+  return _balance().toString();},
+ syncBankroll(){const actual=_balance(),reserved=_big('reserved');assert(actual>=reserved,'PLAY balance below reserves');
+  emit('BankrollSynced',{actualBalance:actual.toString(),reserved:reserved.toString()});return actual.toString();},
+ emergencyRecover(to,amount){_owner();assert(storage.get('paused')==='1','pause wagering before recovery');
+  const value=BigInt(amount),actual=_balance(),reserved=_big('reserved');
+  assert(value>0n&&actual>=reserved&&value<=actual-reserved,'cannot recover reserved PLAY');
+  _pay(to,value);emit('SurplusRecovered',{to:_normAddr(to),amount:value.toString()});return _balance().toString();},
+ getOpenPlay(player){return storage.get('open:'+_normAddr(player))||null;}
 });
