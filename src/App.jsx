@@ -2891,7 +2891,7 @@ function AsePlayNewYearCelebration() {
       </div>
       <section className="aseplay-new-year-card" role="status" aria-live="polite">
         <span className="aseplay-new-year-kicker">2027 · A NEW YEAR BEGINS</span>
-        <h1>HAPPY NEW YEAR</h1>
+        <h1>HAPPY NEW YEAR,</h1>
         <p>From the ASE-PLAY TEAM</p>
         <div className="aseplay-new-year-brandline">THE HOME OF GAMING ON ASENTUM</div>
         <button type="button" className="aseplay-new-year-close" onClick={() => setVisible(false)}>
