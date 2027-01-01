@@ -9,48 +9,24 @@ const MAX_GROSS_PAYOUT = 50000n * UNIT;
 const MAX_APPROVAL = MAX_STAKE;
 const ALLOWED_MULTIPLIERS = new Set(['150', '200', '250', '300', '450', '500']);
 
-function parsePlayAmount(value) {
+function parseAmount(value) {
   const raw = String(value ?? '').trim();
-  if (!/^\d+(?:\.\d{1,18})?$/.test(raw)) throw new Error('Enter a PLAY amount with up to 18 decimal places.');
+  if (!/^\\d+(?:\\.\\d{1,16})?$/.test(raw)) throw new Error('Enter a valid PLAY amount (up to 16 decimal places).');
   const [whole, fraction = ''] = raw.split('.');
-  const amount = BigInt(whole) * UNIT + BigInt((fraction + '0'.repeat(18)).slice(0, 18));
-  if (amount % 100n !== 0n) throw new Error('PLAY amount must be divisible by 100 base units (up to 16 decimal places).');
-  return amount;
+  return BigInt(whole) * UNIT + BigInt((fraction + '0'.repeat(18)).slice(0, 18));
 }
-
 function parseResult(value) {
   if (value === null || value === undefined || value === '') return null;
-  if (typeof value === 'string') {
-    try { return JSON.parse(value); } catch { return value; }
-  }
+  if (typeof value === 'string') { try { return JSON.parse(value); } catch { return value; } }
   return value;
 }
+function asBigInt(value) { try { return BigInt(String(value ?? '0')); } catch { return 0n; } }
 
-function randomHex(bytes = 32) {
-  if (!window.crypto?.getRandomValues) throw new Error('Secure browser randomness is unavailable.');
-  const buffer = new Uint8Array(bytes);
-  window.crypto.getRandomValues(buffer);
-  return Array.from(buffer, (value) => value.toString(16).padStart(2, '0')).join('');
-}
-
-/**
- * Headless $PLAY wager controller. The ASE Flip screen owns all visuals and
- * passes its existing stake/multiplier inputs into this hook.
- */
 export function usePlayFlipV3({
-  client,
-  gameContract,
-  tokenContract,
-  contractAddress = '',
-  relayerReady = false,
-  walletConnected = false,
-  walletAddress = '',
-  stakeInput = '1',
-  multiplier = 2,
-  enabled = false,
-  openConnect = () => {},
-  waitForReceipt,
-  refreshNativeBalance = () => {},
+  gameContract, tokenContract, contractAddress = '',
+  walletConnected = false, walletAddress = '', stakeInput = '500',
+  multiplier = 2, enabled = false, openConnect = () => {},
+  waitForReceipt, refreshNativeBalance = () => {},
 }) {
   const gameAddress = String(contractAddress || '').trim();
   const gameAddressHex = useMemo(() => {
@@ -59,87 +35,59 @@ export function usePlayFlipV3({
     catch { return ''; }
   }, [gameAddress]);
   const walletHex = String(walletAddress || '').toLowerCase();
-  const configured = Boolean(gameAddress && gameContract?.view && gameContract?.call);
+  const configured = Boolean(gameAddress && gameAddressHex && gameContract?.view && gameContract?.call);
   const storageKey = `aseplay:playflip-v3:pending:${walletHex || 'unconnected'}`;
 
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('PLAY wagering is locked until the game contract and house reveal service are configured.');
+  const [message, setMessage] = useState('Connect your wallet to play.');
   const [messageTone, setMessageTone] = useState('info');
   const [tokenBalance, setTokenBalance] = useState('0');
   const [allowance, setAllowance] = useState('0');
-  const [config, setConfig] = useState(null);
   const [accounting, setAccounting] = useState(null);
-  const [queue, setQueue] = useState(null);
-  const [period, setPeriod] = useState('0');
-  const [leaderboard, setLeaderboard] = useState([]);
-  const [myVolume, setMyVolume] = useState('0');
-  const [owner, setOwner] = useState('');
+  const [contractTokenBalance, setContractTokenBalance] = useState('0');
+  const [block, setBlock] = useState(null);
   const [pending, setPending] = useState(() => {
-    try { return JSON.parse(window.localStorage.getItem(storageKey) || 'null'); }
-    catch { return null; }
+    try { return JSON.parse(window.localStorage.getItem(storageKey) || 'null'); } catch { return null; }
   });
-  const [pendingStorageKey, setPendingStorageKey] = useState(storageKey);
+  const [pendingPlay, setPendingPlay] = useState(null);
   const [lastRound, setLastRound] = useState(null);
 
   useEffect(() => {
     try { setPending(JSON.parse(window.localStorage.getItem(storageKey) || 'null')); }
     catch { setPending(null); }
-    setPendingStorageKey(storageKey);
   }, [storageKey]);
-
   useEffect(() => {
-    // Don't write the previous wallet's pending round into a newly selected
-    // wallet's storage slot while the key-change read is still being applied.
-    if (pendingStorageKey !== storageKey) return;
     try {
       if (pending) window.localStorage.setItem(storageKey, JSON.stringify(pending));
       else window.localStorage.removeItem(storageKey);
-    } catch { /* local storage is only a recovery convenience */ }
-  }, [pending, pendingStorageKey, storageKey]);
+    } catch { /* local storage is recovery-only */ }
+  }, [pending, storageKey]);
 
   const refresh = useCallback(async () => {
     if (walletConnected && walletHex) {
-      const tokenReads = await Promise.allSettled([
+      const reads = await Promise.allSettled([
         tokenContract.view('balanceOf', [walletHex]),
         configured ? tokenContract.view('allowance', [walletHex, gameAddressHex]) : Promise.resolve('0'),
       ]);
-      if (tokenReads[0].status === 'fulfilled') setTokenBalance(String(tokenReads[0].value || '0'));
-      if (tokenReads[1].status === 'fulfilled') setAllowance(String(tokenReads[1].value || '0'));
+      if (reads[0].status === 'fulfilled') setTokenBalance(String(reads[0].value || '0'));
+      if (reads[1].status === 'fulfilled') setAllowance(String(reads[1].value || '0'));
     }
     if (!configured) return;
-
     const reads = await Promise.allSettled([
-      gameContract.view('getConfig', []),
       gameContract.view('getAccounting', []),
-      gameContract.view('getCommitQueue', []),
-      gameContract.view('getCurrentPeriod', []),
-      gameContract.view('getOwner', []),
+      gameContract.view('getBlock', []),
+      tokenContract.view('balanceOf', [gameAddressHex]),
     ]);
-    if (reads[0].status === 'fulfilled') setConfig(parseResult(reads[0].value));
-    if (reads[1].status === 'fulfilled') setAccounting(parseResult(reads[1].value));
-    if (reads[2].status === 'fulfilled') setQueue(parseResult(reads[2].value));
-    if (reads[3].status === 'fulfilled') setPeriod(String(reads[3].value || '0'));
-    if (reads[4].status === 'fulfilled') setOwner(String(reads[4].value || ''));
-
-    const currentPeriod = reads[3].status === 'fulfilled' ? String(reads[3].value || '0') : period;
-    const boardCalls = [gameContract.view('leaderboard', [currentPeriod, '0', '10'])];
-    if (walletConnected && walletHex) boardCalls.push(gameContract.view('getPeriodVolume', [currentPeriod, walletHex]));
-    const boardReads = await Promise.allSettled(boardCalls);
-    if (boardReads[0].status === 'fulfilled') {
-      const board = parseResult(boardReads[0].value);
-      setLeaderboard(Array.isArray(board?.rows) ? board.rows : []);
-    }
-    if (boardReads[1]?.status === 'fulfilled') setMyVolume(String(boardReads[1].value || '0'));
-  }, [walletConnected, walletHex, tokenContract, configured, gameAddressHex, gameContract, period]);
+    if (reads[0].status === 'fulfilled') setAccounting(parseResult(reads[0].value));
+    if (reads[1].status === 'fulfilled') setBlock(parseResult(reads[1].value));
+    if (reads[2].status === 'fulfilled') setContractTokenBalance(String(reads[2].value || '0'));
+  }, [walletConnected, walletHex, tokenContract, configured, gameAddressHex, gameContract]);
 
   useEffect(() => {
     if (!enabled) return undefined;
-    refresh().catch((error) => {
-      setMessage(String(error?.message || error));
-      setMessageTone('error');
-    });
-    const interval = window.setInterval(() => refresh().catch(() => {}), 12000);
-    return () => window.clearInterval(interval);
+    refresh().catch((error) => { setMessage(String(error?.message || error)); setMessageTone('warning'); });
+    const timer = window.setInterval(() => refresh().catch(() => {}), 7000);
+    return () => window.clearInterval(timer);
   }, [enabled, refresh]);
 
   useEffect(() => {
@@ -147,208 +95,157 @@ export function usePlayFlipV3({
     let stopped = false;
     const check = async () => {
       try {
-        const raw = await gameContract.view('getPlay', [pending.id]);
-        const round = parseResult(raw);
-        if (!round || stopped) return;
-        if (round.status && round.status !== 'pending') {
-          setLastRound(round);
+        const [raw, blockRaw] = await Promise.all([
+          gameContract.view('getPlay', [pending.id]),
+          gameContract.view('getBlock', []),
+        ]);
+        if (stopped) return;
+        const play = parseResult(raw);
+        const current = parseResult(blockRaw);
+        setPendingPlay(play);
+        setBlock(current);
+        if (play && play.status === 'settled') {
+          setLastRound({ ...play, id: play.playId || pending.id, stake: play.stakeBaseUnits, payout: play.payoutBaseUnits });
           setPending(null);
-          setMessage(`Round ${String(round.status).toUpperCase()} · payout ${round.payout || '0'} base units · period ${round.period || '—'}`);
-          setMessageTone(round.status === 'won' || round.status === 'forced' ? 'success' : 'info');
+          setMessage(play.won ? 'PLAY WON · PAYOUT CONFIRMED' : 'ROUND COMPLETE · TRY AGAIN');
+          setMessageTone(play.won ? 'success' : 'info');
           refresh().catch(() => {});
+        } else if (play && play.status === 'refunded') {
+          setLastRound({ ...play, id: play.playId || pending.id, stake: play.stakeBaseUnits, payout: play.payoutBaseUnits });
+          setPending(null);
+          setMessage('PLAY STAKE REFUNDED');
+          setMessageTone('info');
+          refresh().catch(() => {});
+        } else if (play?.status === 'pending') {
+          const currentBlock = asBigInt(current?.blockNumber);
+          const settleAt = asBigInt(play.settleAfterBlock);
+          setMessage(currentBlock >= settleAt ? 'ROUND READY · SETTLE YOUR RESULT' : 'WAGER CONFIRMED · WAITING FOR BLOCK MATURITY');
+          setMessageTone('info');
         }
-      } catch { /* keep the pending round recoverable while RPC reads catch up */ }
+      } catch { /* keep the round recoverable while RPC catches up */ }
     };
     check();
-    const interval = window.setInterval(check, 3500);
-    return () => { stopped = true; window.clearInterval(interval); };
+    const timer = window.setInterval(check, 2500);
+    return () => { stopped = true; window.clearInterval(timer); };
   }, [enabled, pending?.id, configured, gameContract, refresh]);
 
-  const selectedAmount = useMemo(() => {
-    try { return parsePlayAmount(stakeInput); } catch { return 0n; }
-  }, [stakeInput]);
+  const selectedAmount = useMemo(() => { try { return parseAmount(stakeInput); } catch { return 0n; } }, [stakeInput]);
   const multiplierHundredths = BigInt(Math.round(Number(multiplier) * 100));
   const maxPayout = selectedAmount * multiplierHundredths / 100n;
-  const approvalReady = configured && selectedAmount > 0n && BigInt(allowance || '0') >= selectedAmount;
-  const queueReady = Boolean(queue
-    && BigInt(queue.queued || '0') > 0n
-    && BigInt(queue.currentBlock || '0') >= BigInt(queue.nextMatureAtBlock || '0'));
-  const isOwner = Boolean(walletHex && owner && owner.toLowerCase() === walletHex);
-  const walletPlayBalance = BigInt(tokenBalance || '0');
+  const approvalReady = configured && selectedAmount > 0n && asBigInt(allowance) >= selectedAmount;
+  const walletPlayBalance = asBigInt(tokenBalance);
+  const tracked = asBigInt(accounting?.trackedBalanceBaseUnits);
+  const reserved = asBigInt(accounting?.reservedPayoutBaseUnits);
+  const actual = asBigInt(contractTokenBalance);
+  const ledgerReady = Boolean(accounting?.ledgerInvariantOk === true && tracked >= reserved && actual >= tracked);
   const eligibleByHolding = walletPlayBalance >= MIN_HOLDING;
   const multiplierAllowed = ALLOWED_MULTIPLIERS.has(multiplierHundredths.toString());
-  const canBet = configured && relayerReady && walletConnected && enabled && !busy && !pending
-    && !accounting?.paused && queueReady
+  const currentBlock = asBigInt(block?.blockNumber);
+  const settleAfterBlock = asBigInt(pendingPlay?.settleAfterBlock || pending?.settleAfterBlock);
+  const refundAfterBlock = asBigInt(pendingPlay?.refundAfterBlock || pending?.refundAfterBlock);
+  const readyToSettle = Boolean(pending && pendingPlay?.status === 'pending' && currentBlock >= settleAfterBlock && settleAfterBlock > 0n);
+  const refundReady = Boolean(pending && pendingPlay?.status === 'pending' && currentBlock >= refundAfterBlock && refundAfterBlock > 0n);
+  const canBet = configured && walletConnected && enabled && !busy && !pending
+    && accounting && !accounting.paused && ledgerReady
     && selectedAmount >= MIN_STAKE && selectedAmount <= MAX_STAKE
-    && multiplierAllowed
-    && maxPayout > 0n && maxPayout <= MAX_GROSS_PAYOUT
-    && eligibleByHolding && walletPlayBalance >= selectedAmount
-    && approvalReady
-    && accounting?.accountingInvariantOk === true;
+    && multiplierAllowed && maxPayout > 0n && maxPayout <= MAX_GROSS_PAYOUT
+    && eligibleByHolding && walletPlayBalance >= selectedAmount && approvalReady;
 
   async function approveGame() {
     if (!walletConnected) { openConnect(); return false; }
-    if (!configured) {
-      setMessage('The $PLAY ASE Flip contract is not deployed/configured in this preview yet.');
-      setMessageTone('warning');
-      return false;
-    }
-    setBusy(true);
-    setMessage('Confirm the one-time PLAY allowance in your wallet…');
-    setMessageTone('info');
+    if (!configured) { setMessage('PLAY game contract is not configured on this preview.'); setMessageTone('warning'); return false; }
+    setBusy(true); setMessage('Approve the PLAY allowance in your wallet…'); setMessageTone('info');
     try {
       const txHash = await tokenContract.call('approve', [gameAddressHex, MAX_APPROVAL.toString()], '0');
-      if (!txHash) throw new Error('The wallet did not return an approval transaction hash.');
+      if (!txHash) throw new Error('Wallet did not return an approval transaction hash.');
       const receipt = await waitForReceipt(txHash, 90000);
-      if (!receipt?.success) throw new Error(`PLAY approval did not confirm: ${receipt?.error || txHash}`);
+      if (!receipt?.success) throw new Error('PLAY approval was not confirmed.');
       await refresh();
-      setMessage('PLAY approval confirmed. The same ASE Flip controls are ready to use.');
-      setMessageTone('success');
+      setMessage('PLAY approved. Your AseFlip controls are ready.'); setMessageTone('success');
       return true;
-    } catch (error) {
-      setMessage(String(error?.message || error));
-      setMessageTone('error');
-      return false;
-    } finally {
-      setBusy(false);
-    }
+    } catch (error) { setMessage(String(error?.message || error)); setMessageTone('warning'); return false; }
+    finally { setBusy(false); }
   }
 
   async function play() {
     if (!walletConnected) { openConnect(); return false; }
-    if (!configured) {
-      setMessage('The $PLAY ASE Flip contract is not deployed/configured in this preview yet. No wager was sent.');
-      setMessageTone('warning');
-      return false;
-    }
-    if (!relayerReady) {
-      setMessage('The PLAY house reveal relayer is not configured yet. Wagers are disabled to protect pending rounds.');
-      setMessageTone('warning');
-      return false;
-    }
-    if (pending) {
-      setMessage('Your previous PLAY round is still pending. Wait for it to settle before starting another.');
-      setMessageTone('warning');
-      return false;
-    }
-    let amount;
-    try { amount = parsePlayAmount(stakeInput); }
-    catch (error) { setMessage(String(error?.message || error)); setMessageTone('warning'); return false; }
-    if (amount < MIN_STAKE || amount > MAX_STAKE) {
-      setMessage('PLAY stakes must be between 500 and 10,000 PLAY.');
-      setMessageTone('warning');
-      return false;
-    }
-    if (BigInt(tokenBalance || '0') < MIN_HOLDING) {
-      setMessage('You must hold at least 5,000 PLAY in your wallet to wager with PLAY.');
-      setMessageTone('warning');
-      return false;
-    }
-    if (amount > BigInt(tokenBalance || '0')) {
-      setMessage('Your PLAY balance is too low for this wager.');
-      setMessageTone('warning');
-      return false;
-    }
-    if (!ALLOWED_MULTIPLIERS.has(multiplierHundredths.toString())) {
-      setMessage('Choose one of the available multipliers: 1.5x, 2x, 2.5x, 3x, 4.5x or 5x.');
-      setMessageTone('warning');
-      return false;
-    }
-    if (maxPayout > MAX_GROSS_PAYOUT) {
-      setMessage('The maximum PLAY payout is 50,000 PLAY.');
-      setMessageTone('warning');
-      return false;
-    }
-    if (!approvalReady) {
-      setMessage('Approve a PLAY allowance for ASE Flip. Wagers use one wallet transaction until the allowance is spent.');
-      setMessageTone('warning');
-      return false;
-    }
-    if (accounting?.paused) {
-      setMessage('PLAY wagering is paused by the game contract.');
-      setMessageTone('warning');
-      return false;
-    }
-    if (!queue || BigInt(queue.queued || '0') < 1n) {
-      setMessage('The house seed queue is empty. No wager was sent.');
-      setMessageTone('warning');
-      return false;
-    }
-    if (BigInt(queue.currentBlock || '0') < BigInt(queue.nextMatureAtBlock || '0')) {
-      setMessage(`The next committed seed matures at block ${queue.nextMatureAtBlock}. No wager was sent.`);
-      setMessageTone('warning');
-      return false;
-    }
-    if (accounting?.accountingInvariantOk !== true) {
-      setMessage('The PLAY bankroll cannot currently cover reserved payouts. No wager was sent.');
-      setMessageTone('warning');
-      return false;
-    }
-    setBusy(true);
-    setMessage('Confirm your PLAY wager in the wallet…');
-    setMessageTone('info');
+    if (!configured || !accounting) { setMessage('Loading the PLAY game contract…'); setMessageTone('warning'); return false; }
+    if (pending) { setMessage('Finish your previous PLAY round first.'); setMessageTone('warning'); return false; }
+    const amount = selectedAmount;
+    if (amount < MIN_STAKE || amount > MAX_STAKE) { setMessage('PLAY stake must be between 500 and 10,000.'); setMessageTone('warning'); return false; }
+    if (walletPlayBalance < MIN_HOLDING) { setMessage('Your wallet must hold at least 5,000 PLAY.'); setMessageTone('warning'); return false; }
+    if (walletPlayBalance < amount) { setMessage('Your PLAY balance is lower than this wager.'); setMessageTone('warning'); return false; }
+    if (!multiplierAllowed || maxPayout > MAX_GROSS_PAYOUT) { setMessage('Choose a supported multiplier and keep the gross payout at or below 50,000 PLAY.'); setMessageTone('warning'); return false; }
+    if (!approvalReady) { setMessage('Approve the PLAY allowance first. This is a one-time wallet approval.'); setMessageTone('warning'); return false; }
+    if (accounting.paused || !ledgerReady) { setMessage('PLAY wagering is temporarily unavailable.'); setMessageTone('warning'); return false; }
+    setBusy(true); setMessage('Confirm your PLAY wager in your wallet…'); setMessageTone('info');
     try {
-      const playId = randomHex(16);
-      const playerSeed = randomHex(32);
-      const multHundredths = String(Math.round(Number(multiplier) * 100));
-      const txHash = await gameContract.call('betToken', [playId, playerSeed, multHundredths, amount.toString()], '0');
-      if (!txHash) throw new Error('The wallet did not return a wager transaction hash.');
+      const id = Array.from(window.crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+      const seed = Array.from(window.crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
+      const txHash = await gameContract.call('playPlay', [id, seed, amount.toString(), multiplierHundredths.toString()], '0');
+      if (!txHash) throw new Error('Wallet did not return a wager transaction hash.');
       const receipt = await waitForReceipt(txHash, 90000);
-      if (!receipt?.success) throw new Error(`PLAY wager did not confirm: ${receipt?.error || txHash}`);
-      setPending({ id: playId, txHash, stake: amount.toString(), multiplier: multHundredths, submittedAt: Date.now() });
+      if (!receipt?.success) throw new Error('PLAY wager transaction was not confirmed.');
+      setPending({ id, txHash, stake: amount.toString(), multiplier: multiplierHundredths.toString(), submittedAt: Date.now() });
+      setPendingPlay({ status: 'pending' });
       setLastRound(null);
-      setMessage('Wager confirmed. Waiting for a house relayer to submit the reveal; you do not need to sign a second settlement transaction.');
-      setMessageTone('success');
+      setMessage('Wager confirmed. Waiting for the same three-block result window as ASE Flip.'); setMessageTone('success');
       await refresh();
       return true;
-    } catch (error) {
-      setMessage(String(error?.message || error));
-      setMessageTone('error');
-      return false;
-    } finally {
-      setBusy(false);
-      refreshNativeBalance();
-    }
+    } catch (error) { setMessage(String(error?.message || error)); setMessageTone('warning'); return false; }
+    finally { setBusy(false); refreshNativeBalance(); }
   }
 
-  async function emergencyRecover() {
-    if (!isOwner || !configured || busy) return false;
-    const confirmed = window.confirm('Emergency action: pause new PLAY wagers and recover only unreserved PLAY plus native ASE held by this game contract. Pending player payout reserves remain protected. Continue?');
-    if (!confirmed) return false;
-    setBusy(true);
-    setMessage('Preparing emergency pause and recovery…');
-    setMessageTone('warning');
+  async function settlePending() {
+    if (!pending?.id || !readyToSettle || busy) return false;
+    if (!walletConnected) { openConnect(); return false; }
+    setBusy(true); setMessage('Confirm settlement in your wallet…'); setMessageTone('info');
     try {
-      const aseWei = await client.balanceOf(gameAddress);
-      const txHash = await gameContract.call('emergencyRecover', [walletHex, String(aseWei || '0')], '0');
-      if (!txHash) throw new Error('The wallet did not return an emergency transaction hash.');
+      const txHash = await gameContract.call('settlePlay', [pending.id], '0');
+      if (!txHash) throw new Error('Wallet did not return a settlement transaction hash.');
       const receipt = await waitForReceipt(txHash, 90000);
-      if (!receipt?.success) throw new Error(`Emergency action did not confirm: ${receipt?.error || txHash}`);
+      if (!receipt?.success) throw new Error('PLAY settlement was not confirmed.');
+      const play = parseResult(await gameContract.view('getPlay', [pending.id]));
+      if (!play || play.status !== 'settled') throw new Error('Settlement sent; waiting for the confirmed result to appear.');
+      setLastRound({ ...play, id: play.playId || pending.id, stake: play.stakeBaseUnits, payout: play.payoutBaseUnits });
+      setPending(null); setPendingPlay(null);
+      setMessage(play.won ? 'PLAY WON · PAYOUT CONFIRMED' : 'ROUND COMPLETE · TRY AGAIN');
+      setMessageTone(play.won ? 'success' : 'info');
       await refresh();
-      refreshNativeBalance();
-      setMessage('Emergency action confirmed. New PLAY wagers are paused; outstanding player reserves remain protected.');
-      setMessageTone('success');
       return true;
-    } catch (error) {
-      setMessage(String(error?.message || error));
-      setMessageTone('error');
-      return false;
-    } finally {
-      setBusy(false);
-    }
+    } catch (error) { setMessage(String(error?.message || error)); setMessageTone('warning'); return false; }
+    finally { setBusy(false); refreshNativeBalance(); }
+  }
+
+  async function refundPending() {
+    if (!pending?.id || !refundReady || busy) return false;
+    if (!walletConnected) { openConnect(); return false; }
+    setBusy(true); setMessage('Confirm the full-stake refund in your wallet…'); setMessageTone('info');
+    try {
+      const txHash = await gameContract.call('refundPlay', [pending.id], '0');
+      if (!txHash) throw new Error('Wallet did not return a refund transaction hash.');
+      const receipt = await waitForReceipt(txHash, 90000);
+      if (!receipt?.success) throw new Error('PLAY refund was not confirmed.');
+      const play = parseResult(await gameContract.view('getPlay', [pending.id]));
+      setLastRound({ ...play, id: play?.playId || pending.id, stake: play?.stakeBaseUnits, payout: play?.payoutBaseUnits });
+      setPending(null); setPendingPlay(null);
+      setMessage('Full PLAY stake refunded.'); setMessageTone('success');
+      await refresh();
+      return true;
+    } catch (error) { setMessage(String(error?.message || error)); setMessageTone('warning'); return false; }
+    finally { setBusy(false); refreshNativeBalance(); }
   }
 
   const readiness = !configured ? 'CONTRACT NOT CONFIGURED'
-    : accounting?.paused ? 'WAGERING PAUSED'
-      : !queue || BigInt(queue.queued || '0') === 0n ? 'SEED QUEUE EMPTY'
-        : BigInt(queue.currentBlock || '0') < BigInt(queue.nextMatureAtBlock || '0') ? 'WAITING FOR SEED'
+    : !accounting ? 'LOADING GAME'
+      : accounting.paused ? 'WAGERING PAUSED'
+        : !ledgerReady ? 'BANKROLL CHECK'
           : 'TESTNET READY';
 
   return {
-    configured, relayerReady, busy, message, messageTone, tokenBalance, allowance, config,
-    accounting, queue, period, leaderboard, myVolume, owner, pending, lastRound,
-    isOwner, approvalReady, queueReady, canBet, eligibleByHolding,
-    minimumHolding: MIN_HOLDING.toString(), readiness,
-    refresh, approveGame, play, emergencyRecover,
+    configured, busy, message, messageTone, tokenBalance, allowance, accounting,
+    contractTokenBalance, block, pending, pendingPlay, lastRound,
+    approvalReady, canBet, eligibleByHolding, readyToSettle, refundReady,
+    readiness, refresh, approveGame, play, settlePending, refundPending,
   };
 }
