@@ -1620,9 +1620,20 @@ function AsePlayApp() {
         return;
       }
       if (!playController.accounting) {
-        setStatusText('LOADING PLAY CONTRACT STATE…');
+        setStatusText('CHECKING PLAY V4 CONTRACT STATE…');
         setStatusColor('text-amber-400 font-bold');
-        playController.refresh().catch(() => {});
+        const result = await playController.refresh().catch((error) => ({
+          accounting: null,
+          error: String(error?.message || error),
+        }));
+        if (!result?.accounting) {
+          const reason = result?.error || playController.readError || 'The PLAY V4 contract has not returned its accounting state.';
+          setStatusText(reason.toUpperCase().slice(0, 140));
+          setStatusColor('text-rose-400 font-bold');
+        } else {
+          setStatusText('PLAY V4 CONTRACT LOADED · PRESS FLIP & WIN AGAIN');
+          setStatusColor('text-emerald-300 font-bold');
+        }
         return;
       }
       let approvalConfirmed = false;
