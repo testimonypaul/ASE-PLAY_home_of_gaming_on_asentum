@@ -23,7 +23,7 @@ function parseResult(value) {
 }
 function asBigInt(value) { try { return BigInt(String(value ?? '0')); } catch { return 0n; } }
 
-const ASENTUM_RPC_URL = String(import.meta.env.VITE_ASENTUM_RPC_URL || 'https://testnet.asentum.com').trim().replace(/\\/+$/, '');
+const ASENTUM_RPC_URL = String(import.meta.env.VITE_ASENTUM_RPC_URL || 'https://testnet.asentum.com').trim().replace(/\/+$/, '');
 
 async function readCurrentBlockNumber() {
   const response = await fetch(ASENTUM_RPC_URL, {
@@ -44,7 +44,7 @@ function roundStatus(round) {
 }
 
 function roundIsSettled(round) {
-  return ['settled', 'won', 'lost', 'forced', 'complete', 'completed'].includes(roundStatus(round));
+  return ['settled', 'won', 'lost', 'win', 'loss', 'forced', 'complete', 'completed'].includes(roundStatus(round));
 }
 
 function roundIsRefunded(round) {
@@ -228,7 +228,7 @@ export function usePlayFlipV3({
   const walletPlayBalance = asBigInt(tokenBalance);
   const tracked = asBigInt(accounting?.trackedBalanceBaseUnits ?? accounting?.trackedBank ?? accounting?.bank ?? accounting?.actualBalance);
   const reserved = asBigInt(accounting?.reservedPayoutBaseUnits ?? accounting?.reserved);
-  const actual = asBigInt(contractTokenBalance || accounting?.actualBalance);
+  const actual = asBigInt(accounting?.actualBalance ?? contractTokenBalance);
   const invariantReported = accounting?.ledgerInvariantOk === true || accounting?.accountingInvariantOk === true;
   const ledgerReady = Boolean(accounting && (invariantReported || actual >= reserved) && tracked >= reserved && actual >= tracked);
   const bankrollReady = ledgerReady && tracked + selectedAmount >= reserved + maxPayout;
