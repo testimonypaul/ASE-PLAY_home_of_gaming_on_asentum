@@ -31,9 +31,9 @@ const contract=vm.runInNewContext(SOURCE,context,{filename:'ase-flip-play-v4.js'
 function as(sender,method,args=[]){msg.sender=String(sender).toLowerCase();msg.value=0n;return contract[method](...args);}
 function approve(a,v){allowances.set(String(a).toLowerCase()+':'+CONTRACT,BigInt(v));}
 const sha=s=>createHash('sha256').update(s,'ascii').digest('hex');
-function seedFor(id,player,wantWin,mult=200n){
+function seedFor(id,player,wantWin,mult=200n,targetBlock=chain.blockNumber){
  for(let i=0;i<100000;i++){const seed=i.toString(16).padStart(64,'0');
-  const d=sha('ase-play-v4|'+chain.blockTimestamp+'|'+chain.blockNumber+'|'+player+'|'+seed+'|'+id);
+  const d=sha('ase-play-v4|'+chain.blockTimestamp+'|'+targetBlock+'|'+player+'|'+seed+'|'+id);
   const won=(BigInt('0x'+d)%10000n)<(1000000n/mult);if(won===wantWin)return seed;}
  throw new Error('unable to generate test seed');
 }
@@ -53,7 +53,7 @@ assert.throws(()=>as(BOB,'playPlay',['b'.repeat(32),'c'.repeat(32),(500n*PLAY).t
 assert.throws(()=>as(ALICE,'playPlay',['d'.repeat(32),'c'.repeat(32),(499n*PLAY).toString(),'200']),/stake must be/);
 assert.throws(()=>as(ALICE,'playPlay',['d'.repeat(32),'c'.repeat(32),(500n*PLAY).toString(),'350']),/unsupported multiplier/);
 
-const winId='a'.repeat(32),winSeed=seedFor(winId,ALICE,true);
+const winId='a'.repeat(32),winSeed=seedFor(winId,ALICE,true,200n,103n);
 const opened=as(ALICE,'playPlay',[winId,winSeed,(500n*PLAY).toString(),'200']);
 assert.equal(opened.status,'pending');assert.equal(opened.settleAfterBlock,'103');
 assert.equal(as(ALICE,'getPlay',[winId]).status,'pending');
@@ -67,7 +67,7 @@ assert.equal(as(ALICE,'getPlay',[winId]).status,'won');
 assert.equal(as(BOB,'getAccounting').reserved,'0');
 
 chain.blockNumber=110n;
-const lossId='e'.repeat(32),lossSeed=seedFor(lossId,ALICE,false);
+const lossId='e'.repeat(32),lossSeed=seedFor(lossId,ALICE,false,200n,113n);
 as(ALICE,'playPlay',[lossId,lossSeed,(500n*PLAY).toString(),'200']);
 chain.blockNumber=113n;
 const loss=as(ALICE,'settlePlay',[lossId]);
