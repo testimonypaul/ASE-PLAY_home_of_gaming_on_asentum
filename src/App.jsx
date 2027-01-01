@@ -4,7 +4,7 @@ import { AseVaultWalletProvider, WalletChooser, shortAddress, useAseVault } from
 import './aseplay-cyber.css';
 import NamesMarketplace from './NamesMarketplace.jsx';
 import PlayPresale, { PlayPresalePromo } from './PlayPresale.jsx';
-import { usePlayFlipV3 } from './usePlayFlipV3.js';
+import { usePlayFlipV5 } from './usePlayFlipV5.js';
 
 const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 
@@ -14,7 +14,7 @@ const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || '').trim();
 const WORMHOLE_CONTRACT_ADDRESS = 'ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805';
 const PLAY_TOKEN_CONTRACT_ADDRESS = 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp';
-const PLAY_FLIP_V4_CONTRACT_ADDRESS = String(import.meta.env.VITE_PLAY_FLIP_V4_CONTRACT_ADDRESS || '').trim();
+const PLAY_FLIP_V5_CONTRACT_ADDRESS = String(import.meta.env.VITE_PLAY_FLIP_V5_CONTRACT_ADDRESS || '').trim();
 
 const NAMES_MARKETPLACE_CONTRACT_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || 'ase10d2gjp9kyme40ynfsesm9xwpntnjs42m3zzfuk').trim(); // testnet Names Marketplace deployment
 const NAME_REGISTRY_CONTRACT_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
@@ -154,7 +154,7 @@ function InfoModal({ onClose, asset = 'ASE', contractAddress = CONTRACT_ADDRESS 
         <ol className="space-y-3 text-xs text-slate-300 leading-relaxed list-decimal list-inside marker:text-indigo-400 marker:font-bold">
           <li><span className="font-bold text-white">Choose your stake and target multiplier.</span> The higher the target, the lower your win chance. Your {asset} wager is handled by the selected on-chain game contract.</li>
           {isPlay ? <>
-            <li><span className="font-bold text-white">Approve a PLAY allowance.</span> After approval, wagers use one wallet transaction until the allowance is spent.</li>
+            <li><span className="font-bold text-white">Approve a PLAY wager allowance.</span> After approval, wagers use one wallet transaction until the allowance is spent.</li>
             <li><span className="font-bold text-white">Wait three blocks, then settle.</span> Once the result window matures, press Settle Result and confirm the settlement in your wallet. No resolver or relayer wallet is involved.</li>
             <li><span className="font-bold text-white">Zero configured game fees and house edge.</span> Every completed PLAY wager is recorded toward the current 14-day volume competition.</li>
           </> : <>
@@ -724,7 +724,7 @@ function AsePlayApp() {
   const namesMarketplaceAsentumContract = useContract(NAMES_MARKETPLACE_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
   const nameRegistryAsentumContract = useContract(NAME_REGISTRY_CONTRACT_ADDRESS);
   const playTokenAsentumContract = useContract(PLAY_TOKEN_CONTRACT_ADDRESS);
-  const playFlipV4AsentumContract = useContract(PLAY_FLIP_V4_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
+  const playFlipV5AsentumContract = useContract(PLAY_FLIP_V5_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
   const asentumWallet = useWallet();
   const vault = useAseVault();
   const vaultActive = Boolean(vault.address);
@@ -774,18 +774,18 @@ function AsePlayApp() {
       : playTokenAsentumContract.call(method, args, value),
   }), [vaultActive, playTokenAsentumContract, vault.call]);
 
-  const playFlipV3Contract = useMemo(() => ({
+  const playFlipV5Contract = useMemo(() => ({
     view: (method, args = []) => {
-      if (!PLAY_FLIP_V4_CONTRACT_ADDRESS) throw new Error('PLAY Flip V4 contract is not configured for this preview.');
-      return playFlipV4AsentumContract.view(method, args);
+      if (!PLAY_FLIP_V5_CONTRACT_ADDRESS) throw new Error('PLAY Flip V5 contract is not configured for this preview.');
+      return playFlipV5AsentumContract.view(method, args);
     },
     call: (method, args = [], value = '0') => {
-      if (!PLAY_FLIP_V4_CONTRACT_ADDRESS) throw new Error('PLAY Flip V4 contract is not configured for this preview.');
+      if (!PLAY_FLIP_V5_CONTRACT_ADDRESS) throw new Error('PLAY Flip V5 contract is not configured for this preview.');
       return vaultActive
-        ? vault.call(PLAY_FLIP_V4_CONTRACT_ADDRESS, method, args, value)
-        : playFlipV4AsentumContract.call(method, args, value);
+        ? vault.call(PLAY_FLIP_V5_CONTRACT_ADDRESS, method, args, value)
+        : playFlipV5AsentumContract.call(method, args, value);
     },
-  }), [vaultActive, playFlipV4AsentumContract, vault.call]);
+  }), [vaultActive, playFlipV5AsentumContract, vault.call]);
 
   const waitForWormholeReceipt = useCallback(async (txHash, timeoutMs = 60000) => {
     const receipt = await clientRef.current.waitReceipt(txHash, timeoutMs);
@@ -827,6 +827,7 @@ function AsePlayApp() {
   });
   const [activeGame, setActiveGame] = useState(() => pageFromPath(window.location.pathname) === 'wormhole' ? 'wormhole' : 'flip');
   const [flipAsset, setFlipAsset] = useState('play');
+  const [playBankrollAmount, setPlayBankrollAmount] = useState('2500');
   const [neonTheme, setNeonTheme] = useState(() => window.localStorage.getItem('aseflip:neon') === 'true');
   const [muted, setMuted] = useState(() => window.localStorage.getItem('aseflip:muted') === 'true');
   const [playerStats, setPlayerStats] = useState(() => {
@@ -860,11 +861,11 @@ function AsePlayApp() {
   const lastHandledPlayIdRef = useRef('');
 
   const playMode = flipAsset === 'play';
-  const playController = usePlayFlipV3({
+  const playController = usePlayFlipV5({
     client,
-    gameContract: playFlipV3Contract,
+    gameContract: playFlipV5Contract,
     tokenContract: playTokenContract,
-    contractAddress: PLAY_FLIP_V4_CONTRACT_ADDRESS,
+    contractAddress: PLAY_FLIP_V5_CONTRACT_ADDRESS,
     walletConnected: connected,
     walletAddress: walletNativeAddress || address || marketplaceWalletAddress,
     stakeInput: betAmount,
@@ -1620,18 +1621,18 @@ function AsePlayApp() {
         return;
       }
       if (!playController.accounting) {
-        setStatusText('CHECKING PLAY V4 CONTRACT STATE…');
+        setStatusText('CHECKING PLAY V5 CONTRACT STATE…');
         setStatusColor('text-amber-400 font-bold');
         const result = await playController.refresh().catch((error) => ({
           accounting: null,
           error: String(error?.message || error),
         }));
         if (!result?.accounting) {
-          const reason = result?.error || playController.readError || 'The PLAY V4 contract has not returned its accounting state.';
+          const reason = result?.error || playController.readError || 'The PLAY V5 contract has not returned its accounting state.';
           setStatusText(reason.toUpperCase().slice(0, 140));
           setStatusColor('text-rose-400 font-bold');
         } else {
-          setStatusText('PLAY V4 CONTRACT LOADED · PRESS FLIP & WIN AGAIN');
+          setStatusText('PLAY V5 CONTRACT LOADED · PRESS FLIP & WIN AGAIN');
           setStatusColor('text-emerald-300 font-bold');
         }
         return;
@@ -2459,7 +2460,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
                     <span className="font-mono text-slate-200 font-bold">{shownMath.rtp.toFixed(2)}%</span>
                   </div>
                   <p className="text-[10px] text-slate-500">{playMode
-                    ? 'PLAY wagers use 0% game fees and 0% configured house edge. Approve the PLAY allowance once, place your wager, then settle after the three-block wait — just like ASE Flip. No resolver wallet is involved.'
+                    ? 'PLAY wagers use 0% fees and 0% house edge. Player wager allowance is required for stakes; owner bankroll funding is a separate direct PLAY transfer requiring one wallet signature and no allowance. Settle after the three-block wait. No resolver wallet is involved.'
                     : 'A full refund has no fee. The ASE wager follows the existing ASE contract fee and settlement rules.'}</p>
                 </div>
               )}
@@ -2504,6 +2505,20 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         {playMode && playController.configured && <span className="text-slate-500">Your 14-day volume: <strong className="font-mono text-cyan-200">{formatWei(BigInt(playController.myVolume || '0'), 2)} PLAY</strong></span>}
         {playMode && playController.isOwner && playController.configured && <button type="button" onClick={playController.emergencyRecover} disabled={playController.busy} className="rounded-lg border border-rose-400/30 px-2.5 py-2 font-bold text-rose-200 hover:bg-rose-400/10 disabled:opacity-50">Emergency recover</button>}
       </div>
+      {playMode && playController.isOwner && playController.configured && (
+        <section className="relative z-10 mx-auto mb-4 w-[calc(100%-2rem)] max-w-4xl rounded-xl border border-cyan-300/20 bg-[#081321]/95 p-3 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-[10px] font-black tracking-[.18em] text-cyan-200">V5 BANKROLL CONTROL</h3>
+              <p className="mt-1 text-[10px] text-slate-400">Direct PLAY transfer from your owner wallet · one signature · no allowance.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input type="number" min="0.000000000000000001" step="any" value={playBankrollAmount} onChange={(event) => setPlayBankrollAmount(event.target.value)} aria-label="PLAY bankroll funding amount" className="w-32 rounded-lg border border-slate-700 bg-[#050711] px-3 py-2 text-xs font-mono text-white" />
+              <button type="button" onClick={() => playController.fundBankroll(playBankrollAmount)} disabled={playController.busy} className="rounded-lg border border-cyan-300/40 bg-cyan-300/15 px-3 py-2 text-[10px] font-black text-cyan-100 hover:bg-cyan-300/25 disabled:opacity-50">FUND BANKROLL</button>
+            </div>
+          </div>
+        </section>
+      )}
       {playMode && (
         <section className="relative z-10 mx-auto mb-6 w-[calc(100%-2rem)] max-w-4xl rounded-xl border border-cyan-300/15 bg-[#080f1b]/90 p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2529,10 +2544,10 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       <footer className="relative z-10 text-center px-4 py-4 text-[11px] text-slate-500 border-t border-slate-900/80 bg-[#070914]/80 backdrop-blur-md space-y-1">
         <div>
           ASE-PLAY · The Home of Gaming on Asentum · Testnet environment
-          {(playMode ? PLAY_FLIP_V4_CONTRACT_ADDRESS : CONTRACT_ADDRESS) && (
+          {(playMode ? PLAY_FLIP_V5_CONTRACT_ADDRESS : CONTRACT_ADDRESS) && (
             <>
               {' · '}
-              <a href={`${EXPLORER_BASE}/address/${playMode ? PLAY_FLIP_V4_CONTRACT_ADDRESS : CONTRACT_ADDRESS}`} target="_blank" rel="noreferrer" className="text-slate-400 underline hover:text-cyan-300">View {playMode ? '$PLAY' : '$ASE'} Flip contract</a>
+              <a href={`${EXPLORER_BASE}/address/${playMode ? PLAY_FLIP_V5_CONTRACT_ADDRESS : CONTRACT_ADDRESS}`} target="_blank" rel="noreferrer" className="text-slate-400 underline hover:text-cyan-300">View {playMode ? '$PLAY' : '$ASE'} Flip contract</a>
             </>
           )}
         </div>
@@ -2543,7 +2558,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       </footer>
 
-      {showInfo && <InfoModal onClose={() => setShowInfo(false)} asset={playMode ? 'PLAY' : 'ASE'} contractAddress={playMode ? PLAY_FLIP_V4_CONTRACT_ADDRESS : CONTRACT_ADDRESS} />}
+      {showInfo && <InfoModal onClose={() => setShowInfo(false)} asset={playMode ? 'PLAY' : 'ASE'} contractAddress={playMode ? PLAY_FLIP_V5_CONTRACT_ADDRESS : CONTRACT_ADDRESS} />}
       <span className="sr-only" aria-live="polite">{musicPlaying ? `Music playing: ${musicName}` : 'Music paused'}</span>
         </>
       )}
