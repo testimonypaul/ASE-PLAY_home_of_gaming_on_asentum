@@ -210,6 +210,14 @@ function _resultHash(player, seed, id) {
     if (won) _setBig('totalWins', _big('totalWins') + 1n);
     else _setBig('totalLosses', _big('totalLosses') + 1n);
     _recordVolume(player, stake);
+    const round = {
+      id, number: roundNumber.toString(), player, stake: stake.toString(),
+      multiplierHundredths: mult.toString(), won, outcome: won ? 'win' : 'loss',
+      roll: roll.toString(), digest, payout: payout.toString(),
+      blockNumber: String(chain.blockNumber), blockTimestamp: String(chain.blockTimestamp),
+      status: 'settled',
+    };
+    storage.set('round:' + id, JSON.stringify(round));
 
     const finalBalance = _playBalance();
     emit('PlayFlipV4Settled', {
@@ -259,5 +267,6 @@ function _resultHash(player, seed, id) {
     };
   },
   getPlayerVolume(player) { return _big('volume:' + _normAddr(player)).toString(); },
+  getPlay(id) { const raw = storage.get('round:' + String(id || '')); return raw ? JSON.parse(raw) : null; },
   getRoundCount() { return _big('rounds').toString(); },
 });
