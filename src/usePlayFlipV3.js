@@ -178,7 +178,7 @@ export function usePlayFlipV3({
     if (walletPlayBalance < amount) { setMessage('Your PLAY balance is lower than this wager.'); setMessageTone('warning'); return false; }
     if (!multiplierAllowed || maxPayout > MAX_GROSS_PAYOUT) { setMessage('Choose a supported multiplier and keep the gross payout at or below 50,000 PLAY.'); setMessageTone('warning'); return false; }
     if (!approvalReady) { setMessage('Approve the PLAY allowance first. This is a one-time wallet approval.'); setMessageTone('warning'); return false; }
-    if (accounting.paused || !ledgerReady) { setMessage('PLAY wagering is temporarily unavailable.'); setMessageTone('warning'); return false; }
+    if (accounting.paused || !ledgerReady || !bankrollReady) { setMessage('PLAY bankroll cannot cover this payout right now.'); setMessageTone('warning'); return false; }
     setBusy(true); setMessage('Confirm your PLAY wager in your wallet…'); setMessageTone('info');
     try {
       const id = Array.from(window.crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
