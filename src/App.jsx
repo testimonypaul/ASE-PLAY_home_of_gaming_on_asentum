@@ -14,7 +14,7 @@ const WormholeCity = lazy(() => import('./WormholeCity.jsx'));
 const CONTRACT_ADDRESS = String(import.meta.env.VITE_ASEBET_CONTRACT_ADDRESS || '').trim();
 const WORMHOLE_CONTRACT_ADDRESS = 'ase1evme33asdn5mmz6v53zug0wvv6vnc7e7sep805';
 const PLAY_TOKEN_CONTRACT_ADDRESS = 'ase190dqr38p6mtpv54pv3nnfjgrtlw4m9ur0xk7zp';
-const PLAY_FLIP_V3_CONTRACT_ADDRESS = String(import.meta.env.VITE_PLAY_FLIP_V3_CONTRACT_ADDRESS || '').trim();
+const PLAY_FLIP_V4_CONTRACT_ADDRESS = String(import.meta.env.VITE_PLAY_FLIP_V4_CONTRACT_ADDRESS || '').trim();
 
 const NAMES_MARKETPLACE_CONTRACT_ADDRESS = String(import.meta.env.VITE_NAMES_MARKETPLACE_CONTRACT_ADDRESS || 'ase10d2gjp9kyme40ynfsesm9xwpntnjs42m3zzfuk').trim(); // testnet Names Marketplace deployment
 const NAME_REGISTRY_CONTRACT_ADDRESS = 'ase1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqty736ey';
@@ -724,7 +724,7 @@ function AsePlayApp() {
   const namesMarketplaceAsentumContract = useContract(NAMES_MARKETPLACE_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
   const nameRegistryAsentumContract = useContract(NAME_REGISTRY_CONTRACT_ADDRESS);
   const playTokenAsentumContract = useContract(PLAY_TOKEN_CONTRACT_ADDRESS);
-  const playFlipV3AsentumContract = useContract(PLAY_FLIP_V3_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
+  const playFlipV3AsentumContract = useContract(PLAY_FLIP_V4_CONTRACT_ADDRESS || CONTRACT_ADDRESS);
   const asentumWallet = useWallet();
   const vault = useAseVault();
   const vaultActive = Boolean(vault.address);
@@ -776,13 +776,13 @@ function AsePlayApp() {
 
   const playFlipV3Contract = useMemo(() => ({
     view: (method, args = []) => {
-      if (!PLAY_FLIP_V3_CONTRACT_ADDRESS) throw new Error('PLAY Flip V3 contract is not configured for this preview.');
+      if (!PLAY_FLIP_V4_CONTRACT_ADDRESS) throw new Error('PLAY Flip V3 contract is not configured for this preview.');
       return playFlipV3AsentumContract.view(method, args);
     },
     call: (method, args = [], value = '0') => {
-      if (!PLAY_FLIP_V3_CONTRACT_ADDRESS) throw new Error('PLAY Flip V3 contract is not configured for this preview.');
+      if (!PLAY_FLIP_V4_CONTRACT_ADDRESS) throw new Error('PLAY Flip V3 contract is not configured for this preview.');
       return vaultActive
-        ? vault.call(PLAY_FLIP_V3_CONTRACT_ADDRESS, method, args, value)
+        ? vault.call(PLAY_FLIP_V4_CONTRACT_ADDRESS, method, args, value)
         : playFlipV3AsentumContract.call(method, args, value);
     },
   }), [vaultActive, playFlipV3AsentumContract, vault.call]);
@@ -864,7 +864,7 @@ function AsePlayApp() {
     client,
     gameContract: playFlipV3Contract,
     tokenContract: playTokenContract,
-    contractAddress: PLAY_FLIP_V3_CONTRACT_ADDRESS,
+    contractAddress: PLAY_FLIP_V4_CONTRACT_ADDRESS,
     walletConnected: connected,
     walletAddress: walletNativeAddress || address || marketplaceWalletAddress,
     stakeInput: betAmount,
@@ -2518,10 +2518,10 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
       <footer className="relative z-10 text-center px-4 py-4 text-[11px] text-slate-500 border-t border-slate-900/80 bg-[#070914]/80 backdrop-blur-md space-y-1">
         <div>
           ASE-PLAY · The Home of Gaming on Asentum · Testnet environment
-          {(playMode ? PLAY_FLIP_V3_CONTRACT_ADDRESS : CONTRACT_ADDRESS) && (
+          {(playMode ? PLAY_FLIP_V4_CONTRACT_ADDRESS : CONTRACT_ADDRESS) && (
             <>
               {' · '}
-              <a href={`${EXPLORER_BASE}/address/${playMode ? PLAY_FLIP_V3_CONTRACT_ADDRESS : CONTRACT_ADDRESS}`} target="_blank" rel="noreferrer" className="text-slate-400 underline hover:text-cyan-300">View {playMode ? '$PLAY' : '$ASE'} Flip contract</a>
+              <a href={`${EXPLORER_BASE}/address/${playMode ? PLAY_FLIP_V4_CONTRACT_ADDRESS : CONTRACT_ADDRESS}`} target="_blank" rel="noreferrer" className="text-slate-400 underline hover:text-cyan-300">View {playMode ? '$PLAY' : '$ASE'} Flip contract</a>
             </>
           )}
         </div>
@@ -2532,7 +2532,7 @@ Play on Asentum Testnet: https://aseflipgame.pages.dev/`;
         </div>
       </footer>
 
-      {showInfo && <InfoModal onClose={() => setShowInfo(false)} asset={playMode ? 'PLAY' : 'ASE'} contractAddress={playMode ? PLAY_FLIP_V3_CONTRACT_ADDRESS : CONTRACT_ADDRESS} />}
+      {showInfo && <InfoModal onClose={() => setShowInfo(false)} asset={playMode ? 'PLAY' : 'ASE'} contractAddress={playMode ? PLAY_FLIP_V4_CONTRACT_ADDRESS : CONTRACT_ADDRESS} />}
       <span className="sr-only" aria-live="polite">{musicPlaying ? `Music playing: ${musicName}` : 'Music paused'}</span>
         </>
       )}
