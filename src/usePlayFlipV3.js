@@ -23,6 +23,43 @@ function parseResult(value) {
 }
 function asBigInt(value) { try { return BigInt(String(value ?? '0')); } catch { return 0n; } }
 
+const ASENTUM_RPC_URL = String(import.meta.env.VITE_ASENTUM_RPC_URL || 'https://testnet.asentum.com').trim().replace(/\\/+$/, '');
+
+async function readCurrentBlockNumber() {
+  const response = await fetch(ASENTUM_RPC_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    cache: 'no-store',
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }),
+  });
+  if (!response.ok) throw new Error(`Asentum RPC returned HTTP ${response.status}`);
+  const payload = await response.json();
+  if (payload?.error) throw new Error(payload.error.message || 'Could not read the Asentum block height.');
+  if (payload?.result === undefined || payload?.result === null) throw new Error('Asentum RPC returned no block height.');
+  return BigInt(payload.result);
+}
+
+function roundStatus(round) {
+  return String(round?.status ?? round?.state ?? '').toLowerCase();
+}
+
+function roundIsSettled(round) {
+  return ['settled', 'won', 'lost', 'forced', 'complete', 'completed'].includes(roundStatus(round));
+}
+
+function roundIsRefunded(round) {
+  return ['refunded', 'refund'].includes(roundStatus(round));
+}
+
+function normalizeRound(round, id) {
+  return {
+    ...round,
+    id: round?.playId || round?.id || id,
+    stake: round?.stakeBaseUnits ?? round?.stake ?? '0',
+    payout: round?.payoutBaseUnits ?? round?.grossPayoutBaseUnits ?? round?.payout ?? '0',
+  };
+}
+
 export function usePlayFlipV3({
   gameContract, tokenContract, contractAddress = '',
   walletConnected = false, walletAddress = '', stakeInput = '500',
@@ -81,11 +118,11 @@ export function usePlayFlipV3({
     if (!configured) return;
     const reads = await Promise.allSettled([
       gameContract.view('getAccounting', []),
-      gameContract.view('getBlock', []),
+      readCurrentBlockNumber(),
       tokenContract.view('balanceOf', [gameAddressHex]),
     ]);
     if (reads[0].status === 'fulfilled') setAccounting(parseResult(reads[0].value));
-    if (reads[1].status === 'fulfilled') setBlock(parseResult(reads[1].value));
+    if (reads[1].status === 'fulfilled') setBlock({ blockNumber: reads[1].value.toString() });
     if (reads[2].status === 'fulfilled') setContractTokenBalance(String(reads[2].value || '0'));
   }, [walletConnected, walletHex, tokenContract, configured, gameAddressHex, gameContract]);
 
@@ -99,39 +136,88 @@ export function usePlayFlipV3({
   useEffect(() => {
     if (!enabled || !pending?.id || !configured) return undefined;
     let stopped = false;
+
     const check = async () => {
-      try {
-        const [raw, blockRaw] = await Promise.all([
-          gameContract.view('getPlay', [pending.id]),
-          gameContract.view('getBlock', []),
-        ]);
-        if (stopped) return;
-        const play = parseResult(raw);
-        const current = parseResult(blockRaw);
-        setPendingPlay(play);
-        setBlock(current);
-        if (play && play.status === 'settled') {
-          setLastRound({ ...play, id: play.playId || pending.id, stake: play.stakeBaseUnits, payout: play.payoutBaseUnits });
-          setPending(null);
-          setMessage(play.won ? 'PLAY WON · PAYOUT CONFIRMED' : 'ROUND COMPLETE · TRY AGAIN');
-          setMessageTone(play.won ? 'success' : 'info');
-          refresh().catch(() => {});
-        } else if (play && play.status === 'refunded') {
-          setLastRound({ ...play, id: play.playId || pending.id, stake: play.stakeBaseUnits, payout: play.payoutBaseUnits });
-          setPending(null);
-          setMessage('PLAY STAKE REFUNDED');
-          setMessageTone('info');
-          refresh().catch(() => {});
-        } else if (play?.status === 'pending') {
-          const currentBlock = asBigInt(current?.blockNumber);
-          const settleAt = asBigInt(play.settleAfterBlock);
-          setMessage(currentBlock >= settleAt ? 'ROUND READY · SETTLE YOUR RESULT' : 'WAGER CONFIRMED · WAITING FOR BLOCK MATURITY');
-          setMessageTone('info');
-        }
-      } catch { /* keep the round recoverable while RPC catches up */ }
+      // Read the round and chain head independently. A missing optional
+      // contract getter must never block recovery of an already-submitted wager.
+      const [roundRead, headRead] = await Promise.allSettled([
+        gameContract.view('getPlay', [pending.id]),
+        readCurrentBlockNumber(),
+      ]);
+      if (stopped) return;
+
+      if (roundRead.status === 'rejected') {
+        setMessage('WAGER SENT · RECONNECTING TO ROUND DATA…');
+        setMessageTone('info');
+        return;
+      }
+
+      const play = parseResult(roundRead.value);
+      if (!play) {
+        setMessage('WAGER SENT · WAITING FOR THE ROUND RECORD…');
+        setMessageTone('info');
+        return;
+      }
+
+      setPendingPlay(play);
+      if (headRead.status === 'fulfilled') {
+        setBlock({ blockNumber: headRead.value.toString() });
+      }
+
+      const status = roundStatus(play);
+      if (roundIsSettled(play)) {
+        const finalRound = normalizeRound(play, pending.id);
+        setLastRound(finalRound);
+        setPending(null);
+        setPendingPlay(null);
+        setMessage(play.won === true || status === 'won' ? 'PLAY WON · PAYOUT CONFIRMED'
+          : play.won === false || status === 'lost' ? 'ROUND COMPLETE · TRY AGAIN'
+            : 'PLAY ROUND COMPLETE · RESULT CONFIRMED');
+        setMessageTone(play.won === true || status === 'won' ? 'success' : 'info');
+        refresh().catch(() => {});
+        return;
+      }
+
+      if (roundIsRefunded(play)) {
+        setLastRound(normalizeRound(play, pending.id));
+        setPending(null);
+        setPendingPlay(null);
+        setMessage('PLAY STAKE REFUNDED');
+        setMessageTone('success');
+        refresh().catch(() => {});
+        return;
+      }
+
+      const settleAt = asBigInt(play.settleAfterBlock ?? play.settle_after_block);
+      const refundAt = asBigInt(play.refundAfterBlock ?? play.refund_after_block);
+      const current = headRead.status === 'fulfilled' ? headRead.value : 0n;
+
+      // Keep the submitted transaction and round metadata attached to the
+      // pending record so a refresh never loses the recovery path.
+      setPending((previous) => previous?.id === pending.id ? {
+        ...previous,
+        confirmed: true,
+        settleAfterBlock: settleAt > 0n ? settleAt.toString() : previous.settleAfterBlock,
+        refundAfterBlock: refundAt > 0n ? refundAt.toString() : previous.refundAfterBlock,
+      } : previous);
+
+      if (headRead.status === 'rejected') {
+        setMessage('WAGER CONFIRMED · CHECKING BLOCK MATURITY…');
+        setMessageTone('info');
+      } else if (settleAt > 0n && current >= settleAt) {
+        setMessage('ROUND READY · SETTLE YOUR RESULT');
+        setMessageTone('success');
+      } else if (settleAt > 0n) {
+        setMessage('WAGER CONFIRMED · WAITING FOR BLOCK MATURITY');
+        setMessageTone('info');
+      } else {
+        setMessage('WAGER CONFIRMED · ROUND IS PENDING');
+        setMessageTone('info');
+      }
     };
+
     check();
-    const timer = window.setInterval(check, 1000);
+    const timer = window.setInterval(check, 1800);
     return () => { stopped = true; window.clearInterval(timer); };
   }, [enabled, pending?.id, configured, gameContract, refresh]);
 
@@ -140,19 +226,20 @@ export function usePlayFlipV3({
   const maxPayout = selectedAmount * multiplierHundredths / 100n;
   const approvalReady = configured && selectedAmount > 0n && asBigInt(allowance) >= selectedAmount;
   const walletPlayBalance = asBigInt(tokenBalance);
-  const tracked = asBigInt(accounting?.trackedBalanceBaseUnits);
-  const reserved = asBigInt(accounting?.reservedPayoutBaseUnits);
-  const actual = asBigInt(contractTokenBalance);
-  const ledgerReady = Boolean(accounting?.ledgerInvariantOk === true && tracked >= reserved && actual >= tracked);
+  const tracked = asBigInt(accounting?.trackedBalanceBaseUnits ?? accounting?.trackedBank ?? accounting?.bank ?? accounting?.actualBalance);
+  const reserved = asBigInt(accounting?.reservedPayoutBaseUnits ?? accounting?.reserved);
+  const actual = asBigInt(contractTokenBalance || accounting?.actualBalance);
+  const invariantReported = accounting?.ledgerInvariantOk === true || accounting?.accountingInvariantOk === true;
+  const ledgerReady = Boolean(accounting && (invariantReported || actual >= reserved) && tracked >= reserved && actual >= tracked);
   const bankrollReady = ledgerReady && tracked + selectedAmount >= reserved + maxPayout;
   const eligibleByHolding = walletPlayBalance >= MIN_HOLDING;
   const stakeAllowed = ALLOWED_STAKES.has(String(stakeInput).trim());
   const multiplierAllowed = ALLOWED_MULTIPLIERS.has(multiplierHundredths.toString());
   const currentBlock = asBigInt(block?.blockNumber);
-  const settleAfterBlock = asBigInt(pendingPlay?.settleAfterBlock || pending?.settleAfterBlock);
-  const refundAfterBlock = asBigInt(pendingPlay?.refundAfterBlock || pending?.refundAfterBlock);
-  const readyToSettle = Boolean(pending && pendingPlay?.status === 'pending' && currentBlock >= settleAfterBlock && settleAfterBlock > 0n);
-  const refundReady = Boolean(pending && pendingPlay?.status === 'pending' && currentBlock >= refundAfterBlock && refundAfterBlock > 0n);
+  const settleAfterBlock = asBigInt(pendingPlay?.settleAfterBlock ?? pendingPlay?.settle_after_block ?? pending?.settleAfterBlock);
+  const refundAfterBlock = asBigInt(pendingPlay?.refundAfterBlock ?? pendingPlay?.refund_after_block ?? pending?.refundAfterBlock);
+  const readyToSettle = Boolean(pending && ['pending', 'open', 'waiting'].includes(roundStatus(pendingPlay)) && currentBlock >= settleAfterBlock && settleAfterBlock > 0n);
+  const refundReady = Boolean(pending && ['pending', 'open', 'waiting'].includes(roundStatus(pendingPlay)) && currentBlock >= refundAfterBlock && refundAfterBlock > 0n);
   const canBet = configured && walletConnected && enabled && !busy && !pending
     && accounting && !accounting.paused && bankrollReady
     && stakeAllowed && selectedAmount >= MIN_STAKE && selectedAmount <= MAX_STAKE
@@ -215,8 +302,8 @@ export function usePlayFlipV3({
       const receipt = await waitForReceipt(txHash, 90000);
       if (!receipt?.success) throw new Error('PLAY settlement was not confirmed.');
       const play = parseResult(await gameContract.view('getPlay', [pending.id]));
-      if (!play || play.status !== 'settled') throw new Error('Settlement sent; waiting for the confirmed result to appear.');
-      setLastRound({ ...play, id: play.playId || pending.id, stake: play.stakeBaseUnits, payout: play.payoutBaseUnits });
+      if (!play || !roundIsSettled(play)) throw new Error('Settlement sent; waiting for the confirmed result to appear.');
+      setLastRound(normalizeRound(play, pending.id));
       setPending(null); setPendingPlay(null);
       setMessage(play.won ? 'PLAY WON · PAYOUT CONFIRMED' : 'ROUND COMPLETE · TRY AGAIN');
       setMessageTone(play.won ? 'success' : 'info');
@@ -236,7 +323,7 @@ export function usePlayFlipV3({
       const receipt = await waitForReceipt(txHash, 90000);
       if (!receipt?.success) throw new Error('PLAY refund was not confirmed.');
       const play = parseResult(await gameContract.view('getPlay', [pending.id]));
-      setLastRound({ ...play, id: play?.playId || pending.id, stake: play?.stakeBaseUnits, payout: play?.payoutBaseUnits });
+      setLastRound(normalizeRound(play || {}, pending.id));
       setPending(null); setPendingPlay(null);
       setMessage('Full PLAY stake refunded.'); setMessageTone('success');
       await refresh();
