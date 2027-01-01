@@ -1205,6 +1205,7 @@ function AsePlayApp() {
 
   let customProblem = '';
   if (!stakeParsed) customProblem = stakeParseProblem || `Enter a valid ${wagerCurrency} amount.`;
+  else if (playMode && !PLAY_STAKE_CHIPS.includes(String(betAmount).trim())) customProblem = 'Choose a PLAY stake of 500, 1,000, 2,000, 5,000 or 10,000.';
   else if (customStakeWei < minStakeWei) customProblem = `Minimum stake is ${formatWei(minStakeWei, 2)} ${wagerCurrency}.`;
   else if (customStakeWei > maxStakeWei) customProblem = `Maximum stake is ${formatWei(maxStakeWei, 0)} ${wagerCurrency}.`;
   else if (maxGross !== null && customGross > maxGross) customProblem = `Gross payout cap is ${formatWei(maxGross, 0)} ${wagerCurrency}. Lower your stake or multiplier.`;
